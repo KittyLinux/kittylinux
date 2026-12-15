@@ -3,9 +3,10 @@
 A rolling-release Linux distribution tuned for performance and gaming, built on the Arch Linux
 package base. Our mascot is a kitty hugging Tux.
 
-> **Status: early development.** No ISO download is available yet, but you can build the
-> phase 1 prototype yourself (see [Building from source](#building-from-source)). The full plan
-> is in [docs/SPEC.md](docs/SPEC.md), and progress follows the [roadmap](#roadmap).
+> **Status: prototype.** The first ISO is out:
+> [download KittyLinux](https://github.com/auser101/kittylinux/releases). It is tested in
+> VirtualBox; try it in a virtual machine before a real computer. The full plan is in
+> [docs/SPEC.md](docs/SPEC.md), and progress follows the [roadmap](#roadmap).
 
 ## What it is
 
@@ -48,7 +49,7 @@ Other built-in commands:
 
 | Phase | Goal | Status |
 |---|---|---|
-| 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | In progress (untested) |
+| 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | Done (first ISO released) |
 | 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | Planned |
 | 3 | Hosting on GitHub: package repo and first ISO release | Planned |
 | 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | Planned |
@@ -86,9 +87,9 @@ Vesktop from Flathub, and builds `paru` from the AUR. Limine has no snapshot boo
 
 ## Downloads
 
-When released, ISOs will be on the
-[Releases page](https://github.com/auser101/kittylinux/releases/latest), each with a SHA-256
-checksum and a GPG signature. To verify a download:
+Get the newest ISO from the
+[Releases page](https://github.com/auser101/kittylinux/releases). Each ISO comes with a
+SHA-256 checksum (GPG signatures start with a later release). To verify a download:
 
 ```bash
 sha256sum -c kittylinux-*.iso.sha256
