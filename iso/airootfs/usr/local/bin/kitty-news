@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-news: shows KittyLinux and Arch Linux news (spec section 3.E).
+#
+#   kitty-news               last 10 items, then marks everything read
+#   kitty-news --unread      only items newer than the last time news was marked read
+#   kitty-news --has-manual  exit 0 if an unread item needs manual action, else 1 (prints nothing)
+#   kitty-news --mark-read   mark everything as read now
+#
+# Never fails because of the network: offline it prints "news unavailable" and exits 0.
+set -Euo pipefail
+
+VERSION="0.1.0"
+KITTY_FEED="${KITTY_NEWS_FEED:-https://auser101.github.io/kittylinux/news.xml}"
+ARCH_FEED="https://archlinux.org/feeds/news/"
+LIMIT=10
+
+RED=$'\e[1;31m'; MAGENTA=$'\e[38;2;255;95;175m'; CYAN=$'\e[38;2;62;198;224m'; DIM=$'\e[2m'; RESET=$'\e[0m'
+[[ -t 1 ]] || { RED=""; MAGENTA=""; CYAN=""; DIM=""; RESET=""; }
+
+# Use the invoking user's cache, even under sudo
+if [[ -n ${SUDO_USER:-} && $EUID -eq 0 ]]; then
+    USER_HOME=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+else
+    USER_HOME=$HOME
+fi
+CACHE_DIR="$USER_HOME/.cache/kittylinux"
+STAMP="$CACHE_DIR/news-last-read"
+
+usage() {
+    cat <<EOF
+Usage: kitty-news [--unread | --has-manual | --mark-read]
+
+  (no option)    Show the last $LIMIT news items and mark them read
+  --unread       Show only unread items
+  --has-manual   Exit 0 if an unread item needs manual action
+  --mark-read    Mark all news as read
+  --version      Show the version
+EOF
+}
+
+# Prints items as tab-separated lines: epoch, source, manual(0/1), title, link
+fetch_feed() {
+    local url=$1 source=$2 xml
+    xml=$(curl -fsSL --max-time 10 "$url" 2>/dev/null) || return 1
+    # One item per record; pull out title, link, pubDate and categories
+    awk -v src="$source" '
+        BEGIN { RS = "<item>"; }
+        NR > 1 {
+            item = $0
+            title = tag(item, "title"); link = tag(item, "link"); date = tag(item, "pubDate")
+            manual = 0
+            if (item ~ /<category>[^<]*manual-action[^<]*<\/category>/) manual = 1
+            if (tolower(title) ~ /manual intervention|manual action/) manual = 1
+            gsub(/\t/, " ", title)
+            printf "%s\t%s\t%d\t%s\t%s\n", date, src, manual, title, link
+        }
+        function tag(s, name,    re, m) {
+            re = "<" name ">[^<]*(<!\\[CDATA\\[[^]]*\\]\\]>)?[^<]*</" name ">"
+            if (match(s, re)) {
+                m = substr(s, RSTART, RLENGTH)
+                sub("^<" name ">", "", m); sub("</" name ">$", "", m)
+                sub(/^<!\[CDATA\[/, "", m); sub(/\]\]>$/, "", m)
+                gsub(/&amp;/, "\\&", m); gsub(/&lt;/, "<", m); gsub(/&gt;/, ">", m); gsub(/&quot;/, "\"", m); gsub(/&#39;/, "\x27", m)
+                return m
+            }
+            return ""
+        }
+    ' <<<"$xml" | while IFS=$'\t' read -r date src manual title link; do
+        local epoch
+        epoch=$(date -d "$date" +%s 2>/dev/null) || epoch=0
+        printf '%s\t%s\t%s\t%s\t%s\n' "$epoch" "$src" "$manual" "$title" "$link"
+    done
+}
+
+# All items from both feeds, newest first. Returns 1 if both feeds failed.
+all_items() {
+    local out ok=0
+    out=$( { fetch_feed "$KITTY_FEED" KittyLinux && echo "#ok" ; fetch_feed "$ARCH_FEED" Arch && echo "#ok"; } )
+    grep -q '^#ok$' <<<"$out" && ok=1
+    grep -v '^#ok$' <<<"$out" | grep -v '^$' | sort -t$'\t' -k1,1nr || true
+    (( ok ))
+}
+
+last_read() {
+    # Never read before (fresh install): only the last 14 days count as unread
+    if [[ -r $STAMP ]]; then cat "$STAMP"; else echo $(( $(date +%s) - 14 * 86400 )); fi
+}
+
+mark_read() {
+    mkdir -p "$CACHE_DIR"
+    date +%s > "$STAMP"
+    if [[ -n ${SUDO_USER:-} && $EUID -eq 0 ]]; then
+        chown -R "$SUDO_USER": "$CACHE_DIR" 2>/dev/null || true
+    fi
+}
+
+print_items() {
+    local epoch src manual title link day
+    while IFS=$'\t' read -r epoch src manual title link; do
+        day=$(date -d "@$epoch" +%Y-%m-%d 2>/dev/null || echo "?")
+        if [[ $manual == 1 ]]; then
+            printf '%s%s  [%s] %s  (MANUAL ACTION REQUIRED)%s\n' "$RED" "$day" "$src" "$title" "$RESET"
+        else
+            printf '%s%s%s  %s[%s]%s %s\n' "$DIM" "$day" "$RESET" "$MAGENTA" "$src" "$RESET" "$title"
+        fi
+        [[ -n $link ]] && printf '            %s%s%s\n' "$CYAN" "$link" "$RESET"
+    done
+}
+
+main() {
+    local mode=all items since
+    case "${1:-}" in
+        "") ;;
+        --unread) mode=unread ;;
+        --has-manual) mode=has-manual ;;
+        --mark-read) mark_read; exit 0 ;;
+        --version) echo "kitty-news $VERSION"; exit 0 ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+
+    if ! items=$(all_items); then
+        [[ $mode == has-manual ]] && exit 1
+        echo "news unavailable (no internet?)"
+        exit 0
+    fi
+
+    since=$(last_read)
+    case "$mode" in
+        all)
+            head -n "$LIMIT" <<<"$items" | print_items
+            mark_read
+            ;;
+        unread)
+            items=$(awk -F'\t' -v s="$since" '$1 > s' <<<"$items")
+            if [[ -z $items ]]; then
+                echo "No unread news."
+            else
+                print_items <<<"$items"
+            fi
+            ;;
+        has-manual)
+            awk -F'\t' -v s="$since" '$1 > s && $3 == 1 { found = 1 } END { exit !found }' <<<"$items"
+            ;;
+    esac
+}
+
+main "$@"

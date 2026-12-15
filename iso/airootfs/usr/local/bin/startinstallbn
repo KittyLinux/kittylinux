@@ -1,0 +1,1031 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# startinstallbn: the KittyLinux installer (spec section 3.A). Keyboard only, built on dialog.
+#
+#   startinstallbn                      interactive install
+#   startinstallbn --answers FILE       unattended install (for VM tests, spec section 13.3)
+#
+# Phase 1: installs from the plain Arch repos. Arch kernels stand in for linux-kitty,
+# kitty-hwd stands in for khwd, and the KittyLinux tools are copied from the live ISO.
+set -Eeuo pipefail
+
+VERSION="0.1.0"
+LOG=/tmp/startinstallbn.log
+STATE=/tmp/startinstallbn.state
+MNT=/mnt
+DATA=/usr/share/kittylinux
+BTRFS_OPTS="compress=zstd:3,noatime,space_cache=v2"
+MIN_ROOT_GIB=20
+
+# ---------------------------------------------------------------- dialog helpers
+
+ACCESSIBLE=0
+DIALOG_OPTS=(--backtitle "KittyLinux installer $VERSION")
+if grep -qw 'accessibility=on' /proc/cmdline 2>/dev/null; then
+    ACCESSIBLE=1
+    DIALOG_OPTS+=(--no-shadow --ascii-lines)
+fi
+AUTO=0
+
+d() { dialog --stdout "${DIALOG_OPTS[@]}" "$@"; }
+
+msg() { # msg "Title" "text"
+    (( AUTO )) && { printf '%s: %s\n' "$1" "$2" >>"$LOG"; return 0; }
+    d --title "$1" --msgbox "$2" 0 0 || true
+}
+
+quit_prompt() {
+    if d --title "Quit?" --yesno "Quit the installer?\n\nNothing has been written to disk yet." 8 50; then
+        clear
+        echo "Installer closed. Run startinstallbn to start again."
+        exit 0
+    fi
+}
+
+# ask VAR dialog-args...   Sets VAR from a dialog, unless VAR was preset (answers file).
+ask() {
+    local __var=$1; shift
+    [[ -n ${!__var:-} ]] && return 0
+    (( AUTO )) && die "answers file is missing $__var"
+    local out
+    while true; do
+        if out=$(d "$@"); then
+            printf -v "$__var" '%s' "$out"
+            return 0
+        fi
+        quit_prompt
+    done
+}
+
+# yesno VAR "Title" "Question" [--defaultno]   Sets VAR to yes/no.
+yesno() {
+    local __var=$1 title=$2 question=$3; shift 3
+    [[ -n ${!__var:-} ]] && return 0
+    (( AUTO )) && die "answers file is missing $__var"
+    local rc=0
+    d --title "$title" "$@" --yesno "$question" 0 0 || rc=$?
+    case $rc in
+        0) printf -v "$__var" yes ;;
+        1) printf -v "$__var" no ;;
+        *) quit_prompt; yesno "$__var" "$title" "$question" "$@" ;;
+    esac
+}
+
+# ask_password VAR "Title" "what"   Asks twice until both match and are not empty.
+ask_password() {
+    local __var=$1 title=$2 what=$3 p1 p2
+    [[ -n ${!__var:-} ]] && return 0
+    (( AUTO )) && die "answers file is missing $__var"
+    while true; do
+        p1=""; p2=""
+        ask p1 --title "$title" --insecure --passwordbox "Enter the $what:" 9 60
+        ask p2 --title "$title" --insecure --passwordbox "Enter the $what again:" 9 60
+        if [[ -z $p1 ]]; then
+            msg "$title" "The $what can't be empty."
+        elif [[ $p1 != "$p2" ]]; then
+            msg "$title" "The two entries don't match. Try again."
+        else
+            printf -v "$__var" '%s' "$p1"
+            return 0
+        fi
+    done
+}
+
+die() {
+    echo "startinstallbn: $*" | tee -a "$LOG" >&2
+    exit 1
+}
+
+# ---------------------------------------------------------------- cleanup & errors
+
+INSTALL_STARTED=0
+
+cleanup_mounts() {
+    swapoff "$MNT/swap/swapfile" 2>/dev/null || true
+    umount -R "$MNT" 2>/dev/null || true
+    [[ -e /dev/mapper/cryptroot ]] && cryptsetup close cryptroot 2>/dev/null || true
+}
+
+on_unexpected_error() {
+    local line=$1
+    trap - ERR
+    echo "Unexpected error on line $line" >>"$LOG"
+    (( INSTALL_STARTED )) && cleanup_mounts
+    clear
+    echo "The installer hit an unexpected error (line $line)."
+    echo "Last lines of $LOG:"
+    tail -n 20 "$LOG" 2>/dev/null || true
+    exit 1
+}
+trap 'on_unexpected_error $LINENO' ERR
+
+# ---------------------------------------------------------------- small utilities
+
+# part_path /dev/nvme0n1 2 -> /dev/nvme0n1p2 ; part_path /dev/sda 2 -> /dev/sda2
+part_path() {
+    if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi
+}
+part_number() { cat "/sys/class/block/$(basename "$1")/partition"; }
+part_bytes()  { blockdev --getsize64 "$1"; }
+gib()         { echo $(( $1 / 1024 / 1024 / 1024 )); }
+ram_mib()     { awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo; }
+
+# Keeps only packages that exist in the enabled repos (phase 1: some spec packages aren't in Arch yet)
+filter_available() {
+    local p
+    for p in "$@"; do
+        if pacman -Si "$p" &>/dev/null || pacman -Sg "$p" &>/dev/null || pacman -Sp --print-format '%n' "$p" &>/dev/null; then
+            echo "$p"
+        else
+            echo "Skipping $p: not in the repos yet" >>"$LOG"
+        fi
+    done
+}
+
+# ---------------------------------------------------------------- step 0: checks
+
+UEFI=0
+CPU_LEVEL=generic
+UCODE=""
+
+check_network() {
+    while ! ping -c1 -W3 geo.mirror.pkgbuild.com &>/dev/null; do
+        (( AUTO )) && die "no internet connection"
+        local choice=""
+        ask choice --title "No internet" --menu \
+            "KittyLinux needs the internet to install.\nEthernet connects automatically. For Wi-Fi, pick a tool:" 14 64 4 \
+            iwctl  "Connect to Wi-Fi with iwctl" \
+            nmtui  "Use NetworkManager (nmtui)" \
+            retry  "Check again" \
+            shell  "Open a shell (type exit to come back)"
+        case $choice in
+            iwctl)
+                clear
+                echo "Type: station wlan0 scan, station wlan0 get-networks, station wlan0 connect \"NAME\", then exit"
+                iwctl || true
+                ;;
+            nmtui)
+                systemctl stop iwd systemd-networkd 2>/dev/null || true
+                systemctl start NetworkManager
+                nmtui || true
+                ;;
+            shell) clear; bash || true ;;
+        esac
+        sleep 2
+    done
+}
+
+detect_cpu() {
+    local vendor family
+    vendor=$(awk -F': ' '/^vendor_id/ { print $2; exit }' /proc/cpuinfo)
+    family=$(awk -F': ' '/^cpu family/ { print $2; exit }' /proc/cpuinfo)
+    case $vendor in
+        AuthenticAMD) UCODE=amd-ucode ;;
+        GenuineIntel) UCODE=intel-ucode ;;
+    esac
+    if [[ $vendor == AuthenticAMD ]] && (( family >= 25 )) && grep -qw avx512f /proc/cpuinfo; then
+        CPU_LEVEL=znver4   # Zen 4 / Zen 5
+    elif /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v4 (supported'; then
+        CPU_LEVEL=x86-64-v4
+    elif /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v3 (supported'; then
+        CPU_LEVEL=x86-64-v3
+    fi
+}
+
+step_checks() {
+    [[ $EUID -eq 0 ]] || die "run startinstallbn as root"
+    command -v dialog >/dev/null || die "dialog is missing"
+    : >"$LOG"; : >"$STATE"
+    echo "startinstallbn $VERSION, $(date)" >>"$LOG"
+
+    if (( ! AUTO )); then
+        d --title "Welcome to KittyLinux!" --msgbox \
+"Welcome! This installer puts KittyLinux on your computer.\n\n\
+Use the arrow keys to move, Space to select and Enter to confirm.\n\
+Nothing is written to disk until the summary screen, where you confirm everything.\n\n\
+Prototype (phase 1): uses Arch Linux packages directly." 14 66 || quit_prompt
+    fi
+
+    if [[ -d /sys/firmware/efi/efivars ]]; then
+        UEFI=1
+    else
+        UEFI=0
+        msg "BIOS mode" "This computer started the installer in BIOS (legacy) mode, not UEFI.\n\nKittyLinux can still install, but only with the GRUB bootloader.\nIf your computer supports UEFI, reboot and pick the UEFI entry of the USB stick instead."
+    fi
+
+    check_network
+    detect_cpu
+    timedatectl set-ntp true >>"$LOG" 2>&1 || true
+    echo "UEFI=$UEFI CPU_LEVEL=$CPU_LEVEL UCODE=$UCODE" >>"$LOG"
+}
+
+# ---------------------------------------------------------------- step 1: disk
+
+DISK="" MODE="" ENCRYPT="" LUKS_PASS="" SWAP=""
+SHRINK_PART="" KITTY_GIB="" EFI_PART="" BOOT_PART="" ROOT_PART=""
+FORMAT_EFI="" CONFIRM_ERASE=""
+
+live_disk() {
+    local src
+    src=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null) || return 0
+    lsblk -no PKNAME "$src" 2>/dev/null | head -n1
+}
+
+pick_disk() {
+    local items=() name size model live
+    live=$(live_disk)
+    while read -r name size model; do
+        [[ -n $live && $(basename "$name") == "$live" ]] && continue
+        items+=("$name" "$size ${model:-disk}")
+    done < <(lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$NF == "disk" { $NF = ""; print }' | grep -vE '^/dev/(loop|sr|zram)')
+    (( ${#items[@]} )) || die "no disks found"
+    ask DISK --title "Disk" --menu "Which drive should KittyLinux go on?" 16 70 8 "${items[@]}"
+}
+
+list_partitions() { # prints "path size fstype" for each partition of $DISK
+    lsblk -pnlo NAME,SIZE,FSTYPE,TYPE "$DISK" | awk '$NF == "part" { print $1, $2, ($3 == "part" ? "-" : $3) }'
+}
+
+pick_alongside() {
+    [[ $UEFI == 1 ]] || { msg "Not available" "Installing alongside another OS needs UEFI mode."; MODE=""; return 1; }
+    [[ $(lsblk -dno PTTYPE "$DISK") == gpt ]] || { msg "Not available" "Installing alongside needs a GPT disk. This disk uses MBR, so pick another mode."; MODE=""; return 1; }
+
+    # The existing EFI partition is reused
+    local p esp=""
+    for p in $(lsblk -pnlo NAME,PARTTYPE "$DISK" | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1 }'); do
+        esp=$p; break
+    done
+    if [[ -z $esp ]]; then
+        msg "No EFI partition" "No EFI system partition was found on $DISK, so KittyLinux can't install alongside here. Use manual mode."
+        MODE=""; return 1
+    fi
+    if (( $(part_bytes "$esp") < 300 * 1024 * 1024 )); then
+        msg "EFI partition too small" "The EFI partition $esp is smaller than 300 MiB. KittyLinux keeps its kernels there, so it won't fit.\n\nUse manual mode to make a bigger one, or erase the disk."
+        MODE=""; return 1
+    fi
+    EFI_PART=$esp
+
+    # Pick the partition to shrink
+    local items=() name size fstype
+    while read -r name size fstype; do
+        case $fstype in ntfs|ext4|btrfs) items+=("$name" "$size $fstype") ;; esac
+    done < <(list_partitions)
+    (( ${#items[@]} )) || { msg "Nothing to shrink" "No NTFS, ext4 or Btrfs partition to shrink on $DISK."; MODE=""; return 1; }
+    ask SHRINK_PART --title "Install alongside" --menu "Which partition should be shrunk to make room?" 15 64 6 "${items[@]}"
+
+    local fstype_shrink
+    fstype_shrink=$(lsblk -no FSTYPE "$SHRINK_PART")
+    if [[ $(blkid -o value -s TYPE "$SHRINK_PART") == BitLocker ]] || [[ $fstype_shrink == BitLocker ]]; then
+        msg "BitLocker is on" "$SHRINK_PART is encrypted with BitLocker. Turn BitLocker off in Windows first, then run the installer again."
+        exit 0
+    fi
+    if [[ $fstype_shrink == ntfs ]] && ! ntfs-3g.probe --readwrite "$SHRINK_PART" >>"$LOG" 2>&1; then
+        msg "Windows is hibernated" "Windows Fast Startup or hibernation is on, so $SHRINK_PART can't be changed safely.\n\nIn Windows: Control Panel > Power Options > Choose what the power buttons do > untick 'Turn on fast startup'. Then shut down (not restart) and run the installer again."
+        exit 0
+    fi
+
+    local size_b min_b
+    size_b=$(part_bytes "$SHRINK_PART")
+    min_b=$(fs_min_bytes "$SHRINK_PART" "$fstype_shrink")
+    local max_kitty=$(( (size_b - min_b) / 1024 / 1024 / 1024 - 2 ))
+    if (( max_kitty < MIN_ROOT_GIB )); then
+        msg "Not enough space" "$SHRINK_PART only has room for $max_kitty GiB. KittyLinux needs at least $MIN_ROOT_GIB GiB."
+        MODE=""; SHRINK_PART=""; return 1
+    fi
+    while true; do
+        ask KITTY_GIB --title "Install alongside" --inputbox \
+            "$SHRINK_PART is $(gib "$size_b") GiB, and at least $(( min_b / 1024 / 1024 / 1024 + 1 )) GiB of it is used.\n\nHow many GiB should KittyLinux get? ($MIN_ROOT_GIB to $max_kitty)" 12 64 "$(( max_kitty < 60 ? max_kitty : 60 ))"
+        if [[ $KITTY_GIB =~ ^[0-9]+$ ]] && (( KITTY_GIB >= MIN_ROOT_GIB && KITTY_GIB <= max_kitty )); then
+            break
+        fi
+        (( AUTO )) && die "KITTY_GIB must be between $MIN_ROOT_GIB and $max_kitty"
+        msg "Size" "Enter a number from $MIN_ROOT_GIB to $max_kitty."
+        KITTY_GIB=""
+    done
+}
+
+# Smallest size (bytes) a filesystem can be shrunk to
+fs_min_bytes() {
+    local part=$1 fstype=$2 tmp
+    case $fstype in
+        ntfs)
+            ntfsresize --info --force --no-progress-bar "$part" 2>>"$LOG" | awk '/You might resize at/ { print $5; exit }'
+            ;;
+        ext4)
+            local blocks bs
+            e2fsck -fn "$part" >>"$LOG" 2>&1 || true
+            blocks=$(resize2fs -P "$part" 2>>"$LOG" | awk -F': ' '/minimum size/ { print $2 }')
+            bs=$(dumpe2fs -h "$part" 2>>"$LOG" | awk -F': *' '/^Block size/ { print $2 }')
+            echo $(( blocks * bs ))
+            ;;
+        btrfs)
+            tmp=$(mktemp -d)
+            mount -o ro "$part" "$tmp"
+            btrfs inspect-internal min-dev-size "$tmp" | awk '{ print $1 }'
+            umount "$tmp"; rmdir "$tmp"
+            ;;
+    esac
+}
+
+pick_manual() {
+    if (( ! AUTO )); then
+        msg "Manual partitioning" "cfdisk opens next. Make at least:\n\n- a root partition for KittyLinux ($MIN_ROOT_GIB GiB or more)\n- in UEFI mode: an EFI system partition (300 MiB or more; 1 GiB is best)\n- in BIOS mode on a GPT disk: a 1 MiB 'BIOS boot' partition\n\nWrite the changes and quit cfdisk to continue."
+        cfdisk "$DISK" || true
+        partprobe "$DISK" 2>/dev/null || true
+        udevadm settle
+    fi
+    local items=() name size fstype
+    while read -r name size fstype; do items+=("$name" "$size $fstype"); done < <(list_partitions)
+    (( ${#items[@]} )) || die "no partitions on $DISK"
+    ask ROOT_PART --title "Root partition" --menu "Which partition is for KittyLinux? (it will be formatted)" 15 64 6 "${items[@]}"
+    if [[ $UEFI == 1 ]]; then
+        ask EFI_PART --title "EFI partition" --menu "Which partition is the EFI system partition?" 15 64 6 "${items[@]}"
+        if [[ $(lsblk -no FSTYPE "$EFI_PART") == vfat ]]; then
+            yesno FORMAT_EFI "EFI partition" "$EFI_PART already has a FAT filesystem. Format it anyway?\n\nSay No if another OS boots from it." --defaultno
+        else
+            FORMAT_EFI=yes
+        fi
+    fi
+}
+
+step_disk() {
+    while true; do
+        pick_disk
+        ask MODE --title "Disk mode" --radiolist "How should KittyLinux use $DISK?" 13 72 3 \
+            erase     "Erase whole disk (Recommended)" on \
+            alongside "Install alongside Windows / another OS" off \
+            manual    "Manual partitioning (cfdisk)" off
+        case $MODE in
+            erase) break ;;
+            alongside) pick_alongside && break ;;
+            manual) pick_manual; break ;;
+        esac
+        (( AUTO )) && die "disk setup failed"
+        DISK=""
+    done
+
+    yesno ENCRYPT "Encryption" "Encrypt KittyLinux with a passphrase (LUKS2)?\n\nYou'll type the passphrase every time the computer starts." --defaultno
+    if [[ $ENCRYPT == yes && $MODE == manual && $UEFI == 0 ]]; then
+        msg "Encryption" "Encryption in manual mode needs UEFI (in BIOS mode /boot would end up encrypted). Continuing without encryption."
+        ENCRYPT=no
+    fi
+    [[ $ENCRYPT == yes ]] && ask_password LUKS_PASS "Encryption" "disk passphrase"
+
+    ask SWAP --title "Swap" --radiolist "How should swap work?" 12 72 2 \
+        zram     "zram only (Recommended, compressed swap in RAM)" on \
+        swapfile "zram + swapfile (needed for hibernation)" off
+}
+
+# ---------------------------------------------------------------- step 2: user & system
+
+HOSTNAME_="" USERNAME="" USER_PASS="" ROOT_PASS="" TIMEZONE="" LOCALE="" KEYMAP=""
+
+step_user() {
+    while true; do
+        ask HOSTNAME_ --title "Computer name" --inputbox "Name for this computer (lowercase letters, numbers and -):" 9 60 kittylinux
+        [[ $HOSTNAME_ =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] && break
+        (( AUTO )) && die "invalid HOSTNAME_"
+        msg "Computer name" "Use only lowercase letters, numbers and -, starting with a letter or number."
+        HOSTNAME_=""
+    done
+    while true; do
+        ask USERNAME --title "Your account" --inputbox "Username (lowercase, no spaces):" 9 60
+        [[ $USERNAME =~ ^[a-z_][a-z0-9_-]{0,31}$ && $USERNAME != root ]] && break
+        (( AUTO )) && die "invalid USERNAME"
+        msg "Username" "Use lowercase letters, numbers, _ and -, starting with a letter. 'root' isn't allowed."
+        USERNAME=""
+    done
+    ask_password USER_PASS "Your account" "password for $USERNAME"
+    ask_password ROOT_PASS "Administrator (root)" "root password"
+
+    local zones=() z
+    while read -r z; do zones+=("$z"); done < <(timedatectl list-timezones)
+    ask TIMEZONE --title "Time zone" --no-items --default-item "UTC" --menu \
+        "Pick your time zone (type the first letters to jump):" 20 60 12 "${zones[@]}"
+
+    local locales=() l
+    while read -r l _; do locales+=("$l"); done < <(grep -E '\.UTF-8 UTF-8$' /usr/share/i18n/SUPPORTED)
+    ask LOCALE --title "Language" --no-items --default-item "en_US.UTF-8" --menu \
+        "Pick the system language and formats:" 20 60 12 "${locales[@]}"
+
+    local keymaps=() k
+    while read -r k; do keymaps+=("$k"); done < <(localectl list-keymaps --no-pager 2>/dev/null)
+    ask KEYMAP --title "Keyboard" --no-items --default-item "us" --menu \
+        "Pick the keyboard layout for the text console:" 20 60 12 "${keymaps[@]}"
+    loadkeys "$KEYMAP" 2>>"$LOG" || true
+}
+
+# ---------------------------------------------------------------- steps 3-5: kernel, bootloader, desktop
+
+KERNEL="" BOOTLOADER="" DESKTOP=""
+
+step_software() {
+    ask KERNEL --title "Kernel" --radiolist \
+        "Which kernel? (KittyLinux's own linux-kitty kernels arrive in a later version.)" 13 74 3 \
+        linux-zen "Zen: tuned for desktop and gaming (Default)" on \
+        linux     "Standard Arch kernel" off \
+        linux-lts "Long-term support: fewer updates, most stable" off
+
+    if [[ $UEFI == 1 ]]; then
+        ask BOOTLOADER --title "Bootloader" --radiolist "Which bootloader?" 13 74 3 \
+            limine       "Limine (Recommended)" on \
+            systemd-boot "systemd-boot: simple native UEFI bootloader" off \
+            grub         "GRUB: dual-boot and snapshot menu" off
+    else
+        BOOTLOADER=grub
+    fi
+
+    ask DESKTOP --title "Desktop" --radiolist "Pick your desktop:" 17 74 7 \
+        plasma     "KDE Plasma Desktop (Recommended)" on \
+        gnome      "GNOME Desktop" off \
+        xfce       "Xfce Desktop" off \
+        hyprland   "Hyprland Wayland" off \
+        sway       "Sway Wayland" off \
+        i3         "i3 X11" off \
+        ssh-server "SSH Server (Terminal Only)" off
+}
+
+desktop_packages() {
+    case $DESKTOP in
+        plasma)     echo plasma-desktop kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm ;;
+        gnome)      echo gnome-shell gnome-control-center nautilus kitty gdm zenity xdg-desktop-portal-gnome gnome-software ;;
+        xfce)       echo xfce4 xfce4-goodies kitty lightdm lightdm-gtk-greeter zenity xdg-desktop-portal-gtk ;;
+        hyprland)   echo hyprland kitty waybar wofi dunst xdg-desktop-portal-hyprland polkit-kde-agent zenity ;;
+        sway)       echo sway kitty waybar wofi dunst xdg-desktop-portal-wlr polkit-kde-agent zenity ;;
+        i3)         echo xorg-server xorg-xinit i3-wm kitty dmenu dunst zenity ;;
+        ssh-server) echo openssh ;;
+    esac
+    [[ $DESKTOP != ssh-server ]] && echo firefox
+    return 0
+}
+
+desktop_service() {
+    case $DESKTOP in
+        plasma) echo sddm ;;
+        gnome) echo gdm ;;
+        xfce) echo lightdm ;;
+        ssh-server) echo sshd ;;
+    esac
+    return 0
+}
+
+# ---------------------------------------------------------------- step 6: summary
+
+step_summary() {
+    local disk_line encrypt_line
+    case $MODE in
+        erase) disk_line="ERASE all of $DISK" ;;
+        alongside) disk_line="Shrink $SHRINK_PART, give KittyLinux $KITTY_GIB GiB, reuse EFI $EFI_PART" ;;
+        manual) disk_line="Format $ROOT_PART as KittyLinux root${EFI_PART:+, EFI $EFI_PART (format: ${FORMAT_EFI:-no})}" ;;
+    esac
+    [[ $ENCRYPT == yes ]] && encrypt_line="Yes (LUKS2)" || encrypt_line="No"
+    local text
+    text="Please check everything:\n\n\
+Disk:        $disk_line\n\
+Encryption:  $encrypt_line\n\
+Swap:        $SWAP\n\
+Computer:    $HOSTNAME_\n\
+User:        $USERNAME (administrator via sudo)\n\
+Time zone:   $TIMEZONE\n\
+Language:    $LOCALE, keyboard $KEYMAP\n\
+Kernel:      $KERNEL\n\
+Bootloader:  $BOOTLOADER ($( ((UEFI)) && echo UEFI || echo BIOS ))\n\
+Desktop:     $DESKTOP\n\
+CPU level:   $CPU_LEVEL\n\n\
+Install KittyLinux now?"
+    if (( AUTO )); then
+        printf '%b\n' "$text" >>"$LOG"
+        [[ $CONFIRM_ERASE == yes ]] || die "answers file must set CONFIRM_ERASE=yes"
+        return 0
+    fi
+    d --title "Summary" --yes-label "Install" --no-label "Quit" --yesno "$text" 22 76 || { clear; echo "Nothing was changed."; exit 0; }
+
+    # Second confirmation, typed
+    local what target typed=""
+    if [[ $MODE == alongside ]]; then what=RESIZE; target=$SHRINK_PART
+    elif [[ $MODE == manual ]]; then what=FORMAT; target=$ROOT_PART
+    else what=ERASE; target=$DISK; fi
+    while true; do
+        typed=""
+        ask typed --title "Last check" --inputbox \
+            "THIS WILL $what $target.\n\nBack up anything you need first.\nType YES (in capitals) to continue:" 12 60
+        [[ $typed == YES ]] && break
+        quit_prompt
+    done
+}
+
+# ---------------------------------------------------------------- step 7+: install steps
+# Each runs in a subshell with its output logged. Values that later steps need go in $STATE.
+
+save_state() { printf '%s=%q\n' "$1" "$2" >>"$STATE"; }
+
+do_partition() {
+    swapoff -a || true
+    case $MODE in
+        erase)
+            wipefs -af "$DISK"
+            sgdisk --zap-all "$DISK"
+            if [[ $UEFI == 1 ]]; then
+                sgdisk -n1:0:+1G -t1:ef00 -c1:EFI -n2:0:0 -t2:8300 -c2:KittyLinux "$DISK"
+                save_state EFI_PART "$(part_path "$DISK" 1)"
+                save_state BOOT_PART "$(part_path "$DISK" 1)"
+                save_state ROOT_PART "$(part_path "$DISK" 2)"
+            else
+                sgdisk -n1:0:+1M -t1:ef02 -c1:BIOSBOOT -n2:0:+1G -t2:8300 -c2:BOOT -n3:0:0 -t3:8300 -c3:KittyLinux "$DISK"
+                save_state BOOT_PART "$(part_path "$DISK" 2)"
+                save_state ROOT_PART "$(part_path "$DISK" 3)"
+            fi
+            save_state FORMAT_EFI yes
+            ;;
+        alongside)
+            local fstype num start_s size_new before after newp
+            fstype=$(lsblk -no FSTYPE "$SHRINK_PART")
+            num=$(part_number "$SHRINK_PART")
+            start_s=$(cat "/sys/class/block/$(basename "$SHRINK_PART")/start")
+            size_new=$(( $(part_bytes "$SHRINK_PART") - KITTY_GIB * 1024 * 1024 * 1024 ))
+            size_new=$(( size_new / 1048576 * 1048576 ))   # whole MiB
+            echo "Shrinking $SHRINK_PART ($fstype) to $size_new bytes"
+            case $fstype in
+                ntfs)
+                    ntfsresize --force --no-progress-bar --size "$size_new" "$SHRINK_PART" <<<"y"
+                    ;;
+                ext4)
+                    e2fsck -fy "$SHRINK_PART" || [[ $? -le 1 ]]
+                    resize2fs "$SHRINK_PART" "$(( size_new / 1024 ))K"
+                    ;;
+                btrfs)
+                    local tmp; tmp=$(mktemp -d)
+                    mount "$SHRINK_PART" "$tmp"
+                    btrfs filesystem resize "$size_new" "$tmp"
+                    umount "$tmp"; rmdir "$tmp"
+                    ;;
+            esac
+            # Recreate the partition entry with the same start, type, GUID and name, but a smaller end
+            local typecode guid name end_s
+            typecode=$(sgdisk -i "$num" "$DISK" | awk -F': ' '/Partition GUID code/ { print $2 }' | awk '{ print $1 }')
+            guid=$(sgdisk -i "$num" "$DISK" | awk -F': ' '/Partition unique GUID/ { print $2 }')
+            name=$(sgdisk -i "$num" "$DISK" | awk -F"'" '/Partition name/ { print $2 }')
+            end_s=$(( start_s + size_new / 512 - 1 ))
+            sgdisk -d "$num" -n "$num:$start_s:$end_s" -t "$num:$typecode" -u "$num:$guid" -c "$num:$name" "$DISK"
+            partprobe "$DISK" || true; udevadm settle
+            before=$(lsblk -pnlo NAME,TYPE "$DISK" | awk '$2 == "part" { print $1 }')
+            sgdisk -n 0:0:0 -t 0:8300 -c 0:KittyLinux "$DISK"
+            partprobe "$DISK" || true; udevadm settle
+            after=$(lsblk -pnlo NAME,TYPE "$DISK" | awk '$2 == "part" { print $1 }')
+            newp=$(comm -13 <(sort <<<"$before") <(sort <<<"$after") | head -n1)
+            [[ -n $newp ]] || { echo "could not find the new partition"; return 1; }
+            save_state ROOT_PART "$newp"
+            save_state BOOT_PART "$EFI_PART"
+            save_state FORMAT_EFI no
+            ;;
+        manual)
+            save_state BOOT_PART "${EFI_PART:-}"
+            ;;
+    esac
+    partprobe "$DISK" || true
+    udevadm settle
+}
+
+do_format_mount() {
+    local root_dev=$ROOT_PART
+    umount -R "$MNT" 2>/dev/null || true
+    if [[ $ENCRYPT == yes ]]; then
+        [[ -e /dev/mapper/cryptroot ]] && cryptsetup close cryptroot
+        printf '%s' "$LUKS_PASS" | cryptsetup luksFormat --type luks2 --batch-mode --key-file - "$ROOT_PART"
+        printf '%s' "$LUKS_PASS" | cryptsetup open --key-file - "$ROOT_PART" cryptroot
+        root_dev=/dev/mapper/cryptroot
+        save_state LUKS_UUID "$(blkid -s UUID -o value "$ROOT_PART")"
+    fi
+    save_state ROOT_DEV "$root_dev"
+
+    if [[ -n ${BOOT_PART:-} && $FORMAT_EFI == yes ]]; then
+        if [[ $UEFI == 1 ]]; then mkfs.fat -F32 -n EFI "$BOOT_PART"; else mkfs.ext4 -F -L BOOT "$BOOT_PART"; fi
+    fi
+    mkfs.btrfs -f -L KittyLinux "$root_dev"
+
+    mount "$root_dev" "$MNT"
+    local sv
+    for sv in @ @home @snapshots @var_log @var_cache_pkg; do btrfs subvolume create "$MNT/$sv"; done
+    [[ $SWAP == swapfile ]] && btrfs subvolume create "$MNT/@swap"
+    umount "$MNT"
+
+    mount -o "$BTRFS_OPTS,subvol=@" "$root_dev" "$MNT"
+    mkdir -p "$MNT"/{boot,home,.snapshots,var/log,var/cache/pacman/pkg}
+    mount -o "$BTRFS_OPTS,subvol=@home" "$root_dev" "$MNT/home"
+    mount -o "$BTRFS_OPTS,subvol=@snapshots" "$root_dev" "$MNT/.snapshots"
+    mount -o "$BTRFS_OPTS,subvol=@var_log" "$root_dev" "$MNT/var/log"
+    mount -o "$BTRFS_OPTS,subvol=@var_cache_pkg" "$root_dev" "$MNT/var/cache/pacman/pkg"
+    if [[ -n ${BOOT_PART:-} ]]; then
+        if [[ $UEFI == 1 ]]; then mount -o umask=0077 "$BOOT_PART" "$MNT/boot"; else mount "$BOOT_PART" "$MNT/boot"; fi
+    fi
+    if [[ $SWAP == swapfile ]]; then
+        mkdir -p "$MNT/swap"
+        mount -o "subvol=@swap,noatime" "$root_dev" "$MNT/swap"
+        btrfs filesystem mkswapfile --size "$(ram_mib)m" --uuid clear "$MNT/swap/swapfile"
+        save_state RESUME_OFFSET "$(btrfs inspect-internal map-swapfile -r "$MNT/swap/swapfile")"
+    fi
+}
+
+do_mirrors() {
+    echo "Ranking Arch mirrors (this takes a minute)..."
+    reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist \
+        || echo "reflector failed, keeping the current mirrorlist"
+    install -m644 "$DATA/installer/pacman.conf" /etc/pacman.conf
+    pacman -Sy --noconfirm archlinux-keyring
+}
+
+base_packages() {
+    echo base linux-firmware "$KERNEL" "$KERNEL-headers" btrfs-progs dosfstools ntfs-3g networkmanager sudo \
+        nano neovim man-db pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
+        fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper
+    [[ -n $UCODE ]] && echo "$UCODE"
+    [[ $ENCRYPT == yes ]] && echo cryptsetup
+    case $BOOTLOADER in
+        limine) echo limine efibootmgr btrfs-assistant ;;
+        systemd-boot) echo efibootmgr ;;
+        grub) echo grub os-prober grub-btrfs inotify-tools; [[ $UEFI == 1 ]] && echo efibootmgr ;;
+    esac
+    return 0
+}
+
+do_pacstrap() {
+    local pkgs
+    # shellcheck disable=SC2046  # word splitting is intended: package lists
+    mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages))
+    echo "Installing ${#pkgs[@]} packages..."
+    pacstrap -K "$MNT" "${pkgs[@]}"
+    genfstab -U "$MNT" >>"$MNT/etc/fstab"
+    if [[ $SWAP == swapfile ]]; then
+        echo "/swap/swapfile none swap defaults 0 0" >>"$MNT/etc/fstab"
+    fi
+}
+
+inchroot() { arch-chroot "$MNT" "$@"; }
+
+do_configure() {
+    # KittyLinux identity and tools (phase 1: copied from the live ISO; later from kittylinux-branding)
+    install -m644 "$DATA/os-release" "$MNT/usr/lib/os-release"
+    ln -sf ../usr/lib/os-release "$MNT/etc/os-release"
+    install -m644 "$DATA/lsb-release" "$MNT/etc/lsb-release"
+    mkdir -p "$MNT/usr/share/kittylinux" "$MNT/etc/fastfetch" "$MNT/etc/kittylinux"
+    cp -a "$DATA/." "$MNT/usr/share/kittylinux/"
+    rm -rf "$MNT/usr/share/kittylinux/installer/answers"
+    cp -a /etc/fastfetch/config.jsonc "$MNT/etc/fastfetch/"
+    local f
+    for f in kitty-suite kitty-welcome kitty-update kitty-news kitty-hwd neofetch; do
+        install -m755 "/usr/local/bin/$f" "$MNT/usr/local/bin/$f"
+    done
+    [[ -d /usr/share/plymouth/themes/kittylinux ]] && cp -a /usr/share/plymouth/themes/kittylinux "$MNT/usr/share/plymouth/themes/"
+    [[ -f /usr/share/pixmaps/kittylinux.png ]] && install -Dm644 /usr/share/pixmaps/kittylinux.png "$MNT/usr/share/pixmaps/kittylinux.png"
+    [[ -d /usr/share/wallpapers/kittylinux ]] && { mkdir -p "$MNT/usr/share/wallpapers"; cp -a /usr/share/wallpapers/kittylinux "$MNT/usr/share/wallpapers/"; }
+    echo "$CPU_LEVEL" >"$MNT/etc/kittylinux/cpu-level"
+    install -m644 "$DATA/installer/pacman.conf" "$MNT/etc/pacman.conf"
+    install -Dm644 "$DATA/installer/makepkg.conf" "$MNT/etc/makepkg.conf.d/kittylinux.conf"
+
+    # Time, language, keyboard, names
+    ln -sf "/usr/share/zoneinfo/$TIMEZONE" "$MNT/etc/localtime"
+    inchroot hwclock --systohc || true
+    sed -i "s/^#\(en_US.UTF-8 UTF-8\)/\1/" "$MNT/etc/locale.gen"
+    sed -i "s/^#\(${LOCALE//./\\.} UTF-8\)/\1/" "$MNT/etc/locale.gen"
+    inchroot locale-gen
+    echo "LANG=$LOCALE" >"$MNT/etc/locale.conf"
+    echo "KEYMAP=$KEYMAP" >"$MNT/etc/vconsole.conf"
+    echo "$HOSTNAME_" >"$MNT/etc/hostname"
+    cat >"$MNT/etc/hosts" <<EOF
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   $HOSTNAME_.localdomain $HOSTNAME_
+EOF
+
+    # Users (passwords go through stdin, never the log)
+    inchroot id -u "$USERNAME" &>/dev/null || inchroot useradd -m -G wheel -s /bin/bash "$USERNAME"
+    printf '%s:%s\n' "$USERNAME" "$USER_PASS" | inchroot chpasswd
+    printf 'root:%s\n' "$ROOT_PASS" | inchroot chpasswd
+    install -m440 /dev/stdin "$MNT/etc/sudoers.d/10-kittylinux-wheel" <<<'%wheel ALL=(ALL:ALL) ALL'
+    inchroot visudo -cf /etc/sudoers.d/10-kittylinux-wheel
+
+    # zram (spec 2.6): half the RAM, up to 8 GiB, zstd
+    cat >"$MNT/etc/systemd/zram-generator.conf" <<'EOF'
+[zram0]
+zram-size = min(ram / 2, 8192)
+compression-algorithm = zstd
+swap-priority = 100
+EOF
+
+    # Snapper: config for / using the @snapshots subvolume
+    umount "$MNT/.snapshots"
+    rmdir "$MNT/.snapshots"
+    inchroot snapper --no-dbus -c root create-config /
+    btrfs subvolume delete "$MNT/.snapshots"
+    mkdir "$MNT/.snapshots"
+    mount -o "$BTRFS_OPTS,subvol=@snapshots" "$ROOT_DEV" "$MNT/.snapshots"
+    chmod 750 "$MNT/.snapshots"
+    sed -i 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="no"/; s/^NUMBER_LIMIT=.*/NUMBER_LIMIT="10"/' "$MNT/etc/snapper/configs/root"
+
+    # initramfs: systemd-based, Plymouth splash, LUKS unlock
+    local hooks="base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block"
+    [[ $ENCRYPT == yes ]] && hooks+=" sd-encrypt"
+    hooks+=" filesystems fsck"
+    cat >"$MNT/etc/mkinitcpio.conf.d/kittylinux.conf" <<EOF
+# Written by startinstallbn
+HOOKS=($hooks)
+EOF
+    if [[ -d $MNT/usr/share/plymouth/themes/kittylinux ]]; then
+        inchroot plymouth-set-default-theme kittylinux
+    fi
+    inchroot mkinitcpio -P
+
+    # Graphics drivers (phase 1: kitty-hwd, later khwd)
+    inchroot kitty-hwd -a --noconfirm
+
+    # Flathub (spec 2.5)
+    inchroot flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+    # Services
+    local svc
+    for svc in NetworkManager fstrim.timer paccache.timer ufw systemd-timesyncd; do
+        inchroot systemctl enable "$svc"
+    done
+    inchroot pacman -Q ananicy-cpp &>/dev/null && inchroot systemctl enable ananicy-cpp
+    sed -i 's/^ENABLED=.*/ENABLED=yes/' "$MNT/etc/ufw/ufw.conf"
+    svc=$(desktop_service)
+    [[ -n $svc ]] && inchroot systemctl enable "$svc"
+    if [[ $DESKTOP == ssh-server ]]; then
+        inchroot ufw allow ssh || echo "ufw: could not add the ssh rule, add it later with: sudo ufw allow ssh"
+    fi
+    case $DESKTOP in
+        plasma|gnome|xfce) inchroot systemctl set-default graphical.target ;;
+        *) inchroot systemctl set-default multi-user.target ;;
+    esac
+
+    # Leftover helper scripts we never ship (spec 2.7)
+    rm -f "$MNT"/usr/bin/*-bugreport.sh "$MNT"/usr/bin/paste-* 2>/dev/null || true
+
+    # First-boot welcome
+    if [[ $DESKTOP != ssh-server ]]; then
+        install -Dm644 /dev/stdin "$MNT/etc/xdg/autostart/kittylinux-welcome.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Welcome to KittyLinux
+Exec=kitty-welcome --first-boot
+Icon=kittylinux
+X-GNOME-Autostart-Phase=Applications
+EOF
+    fi
+    # Tiling WMs and the server profile don't read XDG autostart, so show a hint on login
+    install -Dm644 /dev/stdin "$MNT/etc/profile.d/kittylinux-welcome.sh" <<'EOF'
+# Shown on login until kitty-welcome has run once
+if [ -t 1 ] && [ ! -e "$HOME/.config/kittylinux/welcome-done" ] && [ "$(id -u)" -ne 0 ]; then
+    printf '\nWelcome to KittyLinux! Run \033[38;2;62;198;224mkitty-welcome\033[0m to install apps, drivers and games.\n\n'
+fi
+EOF
+}
+
+kernel_cmdline() {
+    local cmd=""
+    if [[ $ENCRYPT == yes ]]; then
+        cmd="rd.luks.name=$LUKS_UUID=cryptroot root=/dev/mapper/cryptroot"
+    else
+        cmd="root=UUID=$(blkid -s UUID -o value "$ROOT_DEV")"
+    fi
+    cmd+=" rootflags=subvol=@ rw quiet splash"
+    if [[ $SWAP == swapfile ]]; then
+        if [[ $ENCRYPT == yes ]]; then cmd+=" resume=/dev/mapper/cryptroot"
+        else cmd+=" resume=UUID=$(blkid -s UUID -o value "$ROOT_DEV")"; fi
+        cmd+=" resume_offset=$RESUME_OFFSET"
+    fi
+    echo "$cmd"
+}
+
+do_bootloader() {
+    local cmdline
+    cmdline=$(kernel_cmdline)
+    case $BOOTLOADER in
+        systemd-boot)
+            inchroot bootctl install
+            inchroot systemctl enable systemd-boot-update.service
+            cat >"$MNT/boot/loader/loader.conf" <<EOF
+default kittylinux.conf
+timeout 3
+console-mode max
+editor no
+EOF
+            cat >"$MNT/boot/loader/entries/kittylinux.conf" <<EOF
+title   KittyLinux
+linux   /vmlinuz-$KERNEL
+initrd  /initramfs-$KERNEL.img
+options $cmdline
+EOF
+            ;;
+        limine)
+            local efi_num
+            efi_num=$(part_number "$BOOT_PART")
+            mkdir -p "$MNT/boot/EFI/limine"
+            cp "$MNT/usr/share/limine/BOOTX64.EFI" "$MNT/boot/EFI/limine/BOOTX64.EFI"
+            if [[ $MODE == erase ]]; then
+                # Fallback path, so firmware that forgets boot entries still finds KittyLinux
+                mkdir -p "$MNT/boot/EFI/BOOT"
+                cp "$MNT/usr/share/limine/BOOTX64.EFI" "$MNT/boot/EFI/BOOT/BOOTX64.EFI"
+            fi
+            inchroot efibootmgr --create --disk "$DISK" --part "$efi_num" \
+                --label "KittyLinux" --loader '\EFI\limine\BOOTX64.EFI' --unicode
+            local wallpaper=""
+            if [[ -f /usr/share/kittylinux/boot-wallpaper.png ]]; then
+                cp /usr/share/kittylinux/boot-wallpaper.png "$MNT/boot/wallpaper.png"
+                wallpaper=$'wallpaper: boot():/wallpaper.png\nwallpaper_style: centered\n'
+            fi
+            cat >"$MNT/boot/limine.conf" <<EOF
+timeout: 3
+${wallpaper}backdrop: 1A1A1A
+interface_branding: KittyLinux
+
+/KittyLinux
+    protocol: linux
+    path: boot():/vmlinuz-$KERNEL
+    cmdline: $cmdline
+    module_path: boot():/initramfs-$KERNEL.img
+EOF
+            if [[ -f $MNT/boot/EFI/Microsoft/Boot/bootmgfw.efi ]]; then
+                cat >>"$MNT/boot/limine.conf" <<'EOF'
+
+/Windows
+    protocol: efi
+    path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+EOF
+            fi
+            # Keep the Limine EFI file(s) up to date when the package updates
+            local deploy="cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI"
+            [[ $MODE == erase ]] && deploy+=" && cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI"
+            install -Dm644 /dev/stdin "$MNT/etc/pacman.d/hooks/99-kittylinux-limine.hook" <<EOF
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = limine
+
+[Action]
+Description = Deploying Limine after upgrade...
+When = PostTransaction
+Exec = /bin/sh -c '$deploy'
+EOF
+            ;;
+        grub)
+            # grub-mkconfig adds root= and rootflags= itself; LUKS and resume go on every entry
+            local extra=${cmdline#* rootflags=subvol=@ rw } always=""
+            [[ $ENCRYPT == yes ]] && always="rd.luks.name=$LUKS_UUID=cryptroot"
+            sed -i \
+                -e "s|^GRUB_DISTRIBUTOR=.*|GRUB_DISTRIBUTOR=\"KittyLinux\"|" \
+                -e "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"$extra\"|" \
+                -e "s|^GRUB_CMDLINE_LINUX=.*|GRUB_CMDLINE_LINUX=\"$always\"|" \
+                -e "s|^#\?GRUB_DISABLE_OS_PROBER=.*|GRUB_DISABLE_OS_PROBER=false|" \
+                "$MNT/etc/default/grub"
+            grep -q '^GRUB_DISABLE_OS_PROBER=' "$MNT/etc/default/grub" || echo 'GRUB_DISABLE_OS_PROBER=false' >>"$MNT/etc/default/grub"
+            if [[ $UEFI == 1 ]]; then
+                inchroot grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=KittyLinux
+            else
+                inchroot grub-install --target=i386-pc "$DISK"
+            fi
+            inchroot grub-mkconfig -o /boot/grub/grub.cfg
+            inchroot systemctl enable grub-btrfsd.service || true
+            ;;
+    esac
+}
+
+do_finish() {
+    cp "$LOG" "$MNT/var/log/startinstallbn.log"
+    chmod 600 "$MNT/var/log/startinstallbn.log"
+    sync
+    cleanup_mounts
+}
+
+# ---------------------------------------------------------------- failure handling (spec 3.A step 10)
+
+save_log_to_usb() {
+    local items=() name fstype
+    while read -r name fstype; do
+        items+=("$name" "$fstype")
+    done < <(lsblk -rpno NAME,FSTYPE,HOTPLUG,TYPE | awk '$3 == 1 && $4 == "part" && ($2 == "vfat" || $2 == "exfat") { print $1, $2 }')
+    if (( ! ${#items[@]} )); then
+        msg "Save log" "No USB drive with a FAT or exFAT partition found. Plug one in and try again."
+        return 0
+    fi
+    local target="" tmp
+    target=$(d --title "Save log" --menu "Save the log to which drive?" 14 60 6 "${items[@]}") || return 0
+    tmp=$(mktemp -d)
+    if mount "$target" "$tmp"; then
+        cp "$LOG" "$tmp/startinstallbn.log"
+        lsblk -f >"$tmp/startinstallbn-lsblk.txt" 2>&1 || true
+        lspci -nnk >"$tmp/startinstallbn-lspci.txt" 2>&1 || true
+        sync; umount "$tmp"
+        msg "Save log" "Saved startinstallbn.log, lsblk and lspci output to $target."
+    else
+        msg "Save log" "Could not mount $target."
+    fi
+    rmdir "$tmp" 2>/dev/null || true
+}
+
+# Returns 0 to retry, exits otherwise
+step_failed() {
+    local title=$1
+    (( AUTO )) && { cleanup_mounts; die "step failed: $title (see $LOG)"; }
+    tail -n 40 "$LOG" >/tmp/startinstallbn.tail
+    d --title "Step failed: $title" --exit-label "Next" --textbox /tmp/startinstallbn.tail 24 78 || true
+    while true; do
+        local choice=""
+        choice=$(d --title "Step failed: $title" --menu "What now?" 13 60 4 \
+            retry "Retry this step" \
+            log   "Save log to USB" \
+            shell "Drop to shell (type exit to come back)" \
+            quit  "Quit") || choice=quit
+        case $choice in
+            retry) return 0 ;;
+            log) save_log_to_usb ;;
+            shell) clear; echo "Log: $LOG. Type exit to return to the installer."; bash || true ;;
+            quit) cleanup_mounts; clear; echo "Installer stopped. Log: $LOG"; exit 1 ;;
+        esac
+    done
+}
+
+run_step() {
+    local title=$1 fn=$2 rc
+    while true; do
+        echo "=== $title ===" >>"$LOG"
+        set +e
+        if (( ACCESSIBLE || AUTO )); then
+            ( trap - ERR; set -Eeuo pipefail; "$fn" ) 2>&1 | tee -a "$LOG"
+            rc=${PIPESTATUS[0]}
+        else
+            ( trap - ERR; set -Eeuo pipefail; "$fn" ) 2>&1 | tee -a "$LOG" | dialog "${DIALOG_OPTS[@]}" --title "$title" --progressbox 22 78
+            rc=${PIPESTATUS[0]}
+        fi
+        set -e
+        if [[ $rc -eq 0 ]]; then
+            # shellcheck disable=SC1090
+            source "$STATE"
+            return 0
+        fi
+        echo "=== $title FAILED (exit $rc) ===" >>"$LOG"
+        step_failed "$title"
+    done
+}
+
+# ---------------------------------------------------------------- main
+
+usage() {
+    cat <<EOF
+Usage: startinstallbn [--answers FILE]
+
+Installs KittyLinux. Run it as root from the live ISO.
+
+  --answers FILE   Unattended install: FILE sets DISK, MODE, ENCRYPT, LUKS_PASS, SWAP,
+                   HOSTNAME_, USERNAME, USER_PASS, ROOT_PASS, TIMEZONE, LOCALE, KEYMAP,
+                   KERNEL, BOOTLOADER, DESKTOP and CONFIRM_ERASE=yes (for VM tests)
+  --version        Show the version
+EOF
+}
+
+main() {
+    case "${1:-}" in
+        --answers)
+            [[ -r ${2:-} ]] || die "can't read answers file '${2:-}'"
+            AUTO=1
+            # shellcheck disable=SC1090
+            source "$2"
+            ;;
+        --version) echo "startinstallbn $VERSION"; exit 0 ;;
+        -h|--help) usage; exit 0 ;;
+        "") ;;
+        *) usage >&2; exit 2 ;;
+    esac
+
+    step_checks
+    step_disk
+    step_user
+    step_software
+    step_summary
+
+    INSTALL_STARTED=1
+    run_step "Partitioning"        do_partition
+    run_step "Formatting"          do_format_mount
+    run_step "Preparing mirrors"   do_mirrors
+    run_step "Installing packages" do_pacstrap
+    run_step "Configuring"         do_configure
+    run_step "Bootloader"          do_bootloader
+    run_step "Finishing"           do_finish
+
+    if (( AUTO )); then
+        echo "KittyLinux is installed." | tee -a "$LOG"
+        [[ ${REBOOT_AFTER:-no} == yes ]] && systemctl reboot
+        exit 0
+    fi
+    local choice=""
+    choice=$(d --title "Done!" --menu "KittyLinux is installed! 🐱🐧\n\nTake out the USB stick, then reboot." 13 60 2 \
+        reboot "Reboot now" \
+        shell  "Drop to shell") || choice=shell
+    clear
+    if [[ $choice == reboot ]]; then systemctl reboot; else echo "Type reboot when you're ready."; fi
+}
+
+main "$@"

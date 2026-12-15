@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=KittyLinux
+Description=KittyLinux boot splash: logo on charcoal with a slow fade-in and a spinner
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/kittylinux
+ScriptFile=/usr/share/plymouth/themes/kittylinux/kittylinux.script

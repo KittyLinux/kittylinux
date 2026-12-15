@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# KittyLinux Plymouth theme: logo centred on #1A1A1A, slow fade-in, spinner, password prompt.
+
+Window.SetBackgroundTopColor(0.102, 0.102, 0.102);
+Window.SetBackgroundBottomColor(0.102, 0.102, 0.102);
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.x = Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2;
+logo.y = Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2;
+logo.sprite.SetPosition(logo.x, logo.y, 1);
+logo.sprite.SetOpacity(0);
+
+# Spinner: 8 dots, the bright one goes round
+dots = 8;
+for (i = 0; i < dots; i++) {
+    dot[i].image = Image.Text("●", 0.243, 0.776, 0.878);
+    dot[i].sprite = Sprite(dot[i].image);
+    angle = i * 2 * 3.14159 / dots;
+    dot[i].sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 + Math.Cos(angle) * 18 - 5,
+                              logo.y + logo.image.GetHeight() + 40 + Math.Sin(angle) * 18, 2);
+}
+
+ticks = 0;
+fun refresh_callback() {
+    ticks++;
+    fade = ticks / 100;               # about 2 seconds at 50 fps
+    if (fade > 1) fade = 1;
+    logo.sprite.SetOpacity(fade);
+    lead = Math.Int(ticks / 6) % dots;
+    for (i = 0; i < dots; i++) {
+        d = (lead - i + dots) % dots;
+        dot[i].sprite.SetOpacity((1 - d / dots) * fade);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Disk encryption passphrase prompt
+fun display_password_callback(prompt, bullets) {
+    prompt_sprite = Sprite(Image.Text(prompt, 1, 0.373, 0.686));
+    prompt_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - 150, logo.y + logo.image.GetHeight() + 80, 3);
+    stars = "";
+    for (i = 0; i < bullets; i++) stars += "●";
+    bullet_sprite = Sprite(Image.Text(stars, 1, 1, 1));
+    bullet_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - 150, logo.y + logo.image.GetHeight() + 110, 3);
+}
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+fun display_normal_callback() {
+    prompt_sprite = NULL;
+    bullet_sprite = NULL;
+}
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+fun message_callback(text) {
+    msg_sprite = Sprite(Image.Text(text, 0.8, 0.8, 0.8));
+    msg_sprite.SetPosition(Window.GetX() + 20, Window.GetY() + Window.GetHeight() - 40, 4);
+}
+Plymouth.SetMessageFunction(message_callback);

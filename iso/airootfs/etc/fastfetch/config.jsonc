@@ -1,0 +1,10 @@
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/kittylinux/ascii.txt",
+    "color": { "1": "magenta", "2": "cyan" }
+  },
+  "display": { "color": { "keys": "magenta", "title": "cyan" } },
+  "modules": ["title","separator","os","kernel","uptime","packages","shell","de","wm",
+              "terminal","cpu","gpu","memory","disk","break","colors"]
+}

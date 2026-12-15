@@ -1,0 +1,240 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-suite: post-install suite manager (spec section 3.C).
+# Phase 1: uses plain Arch packages + Flathub. Packages that only exist in the
+# future KittyLinux repos are skipped with a note, never a failure.
+set -Eeuo pipefail
+
+VERSION="0.1.0"
+MAGENTA=$'\e[38;2;255;95;175m'; CYAN=$'\e[38;2;62;198;224m'; YELLOW=$'\e[33m'; RED=$'\e[1;31m'; RESET=$'\e[0m'
+[[ -t 1 ]] || { MAGENTA=""; CYAN=""; YELLOW=""; RED=""; RESET=""; }
+
+step() { printf '\n%s==>%s %s\n' "$MAGENTA" "$RESET" "$*"; }
+note() { printf '%sNote:%s %s\n' "$YELLOW" "$RESET" "$*"; }
+die()  { printf '%sError:%s %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
+
+usage() {
+    cat <<EOF
+Usage: sudo kitty-suite [OPTION]...
+
+Installs bundles of apps. Safe to run again: it skips what is already there.
+With no option it shows a menu.
+
+  -min       CLI tools, PipeWire audio, Flatpak + Flathub, graphics drivers
+  -gaming    Steam, Lutris, Heroic, Wine, Gamescope, MangoHud, GameMode, Roblox (Sober/Vinegar), ...
+  -full      -min + -gaming + desktop apps, fonts and Btrfs tools
+  -dev       Compilers, Python, Rust, Node, Go, Podman/Docker, VS Code
+  -creator   OBS, Kdenlive, GIMP, Krita, Blender, Audacity, Inkscape, HandBrake
+  -office    LibreOffice, Thunderbird, Okular, Office-compatible fonts
+  -eac       Easy Anti-Cheat setup (not available yet in phase 1)
+  --help     Show this help
+  --version  Show the version
+EOF
+}
+
+# The person who ran sudo (for groups, rustup and AUR builds)
+TARGET_USER=""
+detect_user() {
+    if [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then
+        TARGET_USER=$SUDO_USER
+    elif [[ -n ${PKEXEC_UID:-} ]]; then
+        TARGET_USER=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
+    fi
+}
+
+SKIPPED=()
+
+# Installs the packages that exist in the enabled repos; lists the rest as skipped.
+install_pkgs() {
+    local available=() p
+    for p in "$@"; do
+        if pacman -Si "$p" &>/dev/null || pacman -Sg "$p" &>/dev/null || pacman -Sp --print-format '%n' "$p" &>/dev/null; then
+            available+=("$p")
+        else
+            SKIPPED+=("$p")
+        fi
+    done
+    (( ${#available[@]} )) || return 0
+    pacman -S --needed --noconfirm "${available[@]}"
+}
+
+ensure_flathub() {
+    install_pkgs flatpak
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+}
+
+install_flatpaks() {
+    ensure_flathub
+    flatpak install -y --noninteractive --or-update flathub "$@"
+}
+
+run_hwd() {
+    if command -v khwd >/dev/null; then
+        khwd -a
+    else
+        kitty-hwd -a --noconfirm
+    fi
+}
+
+add_to_group() {
+    local group=$1
+    [[ -n $TARGET_USER ]] || { note "no regular user found, not adding anyone to '$group'"; return 0; }
+    getent group "$group" >/dev/null || groupadd -r "$group"
+    usermod -aG "$group" "$TARGET_USER"
+    echo "Added $TARGET_USER to the '$group' group (log out and back in for it to apply)."
+}
+
+# paru is not in the Arch repos, so build it from the AUR as the regular user
+install_paru() {
+    command -v paru >/dev/null && return 0
+    if [[ -z $TARGET_USER ]]; then
+        note "paru needs a regular user to build it. Run 'sudo kitty-suite -min' from your own account."
+        SKIPPED+=(paru)
+        return 0
+    fi
+    step "Building paru (AUR helper) as $TARGET_USER"
+    install_pkgs base-devel git
+    local build
+    build=$(sudo -u "$TARGET_USER" mktemp -d)
+    if sudo -u "$TARGET_USER" git clone --depth 1 https://aur.archlinux.org/paru-bin.git "$build/paru-bin" \
+        && (cd "$build/paru-bin" && sudo -u "$TARGET_USER" makepkg --noconfirm); then
+        pacman -U --needed --noconfirm "$build"/paru-bin/paru-bin-*.pkg.tar.zst
+    else
+        note "building paru failed; you can try again later with 'sudo kitty-suite -min'"
+        SKIPPED+=(paru)
+    fi
+    rm -rf "$build"
+}
+
+suite_min() {
+    step "Suite: minimal"
+    install_pkgs base-devel git btop fastfetch neovim tmux bat eza fd ripgrep fzf zoxide unzip 7zip \
+        pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber ananicy-cpp
+    ensure_flathub
+    if pacman -Q ananicy-cpp &>/dev/null; then systemctl enable --now ananicy-cpp.service || true; fi
+    install_paru
+    run_hwd
+}
+
+suite_gaming() {
+    step "Suite: gaming"
+    grep -q '^\[multilib\]' /etc/pacman.conf || die "[multilib] is not enabled in /etc/pacman.conf"
+    run_hwd
+    # Phase 1 stand-ins: wine for wine-kitty; Proton versions come from ProtonPlus (Flathub)
+    install_pkgs steam lutris gamescope mangohud lib32-mangohud goverlay gamemode lib32-gamemode \
+        wine winetricks protontricks umu-launcher prismlauncher lib32-pipewire
+    install_flatpaks org.vinegarhq.Sober org.vinegarhq.Vinegar com.vysp3r.ProtonPlus \
+        com.usebottles.bottles com.heroicgameslauncher.hgl
+    add_to_group gamemode
+    note "Proton-Kitty arrives in phase 4. Until then, open ProtonPlus to install GE-Proton for Steam."
+}
+
+suite_full() {
+    suite_min
+    suite_gaming
+    step "Suite: full"
+    install_pkgs thunar obs-studio ttf-jetbrains-mono-nerd ttf-firacode-nerd noto-fonts noto-fonts-emoji \
+        noto-fonts-cjk xdg-desktop-portal xdg-desktop-portal-gtk btrfs-assistant
+    install_flatpaks dev.vencord.Vesktop
+}
+
+suite_dev() {
+    step "Suite: developer tools"
+    install_pkgs podman podman-compose code python python-pip python-pipx rustup nodejs npm go \
+        gcc clang cmake ninja gdb github-cli distrobox
+    local answer=n
+    if [[ -t 0 ]]; then
+        read -rp "Also install and enable Docker? [y/N] " answer || true
+    fi
+    if [[ $answer =~ ^[Yy]$ ]]; then
+        install_pkgs docker docker-compose
+        systemctl enable --now docker.service
+        add_to_group docker
+    fi
+    if [[ -n $TARGET_USER ]]; then
+        sudo -u "$TARGET_USER" rustup default stable || note "rustup could not set up stable Rust"
+    fi
+}
+
+suite_creator() {
+    step "Suite: content creation"
+    install_pkgs obs-studio kdenlive gimp krita blender audacity inkscape handbrake ffmpeg \
+        v4l2loopback-dkms v4l2loopback-utils
+    if ! pacman -Qq | grep -qE '^linux(-zen|-lts|-hardened)?-headers$'; then
+        note "v4l2loopback (OBS virtual camera) needs your kernel's -headers package to build."
+    fi
+}
+
+suite_office() {
+    step "Suite: office"
+    install_pkgs libreoffice-fresh thunderbird okular hunspell-en_us ttf-liberation ttf-carlito ttf-caladea
+}
+
+suite_eac() {
+    step "Suite: Easy Anti-Cheat"
+    cat <<EOF
+${YELLOW}Some anti-cheat games need TPM 2.0, IOMMU and Secure Boot (sbctl is pre-installed).
+With Limine, Secure Boot needs signed images. Some games block Linux entirely, whatever you do.${RESET}
+
+The eac-setup tool comes with the KittyLinux repos in phase 2, so it isn't
+available yet. Most EAC games that allow Linux already work through Proton.
+EOF
+}
+
+menu() {
+    command -v dialog >/dev/null || { usage; exit 2; }
+    local choice
+    choice=$(dialog --stdout --title "KittyLinux Suite" --checklist \
+        "Pick what to install (Space to select, Enter to confirm):" 18 70 7 \
+        min     "Minimal: CLI tools, audio, Flatpak, drivers" on \
+        gaming  "Gaming: Steam, Lutris, Heroic, Roblox, ..." off \
+        full    "Full: minimal + gaming + apps and fonts" off \
+        dev     "Developer tools" off \
+        creator "Content creation" off \
+        office  "Office" off \
+        eac     "Easy Anti-Cheat notes" off) || { clear; echo "Nothing installed."; exit 0; }
+    clear
+    local c flags=()
+    for c in $choice; do flags+=("-$c"); done
+    (( ${#flags[@]} )) || { echo "Nothing selected."; exit 0; }
+    run_flags "${flags[@]}"
+}
+
+run_flags() {
+    local f
+    for f in "$@"; do
+        case "$f" in
+            -min) suite_min ;;
+            -gaming) suite_gaming ;;
+            -full) suite_full ;;
+            -dev) suite_dev ;;
+            -creator) suite_creator ;;
+            -office) suite_office ;;
+            -eac) suite_eac ;;
+            *) usage >&2; exit 2 ;;
+        esac
+    done
+    step "Finished"
+    if (( ${#SKIPPED[@]} )); then
+        note "not available yet, skipped: $(printf '%s\n' "${SKIPPED[@]}" | sort -u | tr '\n' ' ')"
+    fi
+    printf '%sAll done!%s\n' "$CYAN" "$RESET"
+}
+
+main() {
+    case "${1:-}" in
+        --help|-h) usage; exit 0 ;;
+        --version) echo "kitty-suite $VERSION"; exit 0 ;;
+    esac
+    [[ $EUID -eq 0 ]] || die "kitty-suite must run as root. Try: sudo kitty-suite $*"
+    detect_user
+    if (($#)); then
+        run_flags "$@"
+    else
+        menu
+    fi
+}
+
+main "$@"

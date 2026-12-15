@@ -1,0 +1,12 @@
+# remove from airootfs!
+# Build-time only: the filesystem package owns /usr/lib/os-release, so it is rebranded after install.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+
+[Action]
+Description = Branding /usr/lib/os-release as KittyLinux...
+When = PostTransaction
+Exec = /bin/sh -c 'install -m644 /usr/share/kittylinux/os-release /usr/lib/os-release && ln -sf ../usr/lib/os-release /etc/os-release'

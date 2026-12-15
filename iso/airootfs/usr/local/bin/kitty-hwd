@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-hwd: detects the GPU(s) and installs matching graphics/Vulkan drivers.
+# Phase 1 stand-in for `khwd` (spec section 2.2), using plain Arch packages only.
+#
+#   kitty-hwd --list        show detected GPUs and the packages that would be installed
+#   kitty-hwd -a            install them (root)
+#   kitty-hwd -a --noconfirm
+set -Eeuo pipefail
+
+VERSION="0.1.0"
+MAGENTA=$'\e[38;2;255;95;175m'; CYAN=$'\e[38;2;62;198;224m'; YELLOW=$'\e[33m'; RESET=$'\e[0m'
+[[ -t 1 ]] || { MAGENTA=""; CYAN=""; YELLOW=""; RESET=""; }
+
+usage() {
+    cat <<EOF
+Usage: kitty-hwd [--list | -a [--noconfirm]]
+
+  --list        Show detected GPUs and the driver packages for them
+  -a, --auto    Install the driver packages (needs root)
+  --noconfirm   Don't ask before installing (with -a)
+  --version     Show the version
+EOF
+}
+
+# Prints one line per GPU: "<vendor-id> <device-id> <description>"
+detect_gpus() {
+    lspci -nn 2>/dev/null | grep -E '\[(0300|0302|0380)\]' | while IFS= read -r line; do
+        local ids vendor device
+        ids=$(grep -oE '\[[0-9a-f]{4}:[0-9a-f]{4}\]' <<<"$line" | tail -n1 | tr -d '[]')
+        vendor=${ids%%:*}
+        device=${ids##*:}
+        printf '%s %s %s\n' "$vendor" "$device" "${line#*: }"
+    done
+}
+
+PKGS=()
+NVIDIA_PROPRIETARY=0
+NOTES=()
+
+plan_packages() {
+    PKGS=(mesa lib32-mesa vulkan-icd-loader lib32-vulkan-icd-loader vulkan-tools)
+    local vendor device desc found=0
+    while read -r vendor device desc; do
+        found=1
+        case "$vendor" in
+            1002) # AMD
+                PKGS+=(vulkan-radeon lib32-vulkan-radeon)
+                ;;
+            8086) # Intel
+                PKGS+=(vulkan-intel lib32-vulkan-intel intel-media-driver)
+                ;;
+            10de) # NVIDIA: open kernel modules need Turing (GTX 16xx / RTX 20xx, device id 0x1e00+) or newer
+                if (( 16#$device >= 16#1e00 )); then
+                    PKGS+=(nvidia-open-dkms nvidia-utils lib32-nvidia-utils nvidia-settings)
+                    NVIDIA_PROPRIETARY=1
+                else
+                    PKGS+=(vulkan-nouveau lib32-vulkan-nouveau)
+                    NOTES+=("Older NVIDIA card ($desc): using the open-source nouveau driver for now. Legacy proprietary drivers arrive with khwd in phase 2.")
+                fi
+                ;;
+            *)
+                NOTES+=("Unknown GPU vendor $vendor ($desc): only the generic Mesa drivers are installed.")
+                ;;
+        esac
+    done < <(detect_gpus)
+    (( found )) || NOTES+=("No GPU found (are you in a container?): only the generic Mesa drivers are installed.")
+    # remove duplicates (hybrid laptops can list two GPUs from the same vendor)
+    mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | awk '!seen[$0]++')
+}
+
+kernel_headers() {
+    # dkms needs headers for every installed kernel
+    local k
+    for k in linux linux-zen linux-lts linux-hardened; do
+        pacman -Q "$k" &>/dev/null && printf '%s-headers\n' "$k"
+    done
+}
+
+do_list() {
+    plan_packages
+    echo "${MAGENTA}Detected GPUs:${RESET}"
+    local vendor device desc any=0
+    while read -r vendor device desc; do any=1; echo "  ${CYAN}${vendor}:${device}${RESET} $desc"; done < <(detect_gpus)
+    (( any )) || echo "  (none)"
+    echo "${MAGENTA}Driver packages:${RESET}"
+    printf '  %s\n' "${PKGS[@]}"
+    local n; for n in "${NOTES[@]}"; do echo "${YELLOW}Note:${RESET} $n"; done
+}
+
+do_auto() {
+    local noconfirm=$1
+    [[ $EUID -eq 0 ]] || { echo "kitty-hwd -a must run as root (try: sudo kitty-hwd -a)" >&2; exit 1; }
+    plan_packages
+    if (( NVIDIA_PROPRIETARY )); then
+        mapfile -t -O "${#PKGS[@]}" PKGS < <(kernel_headers)
+    fi
+    do_list
+    local args=(-S --needed)
+    [[ $noconfirm == 1 ]] && args+=(--noconfirm)
+    pacman "${args[@]}" "${PKGS[@]}"
+
+    if (( NVIDIA_PROPRIETARY )); then
+        # Same effect as nvidia-drm.modeset=1 on the kernel cmdline, but works with every bootloader
+        install -Dm644 /dev/stdin /etc/modprobe.d/kittylinux-nvidia.conf <<'EOF'
+# Written by kitty-hwd
+options nvidia_drm modeset=1 fbdev=1
+EOF
+        install -Dm644 /dev/stdin /etc/mkinitcpio.conf.d/kittylinux-nvidia.conf <<'EOF'
+# Written by kitty-hwd: load NVIDIA early so the boot splash and display manager work
+MODULES+=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)
+EOF
+        mkinitcpio -P
+    fi
+    local n; for n in "${NOTES[@]}"; do echo "${YELLOW}Note:${RESET} $n"; done
+    echo "${CYAN}Graphics drivers are installed.${RESET}"
+}
+
+main() {
+    local mode="" noconfirm=0
+    while (($#)); do
+        case "$1" in
+            -a|--auto) mode=auto ;;
+            --list) mode=list ;;
+            --noconfirm) noconfirm=1 ;;
+            --version) echo "kitty-hwd $VERSION"; exit 0 ;;
+            -h|--help) usage; exit 0 ;;
+            *) usage >&2; exit 2 ;;
+        esac
+        shift
+    done
+    case "$mode" in
+        auto) do_auto "$noconfirm" ;;
+        list) do_list ;;
+        *) usage; exit 2 ;;
+    esac
+}
+
+main "$@"

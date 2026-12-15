@@ -1,0 +1,16 @@
+[38;2;255;95;175m     /\_/\      .--.[0m
+[38;2;255;95;175m    ( ^.^ )    |o_o |[0m
+[38;2;255;95;175m     > ^ <  .--|:_/ |[0m
+[38;2;255;95;175m    /  |  \/  //   \ \[0m
+[38;2;255;95;175m   (___|___) (|     | )[0m
+[38;2;255;95;175m             /'\_   _/`\[0m
+[38;2;255;95;175m             \___)=(___/[0m
+
+Welcome to [38;2;255;95;175mKitty[38;2;62;198;224mLinux[0m!
+
+To install, run: [38;2;62;198;224mstartinstallbn[0m
+
+No internet? Ethernet connects automatically.
+For Wi-Fi, run [38;2;62;198;224miwctl[0m, then: station wlan0 connect "<network name>"
+For mobile broadband (WWAN) modems, use [38;2;62;198;224mmmcli[0m.
+

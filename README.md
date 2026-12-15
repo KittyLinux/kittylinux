@@ -3,8 +3,9 @@
 A rolling-release Linux distribution tuned for performance and gaming, built on the Arch Linux
 package base. Our mascot is a kitty hugging Tux.
 
-> **Status: early development.** No ISO is available yet. The full plan is in
-> [docs/SPEC.md](docs/SPEC.md), and progress follows the [roadmap](#roadmap).
+> **Status: early development.** No ISO download is available yet, but you can build the
+> phase 1 prototype yourself (see [Building from source](#building-from-source)). The full plan
+> is in [docs/SPEC.md](docs/SPEC.md), and progress follows the [roadmap](#roadmap).
 
 ## What it is
 
@@ -47,7 +48,7 @@ Other built-in commands:
 
 | Phase | Goal | Status |
 |---|---|---|
-| 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | Planned |
+| 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | In progress (untested) |
 | 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | Planned |
 | 3 | Hosting on GitHub: package repo and first ISO release | Planned |
 | 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | Planned |
@@ -66,7 +67,7 @@ sudo pacman -S --needed archiso devtools git
 git clone https://github.com/auser101/kittylinux && cd kittylinux
 ```
 ```bash
-sudo mkarchiso -v -w /tmp/archiso-tmp -o ./out ./iso
+sudo ./ci/build-iso.sh
 ```
 
 Test the ISO in a VM (UEFI):
@@ -75,8 +76,13 @@ Test the ISO in a VM (UEFI):
 run_archiso -u -i ./out/kittylinux-*.iso
 ```
 
-The build scripts and archiso profile are being written in phase 1. See
-[docs/SPEC.md](docs/SPEC.md) for the full build steps.
+The ISO lands in `out/`. Boot it, then run `startinstallbn`. For an unattended test install
+in a VM, see [tests/profiles/plasma.conf](tests/profiles/plasma.conf).
+
+**Phase 1 differences from the spec:** the prototype uses Arch's `linux-zen`, `linux` and
+`linux-lts` kernels in place of `linux-kitty`, `kitty-hwd` in place of `khwd`, Heroic and
+Vesktop from Flathub, and builds `paru` from the AUR. Limine has no snapshot boot entries yet
+(that needs `limine-snapper-sync`). The logo is a placeholder until the real artwork is done.
 
 ## Downloads
 

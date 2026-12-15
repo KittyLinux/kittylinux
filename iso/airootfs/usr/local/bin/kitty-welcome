@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-welcome: first-boot popup (spec section 3.B).
+#   With a desktop: a zenity window that runs kitty-suite in a terminal.
+#   In a TTY:       runs the interactive `sudo kitty-suite` menu.
+#   --first-boot:   only runs once, then removes its autostart entry.
+set -Euo pipefail
+
+AUTOSTART=/etc/xdg/autostart/kittylinux-welcome.desktop
+DONE_FILE="$HOME/.config/kittylinux/welcome-done"
+ICON=/usr/share/pixmaps/kittylinux.png
+
+first_boot=0
+case "${1:-}" in
+    --first-boot) first_boot=1 ;;
+    "") ;;
+    --version) echo "kitty-welcome 0.1.0"; exit 0 ;;
+    -h|--help) echo "Usage: kitty-welcome [--first-boot]"; exit 0 ;;
+    *) echo "Usage: kitty-welcome [--first-boot]" >&2; exit 2 ;;
+esac
+
+if (( first_boot )) && [[ -e $DONE_FILE ]]; then
+    exit 0
+fi
+
+finish_first_boot() {
+    (( first_boot )) || return 0
+    # Mark it done for this user first, so it never runs twice even if removing the autostart fails
+    mkdir -p "${DONE_FILE%/*}" && touch "$DONE_FILE"
+    if [[ -e $AUTOSTART ]]; then
+        if command -v pkexec >/dev/null && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+            pkexec rm -f "$AUTOSTART" 2>/dev/null || true
+        else
+            sudo rm -f "$AUTOSTART" 2>/dev/null || true
+        fi
+    fi
+}
+
+if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]] && command -v zenity >/dev/null; then
+    icon_args=()
+    [[ -r $ICON ]] && icon_args=(--window-icon="$ICON")
+    choice=$(zenity --list --radiolist "${icon_args[@]}" \
+        --title="Welcome to KittyLinux!" \
+        --text="Welcome to KittyLinux! 🐱🐧\nWhat would you like to install?" \
+        --width=560 --height=360 \
+        --column="" --column="Option" --column="What you get" \
+        TRUE  "-min"    "CLI tools, audio, Flatpak and graphics drivers" \
+        FALSE "-gaming" "Steam, Lutris, Heroic, Wine, Roblox and more" \
+        FALSE "-full"   "Minimal + gaming + apps and fonts" \
+        FALSE "skip"    "Nothing for now (run kitty-welcome later)") || choice=skip
+
+    if [[ -n $choice && $choice != skip ]]; then
+        if command -v kitty >/dev/null; then
+            kitty --title "KittyLinux Suite" -e sh -c "sudo kitty-suite $choice; echo; read -rp 'Press Enter to close.' _"
+        else
+            zenity --error --text="The kitty terminal is missing. Open a terminal and run: sudo kitty-suite $choice"
+        fi
+    fi
+    finish_first_boot
+else
+    echo "Welcome to KittyLinux!"
+    sudo kitty-suite
+    finish_first_boot
+fi
