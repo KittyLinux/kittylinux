@@ -11,7 +11,8 @@ cd "$(dirname "$0")/.."
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo $0" >&2; exit 1; }
 command -v mkarchiso >/dev/null || { echo "Install archiso first: sudo pacman -S --needed archiso" >&2; exit 1; }
 
-WORK=${WORK:-/tmp/kittylinux-archiso-tmp}
+# Work folder on disk, not /tmp: /tmp is RAM on Arch and the build needs several GB
+WORK=${WORK:-$PWD/work}
 rm -rf "$WORK"
 mkarchiso -v -w "$WORK" -o ./out ./iso
 rm -rf "$WORK"
