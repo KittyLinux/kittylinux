@@ -5,43 +5,45 @@
 # kitty-welcome: first-boot popup (spec section 3.B).
 #   With a desktop: a zenity window that runs kitty-suite in a terminal.
 #   In a TTY:       runs the interactive `sudo kitty-suite` menu.
-#   --first-boot:   only runs once, then removes its autostart entry.
+#   --first-boot:   only runs once per user (remembered in ~/.config/kittylinux/welcome-done).
+# Everything it does is logged to ~/.cache/kittylinux/welcome.log.
 set -Euo pipefail
 
-AUTOSTART=/etc/xdg/autostart/kittylinux-welcome.desktop
 DONE_FILE="$HOME/.config/kittylinux/welcome-done"
-ICON=/usr/share/pixmaps/kittylinux.png
+LOG_FILE="$HOME/.cache/kittylinux/welcome.log"
+
+mkdir -p "${LOG_FILE%/*}"
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG_FILE"; }
 
 first_boot=0
 case "${1:-}" in
     --first-boot) first_boot=1 ;;
     "") ;;
-    --version) echo "kitty-welcome 0.1.0"; exit 0 ;;
+    --version) echo "kitty-welcome 0.2.0"; exit 0 ;;
     -h|--help) echo "Usage: kitty-welcome [--first-boot]"; exit 0 ;;
     *) echo "Usage: kitty-welcome [--first-boot]" >&2; exit 2 ;;
 esac
 
+log "start (first_boot=$first_boot DISPLAY=${DISPLAY:-} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-} XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-})"
+
 if (( first_boot )) && [[ -e $DONE_FILE ]]; then
+    log "already done, exiting"
     exit 0
 fi
 
-finish_first_boot() {
+mark_done() {
     (( first_boot )) || return 0
-    # Mark it done for this user first, so it never runs twice even if removing the autostart fails
     mkdir -p "${DONE_FILE%/*}" && touch "$DONE_FILE"
-    if [[ -e $AUTOSTART ]]; then
-        if command -v pkexec >/dev/null && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
-            pkexec rm -f "$AUTOSTART" 2>/dev/null || true
-        else
-            sudo rm -f "$AUTOSTART" 2>/dev/null || true
-        fi
-    fi
+    log "marked done"
 }
 
-if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]] && command -v zenity >/dev/null; then
-    icon_args=()
-    [[ -r $ICON ]] && icon_args=(--window-icon="$ICON")
-    choice=$(zenity --list --radiolist "${icon_args[@]}" \
+if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]]; then
+    if ! command -v zenity >/dev/null; then
+        log "zenity is missing, can't show the window"
+        exit 1
+    fi
+    rc=0
+    choice=$(zenity --list --radiolist \
         --title="Welcome to KittyLinux!" \
         --text="Welcome to KittyLinux! 🐱🐧\nWhat would you like to install?" \
         --width=560 --height=360 \
@@ -49,18 +51,26 @@ if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]] && command -v zenity >/dev/n
         TRUE  "-min"    "CLI tools, audio, Flatpak and graphics drivers" \
         FALSE "-gaming" "Steam, Lutris, Heroic, Wine, Roblox and more" \
         FALSE "-full"   "Minimal + gaming + apps and fonts" \
-        FALSE "skip"    "Nothing for now (run kitty-welcome later)") || choice=skip
+        FALSE "skip"    "Nothing for now (run kitty-welcome later)" 2>>"$LOG_FILE") || rc=$?
+    log "zenity exit=$rc choice='${choice:-}'"
+
+    case $rc in
+        0) ;;                                   # picked something
+        1) choice=skip ;;                       # Cancel or closed the window
+        *) log "zenity failed, will try again next login"; exit 1 ;;   # an error is not a choice
+    esac
 
     if [[ -n $choice && $choice != skip ]]; then
         if command -v kitty >/dev/null; then
-            kitty --title "KittyLinux Suite" -e sh -c "sudo kitty-suite $choice; echo; read -rp 'Press Enter to close.' _"
+            kitty --title "KittyLinux Suite" -e sh -c "sudo kitty-suite $choice; echo; read -r -p 'Press Enter to close.' _ || read -r _" \
+                2>>"$LOG_FILE" || log "kitty exited with $?"
         else
             zenity --error --text="The kitty terminal is missing. Open a terminal and run: sudo kitty-suite $choice"
         fi
     fi
-    finish_first_boot
+    mark_done
 else
     echo "Welcome to KittyLinux!"
     sudo kitty-suite
-    finish_first_boot
+    mark_done
 fi
