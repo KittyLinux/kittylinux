@@ -650,12 +650,63 @@ base_packages() {
     return 0
 }
 
+# Prints "<bytes> <count>": download size and number of these packages plus all dependencies,
+# as for an empty system (empty local db and cache, so nothing counts as already there)
+download_total() {
+    local db
+    db=$(mktemp -d)
+    mkdir -p "$db/local" "$db/cache"
+    ln -s /var/lib/pacman/sync "$db/sync"
+    pacman --dbpath "$db" --cachedir "$db/cache" --noconfirm -Sp --print-format '%s' "$@" 2>/dev/null \
+        | awk '{ s += $1 } END { print s + 0, NR }'
+    rm -rf "$db"
+}
+
+# Watches pacstrap: first the package cache growing (download), then the "installing ..." lines
+# in the log (pacman prints those instead of progress bars when it has no terminal).
+# Feeds the waiting screen (0-75% download, 75-100% install) and prints text lines for the log.
+pacstrap_progress() {
+    local cache=$1 total=$2 count=$3 log_start=$4
+    local have pct last=-1 step=5 still=0 prev=-1 done_n
+    (( ACCESSIBLE )) && step=10   # fewer lines for screen readers
+    while sleep 1; do
+        have=$(du -sb "$cache" 2>/dev/null | cut -f1)
+        have=${have:-0}
+        pct=$(( have * 100 / total ))
+        (( pct > 100 )) && pct=100
+        set_progress $(( pct * 75 / 100 )) "Downloading packages: $(( have / 1048576 )) of $(( total / 1048576 )) MiB"
+        if (( pct / step != last / step )); then
+            last=$pct
+            printf 'Downloading: %3d%%  (%d of %d MiB)\n' "$pct" $(( have / 1048576 )) $(( total / 1048576 ))
+        fi
+        if (( have == prev )); then still=$(( still + 1 )); else still=0; fi
+        prev=$have
+        (( pct >= 95 && still >= 3 )) && break
+    done
+    echo "Download finished, installing..."
+    while sleep 1; do
+        done_n=$(tail -n +"$log_start" "$LOG" | grep -cE '^(\([ 0-9]+/[0-9]+\) )?(installing|upgrading|reinstalling) ' || true)
+        (( done_n > count )) && done_n=$count
+        set_progress $(( 75 + done_n * 25 / (count > 0 ? count : 1) )) "Installing packages: $done_n of $count"
+    done
+}
+
 do_pacstrap() {
-    local pkgs
+    local pkgs total count monitor="" rc=0 log_start
     # shellcheck disable=SC2046  # word splitting is intended: package lists
     mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages))
-    echo "Installing ${#pkgs[@]} packages..."
-    pacstrap -K "$MNT" "${pkgs[@]}"
+    set_progress 0 "Working out what to download..."
+    read -r total count < <(download_total "${pkgs[@]}")
+    echo "Installing $count packages ($(( total / 1048576 )) MiB to download). This is the longest step."
+    mkdir -p "$MNT/var/cache/pacman/pkg"
+    log_start=$(( $(wc -l <"$LOG") + 1 ))
+    if (( total > 0 )); then
+        pacstrap_progress "$MNT/var/cache/pacman/pkg" "$total" "$count" "$log_start" &
+        monitor=$!
+    fi
+    pacstrap -K "$MNT" "${pkgs[@]}" || rc=$?
+    [[ -n $monitor ]] && { kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true; }
+    (( rc == 0 )) || return "$rc"
     genfstab -U "$MNT" >>"$MNT/etc/fstab"
     if [[ $SWAP == swapfile ]]; then
         echo "/swap/swapfile none swap defaults 0 0" >>"$MNT/etc/fstab"
@@ -948,17 +999,121 @@ step_failed() {
     done
 }
 
+# ---------------------------------------------------------------- waiting screen
+# A running cat, one bar for the whole install and rotating tips, while the steps run in the background.
+
+PROGRESS=/tmp/startinstallbn.progress
+STEP_NO=0
+STEP_COUNT=7
+
+# set_progress <0-100 within the current step> <detail text>
+set_progress() {
+    printf '%s\t%s\n' "$1" "$2" >"$PROGRESS.tmp" && mv -f "$PROGRESS.tmp" "$PROGRESS"
+}
+
+TIPS=(
+"Privacy first|KittyLinux itself collects nothing: no telemetry, no account and no ads. Your files stay on your computer."
+"Firewall on|The ufw firewall is on from the first boot. Nothing from outside can connect to your computer unless you allow it."
+"Updating|Run kitty-update to update everything at once. It reads the news first and takes a snapshot, so a bad update can be undone."
+"Snapshots|Your system uses Btrfs. Snapper keeps snapshots of your system, so you can get back files and settings from before an update."
+"Your apps|After your first login, the Welcome window installs apps for you: minimal, gaming or full. Open it again any time with kitty-welcome."
+"Gaming|kitty-suite -gaming adds Steam, Lutris, Heroic, Wine, MangoHud and GameMode, plus Roblox through Sober and Vinegar."
+"Thousands of apps|Flathub is set up already. Install apps from the app store, or in a terminal with: flatpak install <app>."
+"Tuned for speed|KittyLinux comes tuned: the Zen kernel by default, compressed swap in RAM (zram) and the newest graphics drivers, with no setup needed."
+"Drivers|kitty-hwd finds your graphics card and installs the right drivers, including NVIDIA. Run sudo kitty-hwd -a after changing your card."
+"Stay informed|kitty-news shows KittyLinux and Arch news. Red items need you to do something before you update."
+"Show it off|Type fastfetch in a terminal to see your system info next to the KittyLinux cat."
+"Rolling release|You get new app versions all the time, with no big upgrade every few years."
+"Need help?|Ask on GitHub Discussions: github.com/auser101/kittylinux/discussions"
+)
+
+CAT_A=(" ,_      /\\_/\\ " "   '.__( ^.^ )" "     /  /  \\ \\ ")
+CAT_B=(" ,_      /\\_/\\ " "   '.__( ^.^ )" "      \\ \\ / /  ")
+
+# draw_screen <frame> <overall %> <step title> <detail>
+draw_screen() {
+    local frame=$1 pct=$2 title=$3 detail=$4
+    local M=$'\e[38;2;255;95;175m' C=$'\e[38;2;62;198;224m' Y=$'\e[38;2;245;183;49m' D=$'\e[2m' B=$'\e[1m' R=$'\e[0m' K=$'\e[K'
+    local cols width=70 pad x i
+    cols=$(tput cols 2>/dev/null || echo 80)
+    (( cols < width + 2 )) && width=$(( cols - 2 ))
+    pad=$(printf '%*s' $(( (cols - width) / 2 )) '')
+
+    local out=$'\e[H'
+    out+="$K"$'\n'"$K"$'\n'
+    out+="$pad${B}Installing ${M}Kitty${C}Linux${R}$K"$'\n'
+    out+="$pad${D}Step $STEP_NO of $STEP_COUNT: $title$R$K"$'\n'"$K"$'\n'
+
+    # The cat runs across the track and wraps around
+    local cat
+    if (( frame % 2 )); then cat=("${CAT_B[@]}"); else cat=("${CAT_A[@]}"); fi
+    x=$(( frame % (width - 16) ))
+    for i in 0 1 2; do
+        out+="$pad$(printf '%*s' "$x" '')$M${cat[$i]}$R$K"$'\n'
+    done
+    local ground="" g
+    for (( g = 0; g < width; g++ )); do
+        if (( (g + frame) % 4 == 0 )); then ground+="."; else ground+=" "; fi
+    done
+    out+="$pad$C$ground$R$K"$'\n'"$K"$'\n'
+
+    # One bar for the whole install
+    local barw=$(( width - 7 )) fill
+    fill=$(( pct * barw / 100 ))
+    out+="$pad$M$(printf '%*s' "$fill" '' | sed 's/ /█/g')$D$(printf '%*s' $(( barw - fill )) '' | sed 's/ /░/g')$R $B$(printf '%3d%%' "$pct")$R$K"$'\n'
+    out+="$pad${detail:-Working...}$K"$'\n'"$K"$'\n'
+
+    # Tip of the moment, changing every 10 seconds
+    local n=${#TIPS[@]} t head body line
+    t=$(( frame / 40 % n ))
+    head=${TIPS[$t]%%|*}
+    body=${TIPS[$t]#*|}
+    out+="$pad$C┌$(printf '%*s' $(( width - 2 )) '' | sed 's/ /─/g')┐$R$K"$'\n'
+    out+="$pad$C│$R $Y$B$head$R$(printf '%*s' $(( width - 4 - ${#head} )) '')$C │$R$K"$'\n'
+    while IFS= read -r line; do
+        out+="$pad$C│$R $line$(printf '%*s' $(( width - 4 - ${#line} )) '')$C │$R$K"$'\n'
+    done < <(fold -s -w $(( width - 4 )) <<<"$body" | sed 's/ *$//')
+    out+="$pad$C└$(printf '%*s' $(( width - 2 )) '' | sed 's/ /─/g')┘$R$K"$'\n'
+    out+="$pad${D}Tip $(( t + 1 )) of $n.  Log: $LOG  (Alt+F2: console)$R$K"$'\n'
+    out+=$'\e[J'
+    printf '%s' "$out"
+}
+
+# progress_screen <pid> <title> <from %> <to %>: animates until the step's process ends
+progress_screen() {
+    local pid=$1 title=$2 from=$3 to=$4 inner detail overall
+    tput civis 2>/dev/null || true
+    printf '\e[2J'
+    while kill -0 "$pid" 2>/dev/null; do
+        inner=0; detail=""
+        [[ -r $PROGRESS ]] && IFS=$'\t' read -r inner detail <"$PROGRESS"
+        [[ $inner =~ ^[0-9]+$ ]] || inner=0
+        overall=$(( from + (to - from) * inner / 100 ))
+        draw_screen "$FRAME" "$overall" "$title" "$detail"
+        FRAME=$(( FRAME + 1 ))
+        sleep 0.25
+    done
+    tput cnorm 2>/dev/null || true
+}
+FRAME=0
+
 run_step() {
-    local title=$1 fn=$2 rc
+    local title=$1 fn=$2 from=$3 to=$4 rc pid
+    STEP_NO=$(( STEP_NO + 1 ))
     while true; do
         echo "=== $title ===" >>"$LOG"
+        set_progress 0 ""
         set +e
         if (( ACCESSIBLE || AUTO )); then
+            # Plain text output, so screen readers and test logs can follow it
             ( trap - ERR; set -Eeuo pipefail; "$fn" ) 2>&1 | tee -a "$LOG"
             rc=${PIPESTATUS[0]}
         else
-            ( trap - ERR; set -Eeuo pipefail; "$fn" ) 2>&1 | tee -a "$LOG" | dialog "${DIALOG_OPTS[@]}" --title "$title" --progressbox 22 78
-            rc=${PIPESTATUS[0]}
+            ( trap - ERR; set -Eeuo pipefail; "$fn" ) </dev/null >>"$LOG" 2>&1 &
+            pid=$!
+            progress_screen "$pid" "$title" "$from" "$to"
+            wait "$pid"
+            rc=$?
         fi
         set -e
         if [[ $rc -eq 0 ]]; then
@@ -1007,13 +1162,15 @@ main() {
     step_summary
 
     INSTALL_STARTED=1
-    run_step "Partitioning"        do_partition
-    run_step "Formatting"          do_format_mount
-    run_step "Preparing mirrors"   do_mirrors
-    run_step "Installing packages" do_pacstrap
-    run_step "Configuring"         do_configure
-    run_step "Bootloader"          do_bootloader
-    run_step "Finishing"           do_finish
+    trap 'tput cnorm 2>/dev/null || true' EXIT
+    #        title                 function         overall % range
+    run_step "Partitioning"        do_partition     0   2
+    run_step "Formatting"          do_format_mount  2   4
+    run_step "Preparing mirrors"   do_mirrors       4   8
+    run_step "Installing packages" do_pacstrap      8   85
+    run_step "Configuring"         do_configure     85  97
+    run_step "Bootloader"          do_bootloader    97  99
+    run_step "Finishing"           do_finish        99  100
 
     if (( AUTO )); then
         echo "KittyLinux is installed." | tee -a "$LOG"
