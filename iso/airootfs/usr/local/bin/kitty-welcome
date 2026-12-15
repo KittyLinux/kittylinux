@@ -48,9 +48,9 @@ if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]]; then
         --text="Welcome to KittyLinux! 🐱🐧\nWhat would you like to install?" \
         --width=560 --height=360 \
         --column="" --column="Option" --column="What you get" \
-        TRUE  "-min"    "CLI tools, audio, Flatpak and graphics drivers" \
-        FALSE "-gaming" "Steam, Lutris, Heroic, Wine, Roblox and more" \
-        FALSE "-full"   "Minimal + gaming + apps and fonts" \
+        TRUE  "min"     "CLI tools, audio, Flatpak and graphics drivers" \
+        FALSE "gaming"  "Steam, Lutris, Heroic, Wine, Roblox and more" \
+        FALSE "full"    "Minimal + gaming + apps and fonts" \
         FALSE "skip"    "Nothing for now (run kitty-welcome later)" 2>>"$LOG_FILE") || rc=$?
     log "zenity exit=$rc choice='${choice:-}'"
 
@@ -60,7 +60,9 @@ if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]]; then
         *) log "zenity failed, will try again next login"; exit 1 ;;   # an error is not a choice
     esac
 
-    if [[ -n $choice && $choice != skip ]]; then
+    # Option names have no leading "-": zenity would read "-min" as one of its own options and quit
+    if [[ $choice =~ ^(min|gaming|full)$ ]]; then
+        choice="-$choice"
         if command -v kitty >/dev/null; then
             kitty --title "KittyLinux Suite" -e sh -c "sudo kitty-suite $choice; echo; read -r -p 'Press Enter to close.' _ || read -r _" \
                 2>>"$LOG_FILE" || log "kitty exited with $?"
