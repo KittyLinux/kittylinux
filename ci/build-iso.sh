@@ -14,6 +14,8 @@ command -v mkarchiso >/dev/null || { echo "Install archiso first: sudo pacman -S
 # Work folder on disk, not /tmp: /tmp is RAM on Arch and the build needs several GB
 WORK=${WORK:-$PWD/work}
 rm -rf "$WORK"
+# Replace an ISO built earlier today (same file name)
+rm -f out/kittylinux-"$(date +%Y.%m.%d)"-x86_64.iso*
 mkarchiso -v -w "$WORK" -o ./out ./iso
 rm -rf "$WORK"
 
