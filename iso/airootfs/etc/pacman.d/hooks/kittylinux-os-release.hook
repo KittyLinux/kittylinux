@@ -1,12 +1,14 @@
 # remove from airootfs!
-# Build-time only: the filesystem package owns /usr/lib/os-release, so it is rebranded after install.
+# Build-time only: os-release and lsb-release belong to the filesystem and lsb-release packages,
+# so they are rebranded after those packages install (pacman.conf NoExtract keeps them branded).
 [Trigger]
 Operation = Install
 Operation = Upgrade
 Type = Package
 Target = filesystem
+Target = lsb-release
 
 [Action]
-Description = Branding /usr/lib/os-release as KittyLinux...
+Description = Branding os-release and lsb-release as KittyLinux...
 When = PostTransaction
-Exec = /bin/sh -c 'install -m644 /usr/share/kittylinux/os-release /usr/lib/os-release && ln -sf ../usr/lib/os-release /etc/os-release'
+Exec = /bin/sh -c 'install -m644 /usr/share/kittylinux/os-release /usr/lib/os-release && ln -sf ../usr/lib/os-release /etc/os-release && install -m644 /usr/share/kittylinux/lsb-release /etc/lsb-release'

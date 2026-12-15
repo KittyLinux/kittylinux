@@ -639,7 +639,7 @@ do_mirrors() {
 base_packages() {
     echo base linux-firmware "$KERNEL" "$KERNEL-headers" btrfs-progs dosfstools ntfs-3g networkmanager sudo \
         nano neovim man-db pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
-        fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper
+        fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper lsb-release
     [[ -n $UCODE ]] && echo "$UCODE"
     [[ $ENCRYPT == yes ]] && echo cryptsetup
     case $BOOTLOADER in
