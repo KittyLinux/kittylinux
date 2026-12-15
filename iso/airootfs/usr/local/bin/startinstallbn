@@ -639,7 +639,7 @@ do_mirrors() {
 base_packages() {
     echo base linux-firmware "$KERNEL" "$KERNEL-headers" btrfs-progs dosfstools ntfs-3g networkmanager sudo \
         nano neovim man-db pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
-        fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper lsb-release
+        fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper lsb-release fish
     [[ -n $UCODE ]] && echo "$UCODE"
     [[ $ENCRYPT == yes ]] && echo cryptsetup
     case $BOOTLOADER in
@@ -751,7 +751,7 @@ do_configure() {
 EOF
 
     # Users (passwords go through stdin, never the log)
-    inchroot id -u "$USERNAME" &>/dev/null || inchroot useradd -m -G wheel -s /bin/bash "$USERNAME"
+    inchroot id -u "$USERNAME" &>/dev/null || inchroot useradd -m -G wheel -s /usr/bin/fish "$USERNAME"
     printf '%s:%s\n' "$USERNAME" "$USER_PASS" | inchroot chpasswd
     printf 'root:%s\n' "$ROOT_PASS" | inchroot chpasswd
     install -m440 /dev/stdin "$MNT/etc/sudoers.d/10-kittylinux-wheel" <<<'%wheel ALL=(ALL:ALL) ALL'
@@ -825,7 +825,9 @@ Icon=kittylinux
 X-GNOME-Autostart-Phase=Applications
 EOF
     fi
-    # Tiling WMs and the server profile don't read XDG autostart, so show a hint on login
+    # fish is the default shell for the user (root keeps bash)
+    install -Dm644 "$DATA/fish/kittylinux.fish" "$MNT/etc/fish/conf.d/kittylinux.fish"
+    # Tiling WMs and the server profile don't read XDG autostart, so show a hint on login (bash/sh)
     install -Dm644 /dev/stdin "$MNT/etc/profile.d/kittylinux-welcome.sh" <<'EOF'
 # Shown on login until kitty-welcome has run once
 if [ -t 1 ] && [ ! -e "$HOME/.config/kittylinux/welcome-done" ] && [ "$(id -u)" -ne 0 ]; then
