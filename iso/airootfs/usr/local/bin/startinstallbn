@@ -760,7 +760,15 @@ do_configure() {
     [[ -d /usr/share/plymouth/themes/kittylinux ]] && cp -a /usr/share/plymouth/themes/kittylinux "$MNT/usr/share/plymouth/themes/"
     [[ -f /usr/share/pixmaps/kittylinux.png ]] && install -Dm644 /usr/share/pixmaps/kittylinux.png "$MNT/usr/share/pixmaps/kittylinux.png"
     install -Dm644 /usr/share/applications/kittylinux-welcome.desktop "$MNT/usr/share/applications/kittylinux-welcome.desktop"
-    [[ -d /usr/share/wallpapers/kittylinux ]] && { mkdir -p "$MNT/usr/share/wallpapers"; cp -a /usr/share/wallpapers/kittylinux "$MNT/usr/share/wallpapers/"; }
+    # Logo icons and wallpapers
+    mkdir -p "$MNT/usr/share/wallpapers" "$MNT/usr/share/icons/hicolor"
+    cp -a /usr/share/wallpapers/KittyLinux "$MNT/usr/share/wallpapers/"
+    local size
+    for size in 512 256 128 64 48 32; do
+        install -Dm644 "/usr/share/icons/hicolor/${size}x${size}/apps/kittylinux.png" \
+            "$MNT/usr/share/icons/hicolor/${size}x${size}/apps/kittylinux.png"
+    done
+    inchroot gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
     echo "$CPU_LEVEL" >"$MNT/etc/kittylinux/cpu-level"
     install -m644 "$DATA/installer/pacman.conf" "$MNT/etc/pacman.conf"
     install -Dm644 "$DATA/installer/makepkg.conf" "$MNT/etc/makepkg.conf.d/kittylinux.conf"
@@ -838,6 +846,25 @@ AllowSuspendThenHibernate=no
 AllowHybridSleep=no
 EOF
     fi
+
+    # KittyLinux wallpaper on the desktop, lock screen and login screen
+    local desk="$DATA/desktop"
+    case $DESKTOP in
+        plasma)
+            install -Dm644 "$desk/plasma/kittylinux-wallpaper.js" \
+                "$MNT/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/kittylinux-wallpaper.js"
+            install -Dm644 "$desk/plasma/kscreenlockerrc" "$MNT/etc/xdg/kscreenlockerrc"
+            install -Dm644 "$desk/plasma/sddm-kittylinux.conf" "$MNT/etc/sddm.conf.d/kittylinux.conf"
+            install -Dm644 "$desk/plasma/sddm-theme.conf.user" "$MNT/usr/share/sddm/themes/breeze/theme.conf.user"
+            ;;
+        gnome)
+            install -Dm644 "$desk/90_kittylinux.gschema.override" "$MNT/usr/share/glib-2.0/schemas/90_kittylinux.gschema.override"
+            inchroot glib-compile-schemas /usr/share/glib-2.0/schemas || echo "glib-compile-schemas failed"
+            ;;
+        xfce)
+            install -Dm644 "$desk/lightdm-gtk-greeter.conf" "$MNT/etc/lightdm/lightdm-gtk-greeter.conf"
+            ;;
+    esac
 
     # kitty terminal: KittyLinux colours and fish as its shell
     if [[ $DESKTOP != ssh-server ]]; then

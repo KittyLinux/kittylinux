@@ -82,7 +82,7 @@ in a VM, see [tests/profiles/plasma.conf](tests/profiles/plasma.conf).
 **Phase 1 differences from the spec:** the prototype uses Arch's `linux-zen`, `linux` and
 `linux-lts` kernels in place of `linux-kitty`, `kitty-hwd` in place of `khwd`, Heroic and
 Vesktop from Flathub, and builds `paru` from the AUR. Limine has no snapshot boot entries yet
-(that needs `limine-snapper-sync`). The logo is a placeholder until the real artwork is done.
+(that needs `limine-snapper-sync`).
 
 ## Downloads
 
