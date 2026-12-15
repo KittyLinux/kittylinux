@@ -10,6 +10,7 @@
 set -Euo pipefail
 
 DONE_FILE="$HOME/.config/kittylinux/welcome-done"
+ALWAYS_FILE="$HOME/.config/kittylinux/welcome-always"
 LOG_FILE="$HOME/.cache/kittylinux/welcome.log"
 
 mkdir -p "${LOG_FILE%/*}"
@@ -26,9 +27,18 @@ esac
 
 log "start (first_boot=$first_boot DISPLAY=${DISPLAY:-} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-} XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-})"
 
-if (( first_boot )) && [[ -e $DONE_FILE ]]; then
+# At login: show the first time, and every time if "Show at every login" is on
+if (( first_boot )) && [[ -e $DONE_FILE && ! -e $ALWAYS_FILE ]]; then
     log "already done, exiting"
     exit 0
+fi
+
+# The graphical Welcome app (GTK4 + libadwaita), when there's a desktop and it can start
+if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]] && command -v kitty-welcome-gui >/dev/null \
+    && python3 -c 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1")' 2>>"$LOG_FILE"; then
+    log "starting kitty-welcome-gui"
+    kitty-welcome-gui 2>>"$LOG_FILE" && exit 0
+    log "kitty-welcome-gui failed (exit $?), falling back to zenity"
 fi
 
 mark_done() {

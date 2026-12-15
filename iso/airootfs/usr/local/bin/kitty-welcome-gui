@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-welcome-gui: the graphical KittyLinux Welcome app (GTK4 + libadwaita).
+# Started by kitty-welcome. Installs app bundles with kitty-suite, links to
+# updates, news and help, and remembers whether to show itself at login.
+
+import os
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+APP_ID = "io.github.auser101.KittyWelcome"
+VERSION = "0.3.0"
+LOGO = "/usr/share/pixmaps/kittylinux.png"
+CONFIG_DIR = os.path.join(GLib.get_user_config_dir(), "kittylinux")
+DONE_FILE = os.path.join(CONFIG_DIR, "welcome-done")
+ALWAYS_FILE = os.path.join(CONFIG_DIR, "welcome-always")
+REPO = "https://github.com/auser101/kittylinux"
+
+CSS = """
+@define-color accent_color #ff5faf;
+@define-color accent_bg_color #ff5faf;
+@define-color accent_fg_color #1a1a1a;
+.kitty-title { font-size: 26pt; font-weight: 800; }
+.kitty-pink { color: #ff5faf; }
+.kitty-cyan { color: #3ec6e0; }
+.kitty-subtitle { font-size: 12pt; opacity: 0.8; }
+.kitty-hero { padding: 18px 12px 6px 12px; }
+"""
+
+BUNDLES = [
+    # (flag, title, description, icon)
+    ("-min", "Minimal", "Command-line tools, audio, Flatpak and graphics drivers", "utilities-terminal-symbolic"),
+    ("-gaming", "Gaming", "Steam, Lutris, Heroic, Wine, MangoHud, GameMode and Roblox (Sober, Vinegar)", "input-gaming-symbolic"),
+    ("-full", "Full", "Minimal + Gaming + desktop apps, fonts and Btrfs tools", "starred-symbolic"),
+]
+MORE_BUNDLES = [
+    ("-dev", "Developer", "Compilers, Python, Rust, Node, Go, Podman, VS Code", "applications-engineering-symbolic"),
+    ("-creator", "Creator", "OBS, Kdenlive, GIMP, Krita, Blender, Audacity, Inkscape", "applications-graphics-symbolic"),
+    ("-office", "Office extras", "Thunderbird, Okular and Office-compatible fonts", "x-office-document-symbolic"),
+]
+WHY = [
+    ("Fast", "The Zen kernel, compressed swap in RAM (zram) and the newest graphics drivers, tuned out of the box.", "media-seek-forward-symbolic"),
+    ("Secure", "The firewall is on from the first boot, and Btrfs snapshots let you undo a bad update.", "security-high-symbolic"),
+    ("Private", "KittyLinux itself collects nothing: no telemetry, no account, no ads. It's all open source.", "view-conceal-symbolic"),
+]
+
+
+def find_terminal():
+    """Returns argv prefix that runs a command in a terminal window."""
+    for term, prefix in (
+        ("kitty", ["kitty", "--title", "KittyLinux", "-e"]),
+        ("konsole", ["konsole", "-e"]),
+        ("kgx", ["kgx", "--"]),
+        ("gnome-terminal", ["gnome-terminal", "--"]),
+        ("xfce4-terminal", ["xfce4-terminal", "-x"]),
+    ):
+        if shutil.which(term):
+            return prefix
+    return None
+
+
+class WelcomeWindow(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Welcome to KittyLinux", default_width=720, default_height=820)
+
+        self.toasts = Adw.ToastOverlay()
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        about = Gtk.Button(icon_name="help-about-symbolic", tooltip_text="About")
+        about.connect("clicked", self.on_about)
+        header.pack_end(about)
+        view.add_top_bar(header)
+
+        page = Adw.PreferencesPage()
+        page.add(self.build_hero())
+        page.add(self.build_bundles())
+        page.add(self.build_why())
+        page.add(self.build_tools())
+        page.add(self.build_help())
+        page.add(self.build_startup())
+
+        view.set_content(page)
+        self.toasts.set_child(view)
+        self.set_content(self.toasts)
+
+    # ---- sections
+
+    def build_hero(self):
+        group = Adw.PreferencesGroup()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER)
+        box.add_css_class("kitty-hero")
+        if os.path.exists(LOGO):
+            logo = Gtk.Picture.new_for_filename(LOGO)
+            logo.set_size_request(128, 128)
+            logo.set_can_shrink(True)
+            logo.set_content_fit(Gtk.ContentFit.CONTAIN)
+            box.append(logo)
+        title = Gtk.Label(use_markup=True, label=(
+            '<span>Welcome to </span><span foreground="#ff5faf">Kitty</span><span foreground="#3ec6e0">Linux</span>!'))
+        title.add_css_class("kitty-title")
+        box.append(title)
+        sub = Gtk.Label(label="Your system is ready. Pick what to add, or explore first.", wrap=True,
+                        justify=Gtk.Justification.CENTER)
+        sub.add_css_class("kitty-subtitle")
+        box.append(sub)
+        group.add(box)
+        return group
+
+    def build_bundles(self):
+        group = Adw.PreferencesGroup(
+            title="Install apps",
+            description="Each bundle opens a terminal, asks for your password and installs everything. "
+                        "Safe to run again later.")
+        for flag, title, desc, icon in BUNDLES:
+            group.add(self.bundle_row(flag, title, desc, icon, suggested=(flag == "-min")))
+        more = Adw.ExpanderRow(title="More bundles", subtitle="Developer, Creator, Office extras")
+        more.add_prefix(Gtk.Image.new_from_icon_name("view-more-symbolic"))
+        for flag, title, desc, icon in MORE_BUNDLES:
+            more.add_row(self.bundle_row(flag, title, desc, icon))
+        group.add(more)
+        return group
+
+    def bundle_row(self, flag, title, desc, icon, suggested=False):
+        row = Adw.ActionRow(title=title, subtitle=desc)
+        row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+        button = Gtk.Button(label="Install", valign=Gtk.Align.CENTER)
+        if suggested:
+            button.add_css_class("suggested-action")
+        button.connect("clicked", lambda _b: self.run_command(
+            f"sudo kitty-suite {flag}", f"Installing {title} in a terminal window…"))
+        row.add_suffix(button)
+        row.set_activatable_widget(button)
+        return row
+
+    def build_why(self):
+        group = Adw.PreferencesGroup(title="Why KittyLinux")
+        for title, desc, icon in WHY:
+            row = Adw.ActionRow(title=title, subtitle=desc)
+            row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+            group.add(row)
+        return group
+
+    def build_tools(self):
+        group = Adw.PreferencesGroup(title="Keep it fresh")
+        for title, desc, icon, cmd, toast in (
+            ("Update everything", "Checks the news, takes a snapshot, then updates apps and the system",
+             "view-refresh-symbolic", "kitty-update", "Updating in a terminal window…"),
+            ("Read the news", "KittyLinux and Arch news. Red items need action before updating",
+             "mail-unread-symbolic", "kitty-news", "Opening the news…"),
+            ("Graphics drivers", "Detect your graphics card and install the right drivers",
+             "video-display-symbolic", "sudo kitty-hwd -a", "Checking drivers in a terminal window…"),
+        ):
+            row = Adw.ActionRow(title=title, subtitle=desc)
+            row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+            button = Gtk.Button(label="Open", valign=Gtk.Align.CENTER)
+            button.connect("clicked", lambda _b, c=cmd, t=toast: self.run_command(c, t))
+            row.add_suffix(button)
+            row.set_activatable_widget(button)
+            group.add(row)
+        return group
+
+    def build_help(self):
+        group = Adw.PreferencesGroup(title="Help and community")
+        for title, desc, icon, url in (
+            ("Ask a question", "GitHub Discussions", "help-browser-symbolic", f"{REPO}/discussions"),
+            ("Report a bug", "GitHub Issues", "dialog-warning-symbolic", f"{REPO}/issues"),
+            ("Source code", "Everything in KittyLinux is open source", "text-x-script-symbolic", REPO),
+        ):
+            row = Adw.ActionRow(title=title, subtitle=desc, activatable=True)
+            row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+            row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+            row.connect("activated", lambda _r, u=url: self.open_url(u))
+            group.add(row)
+        return group
+
+    def build_startup(self):
+        group = Adw.PreferencesGroup()
+        row = Adw.SwitchRow(title="Show this window at every login",
+                            subtitle="You can always open it again from the app menu: Welcome to KittyLinux")
+        row.set_active(os.path.exists(ALWAYS_FILE))
+        row.connect("notify::active", self.on_always_toggled)
+        group.add(row)
+        return group
+
+    # ---- actions
+
+    def run_command(self, command, toast):
+        prefix = find_terminal()
+        if prefix is None:
+            self.toasts.add_toast(Adw.Toast(title=f"No terminal found. Run this yourself: {command}"))
+            return
+        script = f"{command}; echo; read -r -p 'Press Enter to close this window.' _"
+        try:
+            subprocess.Popen(prefix + ["bash", "-c", script], start_new_session=True)
+            self.toasts.add_toast(Adw.Toast(title=toast))
+        except OSError as err:
+            self.toasts.add_toast(Adw.Toast(title=f"Couldn't open a terminal: {err}"))
+
+    def open_url(self, url):
+        Gtk.UriLauncher.new(url).launch(self, None, None, None)
+
+    def on_always_toggled(self, row, _pspec):
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        if row.get_active():
+            open(ALWAYS_FILE, "a").close()
+        elif os.path.exists(ALWAYS_FILE):
+            os.remove(ALWAYS_FILE)
+
+    def on_about(self, _button):
+        about = Adw.AboutDialog(
+            application_name="Welcome to KittyLinux",
+            application_icon="kittylinux",
+            developer_name="KittyLinux contributors",
+            version=VERSION,
+            website=REPO,
+            issue_url=f"{REPO}/issues",
+            license_type=Gtk.License.GPL_3_0,
+            comments="A fast, private Linux for gaming and everyday use. 🐱🐧",
+        )
+        about.present(self)
+
+
+class WelcomeApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def do_activate(self):
+        win = self.props.active_window or WelcomeWindow(self)
+        win.present()
+
+
+def main():
+    # The first run counts as seen, whatever the user does next
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    open(DONE_FILE, "a").close()
+    return WelcomeApp().run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

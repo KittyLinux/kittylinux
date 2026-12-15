@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to KittyLinux
+Comment=Install apps, update, get help
+Exec=kitty-welcome
+Icon=kittylinux
+Terminal=false
+Categories=System;Settings;
+Keywords=welcome;kittylinux;install;apps;gaming;
+OnlyShowIn=KDE;GNOME;XFCE;

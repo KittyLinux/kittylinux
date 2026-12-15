@@ -144,11 +144,17 @@ filter_available() {
     done
 }
 
+# The KittyLinux cat (kitty hugging Tux), as text for dialog boxes
+cat_art() {
+    sed 's/^/          /' "$DATA/ascii-plain.txt" | sed ':a;N;$!ba;s/\n/\\n/g'
+}
+
 # ---------------------------------------------------------------- step 0: checks
 
 UEFI=0
 CPU_LEVEL=generic
 UCODE=""
+VIRT=none
 
 check_network() {
     while ! ping -c1 -W3 geo.mirror.pkgbuild.com &>/dev/null; do
@@ -201,11 +207,12 @@ step_checks() {
     echo "startinstallbn $VERSION, $(date)" >>"$LOG"
 
     if (( ! AUTO )); then
-        d --title "Welcome to KittyLinux!" --msgbox \
-"Welcome! This installer puts KittyLinux on your computer.\n\n\
+        d --title "Welcome to KittyLinux!" --no-collapse --msgbox \
+"$(cat_art)\n\n\
+Welcome! This installer puts KittyLinux on your computer.\n\n\
 Use the arrow keys to move, Space to select and Enter to confirm.\n\
 Nothing is written to disk until the summary screen, where you confirm everything.\n\n\
-Prototype (phase 1): uses Arch Linux packages directly." 14 66 || quit_prompt
+Prototype (phase 1): uses Arch Linux packages directly." 22 72 || quit_prompt
     fi
 
     if [[ -d /sys/firmware/efi/efivars ]]; then
@@ -217,8 +224,10 @@ Prototype (phase 1): uses Arch Linux packages directly." 14 66 || quit_prompt
 
     check_network
     detect_cpu
+    VIRT=$(systemd-detect-virt 2>/dev/null || true)
+    VIRT=${VIRT:-none}
     timedatectl set-ntp true >>"$LOG" 2>&1 || true
-    echo "UEFI=$UEFI CPU_LEVEL=$CPU_LEVEL UCODE=$UCODE" >>"$LOG"
+    echo "UEFI=$UEFI CPU_LEVEL=$CPU_LEVEL UCODE=$UCODE VIRT=$VIRT" >>"$LOG"
 }
 
 # ---------------------------------------------------------------- step 1: disk
@@ -457,7 +466,27 @@ desktop_packages() {
         i3)         echo xorg-server xorg-xinit i3-wm kitty dmenu dunst zenity ;;
         ssh-server) echo openssh ;;
     esac
-    [[ $DESKTOP != ssh-server ]] && echo firefox
+    # Every desktop: Firefox, LibreOffice, and what the graphical Welcome app needs
+    [[ $DESKTOP != ssh-server ]] && echo firefox libreoffice-fresh hunspell-en_us python-gobject gtk4 libadwaita
+    return 0
+}
+
+# Guest tools when installing into a virtual machine (screen resizing, clipboard, clean shutdown)
+vm_packages() {
+    case $VIRT in
+        oracle) echo virtualbox-guest-utils ;;
+        kvm|qemu) echo qemu-guest-agent spice-vdagent ;;
+        vmware) echo open-vm-tools ;;
+    esac
+    return 0
+}
+
+vm_services() {
+    case $VIRT in
+        oracle) echo vboxservice ;;
+        kvm|qemu) echo qemu-guest-agent ;;
+        vmware) echo vmtoolsd ;;
+    esac
     return 0
 }
 
@@ -493,7 +522,7 @@ Language:    $LOCALE, keyboard $KEYMAP\n\
 Kernel:      $KERNEL\n\
 Bootloader:  $BOOTLOADER ($( ((UEFI)) && echo UEFI || echo BIOS ))\n\
 Desktop:     $DESKTOP\n\
-CPU level:   $CPU_LEVEL\n\n\
+CPU level:   $CPU_LEVEL$( [[ $VIRT != none ]] && echo ", virtual machine: $VIRT (guest tools added)")\n\n\
 Install KittyLinux now?"
     if (( AUTO )); then
         printf '%b\n' "$text" >>"$LOG"
@@ -694,7 +723,7 @@ pacstrap_progress() {
 do_pacstrap() {
     local pkgs total count monitor="" rc=0 log_start
     # shellcheck disable=SC2046  # word splitting is intended: package lists
-    mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages))
+    mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages) $(vm_packages))
     set_progress 0 "Working out what to download..."
     read -r total count < <(download_total "${pkgs[@]}")
     echo "Installing $count packages ($(( total / 1048576 )) MiB to download). This is the longest step."
@@ -725,11 +754,12 @@ do_configure() {
     rm -rf "$MNT/usr/share/kittylinux/installer/answers"
     cp -a /etc/fastfetch/config.jsonc "$MNT/etc/fastfetch/"
     local f
-    for f in kitty-suite kitty-welcome kitty-update kitty-news kitty-hwd neofetch; do
+    for f in kitty-suite kitty-welcome kitty-welcome-gui kitty-update kitty-news kitty-hwd neofetch; do
         install -m755 "/usr/local/bin/$f" "$MNT/usr/local/bin/$f"
     done
     [[ -d /usr/share/plymouth/themes/kittylinux ]] && cp -a /usr/share/plymouth/themes/kittylinux "$MNT/usr/share/plymouth/themes/"
     [[ -f /usr/share/pixmaps/kittylinux.png ]] && install -Dm644 /usr/share/pixmaps/kittylinux.png "$MNT/usr/share/pixmaps/kittylinux.png"
+    install -Dm644 /usr/share/applications/kittylinux-welcome.desktop "$MNT/usr/share/applications/kittylinux-welcome.desktop"
     [[ -d /usr/share/wallpapers/kittylinux ]] && { mkdir -p "$MNT/usr/share/wallpapers"; cp -a /usr/share/wallpapers/kittylinux "$MNT/usr/share/wallpapers/"; }
     echo "$CPU_LEVEL" >"$MNT/etc/kittylinux/cpu-level"
     install -m644 "$DATA/installer/pacman.conf" "$MNT/etc/pacman.conf"
@@ -790,6 +820,29 @@ EOF
 
     # Graphics drivers (phase 1: kitty-hwd, later khwd)
     inchroot kitty-hwd -a --noconfirm
+
+    # Virtual machines: guest tools, and no suspend. Sleeping a VM often breaks the keyboard and
+    # mouse after waking, which leaves you stuck at the lock screen unable to type your password.
+    if [[ $VIRT != none ]]; then
+        local vsvc
+        for vsvc in $(vm_services); do
+            inchroot systemctl enable "$vsvc" || echo "could not enable $vsvc"
+        done
+        install -Dm644 /dev/stdin "$MNT/etc/systemd/sleep.conf.d/kittylinux-vm.conf" <<'EOF'
+# Written by startinstallbn: this is a virtual machine, so sleep and hibernation are off.
+# Delete this file to allow them again.
+[Sleep]
+AllowSuspend=no
+AllowHibernation=no
+AllowSuspendThenHibernate=no
+AllowHybridSleep=no
+EOF
+    fi
+
+    # kitty terminal: KittyLinux colours and fish as its shell
+    if [[ $DESKTOP != ssh-server ]]; then
+        install -Dm644 "$DATA/kitty/kitty.conf" "$MNT/etc/xdg/kitty/kitty.conf"
+    fi
 
     # Flathub (spec 2.5)
     inchroot flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -1014,20 +1067,29 @@ set_progress() {
 }
 
 TIPS=(
-"Privacy first|KittyLinux itself collects nothing: no telemetry, no account and no ads. Your files stay on your computer."
-"Firewall on|The ufw firewall is on from the first boot. Nothing from outside can connect to your computer unless you allow it."
-"Updating|Run kitty-update to update everything at once. It reads the news first and takes a snapshot, so a bad update can be undone."
-"Snapshots|Your system uses Btrfs. Snapper keeps snapshots of your system, so you can get back files and settings from before an update."
-"Your apps|After your first login, the Welcome window installs apps for you: minimal, gaming or full. Open it again any time with kitty-welcome."
-"Gaming|kitty-suite -gaming adds Steam, Lutris, Heroic, Wine, MangoHud and GameMode, plus Roblox through Sober and Vinegar."
-"Thousands of apps|Flathub is set up already. Install apps from the app store, or in a terminal with: flatpak install <app>."
-"Tuned for speed|KittyLinux comes tuned: the Zen kernel by default, compressed swap in RAM (zram) and the newest graphics drivers, with no setup needed."
-"Drivers|kitty-hwd finds your graphics card and installs the right drivers, including NVIDIA. Run sudo kitty-hwd -a after changing your card."
-"Stay informed|kitty-news shows KittyLinux and Arch news. Red items need you to do something before you update."
-"Show it off|Type fastfetch in a terminal to see your system info next to the KittyLinux cat."
-"Rolling release|You get new app versions all the time, with no big upgrade every few years."
-"Need help?|Ask on GitHub Discussions: github.com/auser101/kittylinux/discussions"
+"privacy|Privacy first|KittyLinux itself collects nothing: no telemetry, no account and no ads. Your files stay on your computer."
+"secure|Locked down|The ufw firewall is on from the first boot. Nothing from outside can connect to your computer unless you allow it."
+"perf|Tuned for speed|The Zen kernel by default, compressed swap in RAM (zram) and the newest graphics drivers. No tweaking needed."
+"update|Safe updates|kitty-update updates everything at once. It reads the news first and takes a snapshot, so a bad update can be undone."
+"secure|Snapshots|Your system uses Btrfs with Snapper, so you can get back files and settings from before an update."
+"apps|Your apps|After your first login, the Welcome app installs apps for you: minimal, gaming or full. LibreOffice and Firefox are ready already."
+"game|Game on|kitty-suite -gaming adds Steam, Lutris, Heroic, Wine, MangoHud and GameMode, plus Roblox through Sober and Vinegar."
+"apps|Thousands of apps|Flathub is set up already. Install apps from the app store, or in a terminal with: flatpak install <app>."
+"perf|Right drivers|kitty-hwd finds your graphics card and installs the right drivers, including NVIDIA."
+"update|Stay informed|kitty-news shows KittyLinux and Arch news. Red items need you to do something before you update."
+"privacy|Open source|Every part of KittyLinux is open source: you (or anyone) can check exactly what it does."
+"update|Rolling release|You get new app versions all the time, with no big upgrade every few years."
+"help|Need help?|Ask on GitHub Discussions: github.com/auser101/kittylinux/discussions"
 )
+
+# 15 columns wide, 5 lines high
+ART_perf=(    '     /\_/\     ' '=== ( >.< )    ' '==== / >  >~   ' '=== (_|  |_)   ' '  FAST CAT!    ')
+ART_secure=(  '  /\_/\  .--.  ' ' ( o.o ) |##|  ' '  > ^ <  |##|  ' ' /     \ \__/  ' '  LOCKED UP    ')
+ART_privacy=( '   /\_/\       ' '  ( ■_■ )      ' '   > ^ <  shh  ' '  /     \      ' '  PRIVATE      ')
+ART_update=(  '  /\_/\        ' ' ( ^.^ )  .--. ' '  > ^ <  (NEW) ' ' /     \  `--` ' '  FRESH        ')
+ART_game=(    '  /\_/\        ' ' ( o.o )  ,--. ' '  > ^ <  ( +o)' ' /     \  `--` ' '  GAME ON!     ')
+ART_apps=(    '  /\_/\  [] [] ' ' ( ^.^ ) [] [] ' '  > ^ <        ' ' /     \       ' '  SO MANY APPS ')
+ART_help=(    '  /\_/\    ?   ' ' ( o.o )  ?    ' '  > ^ <        ' ' /     \       ' '  ASK US!      ')
 
 CAT_A=(" ,_      /\\_/\\ " "   '.__( ^.^ )" "     /  /  \\ \\ ")
 CAT_B=(" ,_      /\\_/\\ " "   '.__( ^.^ )" "      \\ \\ / /  ")
@@ -1065,16 +1127,24 @@ draw_screen() {
     out+="$pad$M$(printf '%*s' "$fill" '' | sed 's/ /█/g')$D$(printf '%*s' $(( barw - fill )) '' | sed 's/ /░/g')$R $B$(printf '%3d%%' "$pct")$R$K"$'\n'
     out+="$pad${detail:-Working...}$K"$'\n'"$K"$'\n'
 
-    # Tip of the moment, changing every 10 seconds
-    local n=${#TIPS[@]} t head body line
+    # Tip of the moment, changing every 10 seconds: a cat on the left, the tip on the right
+    local n=${#TIPS[@]} t key head body textw rows i
     t=$(( frame / 40 % n ))
-    head=${TIPS[$t]%%|*}
+    key=${TIPS[$t]%%|*}
     body=${TIPS[$t]#*|}
+    head=${body%%|*}
+    body=${body#*|}
+    textw=$(( width - 4 - 17 ))
+    local -a art text
+    eval "art=(\"\${ART_$key[@]}\")"
+    mapfile -t text < <(printf '%s\n' "$B$Y$head$R"; fold -s -w "$textw" <<<"$body" | sed 's/ *$//')
+    rows=$(( ${#text[@]} > ${#art[@]} ? ${#text[@]} : ${#art[@]} ))
     out+="$pad$C┌$(printf '%*s' $(( width - 2 )) '' | sed 's/ /─/g')┐$R$K"$'\n'
-    out+="$pad$C│$R $Y$B$head$R$(printf '%*s' $(( width - 4 - ${#head} )) '')$C │$R$K"$'\n'
-    while IFS= read -r line; do
-        out+="$pad$C│$R $line$(printf '%*s' $(( width - 4 - ${#line} )) '')$C │$R$K"$'\n'
-    done < <(fold -s -w $(( width - 4 )) <<<"$body" | sed 's/ *$//')
+    for (( i = 0; i < rows; i++ )); do
+        local a=${art[$i]:-               } l=${text[$i]:-} plain
+        plain=${l//$B/}; plain=${plain//$Y/}; plain=${plain//$R/}
+        out+="$pad$C│$R $M$a$R  $l$(printf '%*s' $(( textw - ${#plain} )) '')$C │$R$K"$'\n'
+    done
     out+="$pad$C└$(printf '%*s' $(( width - 2 )) '' | sed 's/ /─/g')┘$R$K"$'\n'
     out+="$pad${D}Tip $(( t + 1 )) of $n.  Log: $LOG  (Alt+F2: console)$R$K"$'\n'
     out+=$'\e[J'
@@ -1180,7 +1250,7 @@ main() {
         exit 0
     fi
     local choice=""
-    choice=$(d --title "Done!" --menu "KittyLinux is installed! 🐱🐧\n\nTake out the USB stick, then reboot." 13 60 2 \
+    choice=$(d --title "Done!" --no-collapse --menu "$(cat_art)\n\nKittyLinux is installed! Take out the USB stick, then reboot." 20 66 2 \
         reboot "Reboot now" \
         shell  "Drop to shell") || choice=shell
     clear
