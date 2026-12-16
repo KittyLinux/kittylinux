@@ -37,6 +37,7 @@ What's where:
 | `branding/` | Logo source and `export.py`, which makes every image |
 | `ci/build-iso.sh` | Builds the ISO |
 | `tests/profiles/` | Answer files for unattended test installs |
+| `website/`, `news/` | The website and news feed (see `news/README.md`); published automatically |
 | `docs/SPEC.md` | The full design |
 
 1. Fork the repository and make a branch.

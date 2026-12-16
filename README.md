@@ -3,6 +3,8 @@
 A rolling-release Linux distribution tuned for performance and gaming, built on the Arch Linux
 package base. Our mascot is a kitty hugging Tux.
 
+> **Website: [kittylinux.github.io/kittylinux](https://kittylinux.github.io/kittylinux/)**
+>
 > **Status: prototype.** The first ISO is out:
 > [download KittyLinux](https://github.com/KittyLinux/kittylinux/releases). It is tested in
 > VirtualBox; try it in a virtual machine before a real computer. The full plan is in

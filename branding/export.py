@@ -141,6 +141,14 @@ def main():
         save(wallpaper(logo, w, h), wp / f"contents/images/{w}x{h}.png")
     save(fit(wallpaper(logo, 1920, 1080), 400), wp / "contents/screenshot.png")
 
+    # 13.1 Website: logo, favicons and the preview card shown when the link is shared
+    site = ROOT / "website" / "assets"
+    save(fit(logo, 440), site / "logo.png")
+    save(app_icon(logo, 32), site / "favicon-32.png")
+    save(app_icon(logo, 180), site / "apple-touch-icon.png")
+    save(wallpaper(logo, 1200, 630), site / "social-card.png")
+    save(fit(wallpaper(logo, 1920, 1080), 960), site / "wallpaper.png")
+
 
 if __name__ == "__main__":
     main()
