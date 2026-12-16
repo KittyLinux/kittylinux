@@ -655,6 +655,9 @@ Each phase produces something usable. Phase 1 alone gives a working, bootable Ki
 | **6. Optimised repos** | v3 / v4 / znver4 rebuilds (§5.6). | Same machine, ~3× the build time |
 | **7. Public release** | Website, wiki, forum/Discord, first monthly ISO, news feed live. | Time, a few testers |
 
+The KittyLinux **tools** (KittyUSB, KittyUpdate, KittyHWD, KittyTune, KittyKernel, KittyGame,
+KittySnap, KittyRepair, KittyInfo) follow their own order in six stages: see [ROADMAP.md](ROADMAP.md).
+
 ### 12.1 Release cycle
 - **Packages**: rolling, published as soon as CI passes.
 - **ISO**: monthly (first week of the month), so new installs don't need a huge first update.

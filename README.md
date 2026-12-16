@@ -40,7 +40,8 @@ KittyLinux repository for updates comes in phase 3.
 - KittyLinux package repositories, including x86-64-v3 / v4 / Zen 4 optimised builds
 - Booting into an older snapshot from the Limine menu, to roll back
 - GPG-signed ISOs and packages
-- More tools: KittyUSB (USB flasher for any Linux), KittyTune, KittyGame and more
+- More tools: KittyTune, KittyGame, KittySnap and more (see the [tools roadmap](docs/ROADMAP.md));
+  [KittyUSB](https://github.com/KittyLinux/kitty-usb), the USB writer for any Linux, is out
 
 See the [roadmap](#roadmap) and [docs/SPEC.md](docs/SPEC.md) for details.
 
@@ -76,6 +77,9 @@ Other built-in commands:
 | 5 | Automated nightly builds and VM install tests | Planned |
 | 6 | Optimised v3 / v4 / Zen 4 package repos | Planned |
 | 7 | Public release: website, wiki, monthly ISOs | Planned |
+
+The order of the KittyLinux tools (KittyUSB, KittyUpdate, KittyHWD, KittyTune and the rest) is in the
+[tools roadmap](docs/ROADMAP.md), with an issue for each tool.
 
 ## Building from source
 

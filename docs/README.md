@@ -26,6 +26,7 @@ install it, use it, fix it and build it.
 
 ## For contributors
 
+- [Tools roadmap](ROADMAP.md): which KittyLinux tools come next, in order, with an issue for each.
 - [Building KittyLinux](building.md): build the packages and the ISO yourself, and test installs in
   a virtual machine.
 - [Packages](../packages/README.md): KittyLinux's own packages.

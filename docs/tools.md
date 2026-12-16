@@ -118,6 +118,6 @@ the initramfs.
 
 ## Coming later
 
-These tools are planned in the [specification](SPEC.md) but don't exist yet: KittyUSB is available
-separately ([kitty-usb](https://github.com/KittyLinux/kitty-usb)); KittyTune, KittyGame, KittyKernel,
-KittySnap, KittyRepair and KittyInfo come in later phases.
+KittyUSB is available separately ([kitty-usb](https://github.com/KittyLinux/kitty-usb)). KittyUpdate,
+KittyHWD, KittyTune, KittyKernel, KittyGame, KittySnap, KittyRepair and KittyInfo are planned: see the
+[tools roadmap](ROADMAP.md) for the order and an issue for each.
