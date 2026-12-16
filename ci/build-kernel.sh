@@ -20,7 +20,7 @@ die() { echo "build-kernel: $*" >&2; exit 1; }
 [[ -f $SRC/packages/$PKG/PKGBUILD ]] || die "no packages/$PKG/PKGBUILD"
 
 pacman -Syu --noconfirm --needed base-devel
-# shellcheck disable=SC1091,SC2154
+# shellcheck disable=SC1090,SC2154
 mapfile -t deps < <(source "$SRC/packages/$PKG/PKGBUILD" && printf '%s\n' "${makedepends[@]}")
 pacman -S --noconfirm --needed "${deps[@]}"
 
