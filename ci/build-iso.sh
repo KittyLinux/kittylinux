@@ -21,13 +21,13 @@ REPO=$PWD/out/repo
 # The live system installs kittylinux-branding, so iso/airootfs must not hold its files too
 # (pacman would stop with "exists in filesystem")
 clash=$(cd packages/kittylinux-branding/root && find . \( -type f -o -type l \) -printf '%P\n' \
-    | while read -r f; do [[ -e ../../../iso/airootfs/$f || -L ../../../iso/airootfs/$f ]] && echo "iso/airootfs/$f"; done)
+    | while read -r f; do if [[ -e ../../../iso/airootfs/$f || -L ../../../iso/airootfs/$f ]]; then echo "iso/airootfs/$f"; fi; done)
 [[ -z $clash ]] || { printf 'These files are in kittylinux-branding, remove them from iso/airootfs:\n%s\n' "$clash" >&2; exit 1; }
 
 # 2. A copy of the ISO profile with the packages added:
 #    - the live system installs them from out/repo while it's built
 #    - /opt/kittylinux/repo on the ISO lets startinstallbn install them on the new system
-#    (Phase 3 replaces this with the signed online repository.)
+#    (Installed systems then update from the signed online repository.)
 PROFILE=$PWD/work-profile
 rm -rf "$PROFILE"
 cp -a iso "$PROFILE"
