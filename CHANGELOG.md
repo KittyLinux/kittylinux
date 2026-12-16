@@ -8,10 +8,12 @@ Notable changes to KittyLinux. Newest first.
   with the git tag `iso-YYYY.MM.DD`, pointing at the exact code it was built from.
 - **The installed system** is rolling: `kitty-update` keeps it current, so there's no "upgrade to
   the next version".
-- **KittyLinux tools** (once they have their own packages) use [semantic versioning](https://semver.org):
+- **KittyLinux packages** use [semantic versioning](https://semver.org):
   `MAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
+
+## [2026.12.16] - 2026-12-16
 
 Phase 3: the online, signed `[kittylinux]` package repository, live since 2026-12-16. Signing key:
 KittyLinux Release Key, `672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5`.
@@ -85,5 +87,6 @@ The first ISO: a prototype (phase 1) built from plain Arch Linux packages. Teste
 - No GPG signature on the ISO yet, only a SHA-256 checksum.
 - Limine has no snapshot boot entries yet.
 
-[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-2026.12.15...HEAD
+[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-2026.12.16...HEAD
+[2026.12.16]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-2026.12.16
 [2026.12.15]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-2026.12.15
