@@ -71,8 +71,8 @@ Other built-in commands:
 |---|---|---|
 | 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | Done (first ISO released) |
 | 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | Done: 10 packages, installed from the ISO |
-| 3 | Hosting on GitHub: signed package repo and ISO releases | Done: signed [package repo](https://github.com/KittyLinux/kittylinux-repo) live; next ISO is the first signed one |
-| 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | Planned |
+| 3 | Hosting on GitHub: signed package repo and ISO releases | Done: signed [package repo](https://github.com/KittyLinux/kittylinux-repo) and signed ISOs (from 2026.12.16) |
+| 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | In progress: `linux-kitty` building |
 | 5 | Automated nightly builds and VM install tests | Planned |
 | 6 | Optimised v3 / v4 / Zen 4 package repos | Planned |
 | 7 | Public release: website, wiki, monthly ISOs | Planned |
@@ -105,7 +105,7 @@ puts them on the ISO. You can also build only the packages: see [packages/README
 
 **Differences from the spec so far:** Arch's `linux-zen`, `linux` and `linux-lts` kernels stand in for
 `linux-kitty`; `khwd` is KittyLinux's own shell script instead of a fork of `chwd`; Heroic and
-Vesktop come from Flathub; `paru` is built from the AUR; the packages aren't signed yet (phase 3). Limine has no snapshot boot entries yet
+Vesktop come from Flathub; `paru` is built from the AUR. Limine has no snapshot boot entries yet
 (that needs `limine-snapper-sync`).
 
 ## Downloads
@@ -121,8 +121,13 @@ SHA-256 checksum. To verify a download:
 sha256sum -c kittylinux-*.iso.sha256
 ```
 
-GPG signatures (`.iso.sig`) are planned; then you'll also be able to run
-`gpg --verify kittylinux-*.iso.sig kittylinux-*.iso`.
+ISOs from 2026.12.16 on also come with a signature (`.iso.sig`). Import the key once, then check it:
+
+```bash
+curl -LO https://raw.githubusercontent.com/KittyLinux/kittylinux/main/packages/kittylinux-keyring/kittylinux.asc
+gpg --import kittylinux.asc
+gpg --verify kittylinux-*.iso.sig kittylinux-*.iso
+```
 
 ## Contributing
 
