@@ -607,7 +607,10 @@ do_partition() {
             wipefs -af "$DISK"
             sgdisk --zap-all "$DISK"
             if [[ $UEFI == 1 ]]; then
-                sgdisk -n1:0:+1G -t1:ef00 -c1:EFI -n2:0:0 -t2:8300 -c2:KittyLinux "$DISK"
+                # Limine keeps a kernel copy for every snapshot boot entry on the EFI partition: 4 GiB
+                local esp_size=1G
+                [[ $BOOTLOADER == limine ]] && esp_size=4G
+                sgdisk -n1:0:+$esp_size -t1:ef00 -c1:EFI -n2:0:0 -t2:8300 -c2:KittyLinux "$DISK"
                 save_state EFI_PART "$(part_path "$DISK" 1)"
                 save_state BOOT_PART "$(part_path "$DISK" 1)"
                 save_state ROOT_PART "$(part_path "$DISK" 2)"
@@ -730,7 +733,8 @@ base_packages() {
     [[ -n $UCODE ]] && echo "$UCODE"
     [[ $ENCRYPT == yes ]] && echo cryptsetup
     case $BOOTLOADER in
-        limine) echo limine efibootmgr btrfs-assistant ;;
+        # limine-mkinitcpio-hook writes the boot entries, limine-snapper-sync adds one per snapshot
+        limine) echo limine efibootmgr btrfs-assistant limine-mkinitcpio-hook limine-snapper-sync ;;
         systemd-boot) echo efibootmgr ;;
         grub) echo grub os-prober grub-btrfs inotify-tools; [[ $UEFI == 1 ]] && echo efibootmgr ;;
     esac
@@ -778,8 +782,29 @@ pacstrap_progress() {
     done
 }
 
+# Limine with limine-mkinitcpio-hook: its pacman hook writes the boot entries as soon as pacstrap
+# installs the kernel, so its settings must be in place before pacstrap (the kernel command line is
+# known by now). Harmless if the hook isn't installed in the end.
+prepare_limine() {
+    mkdir -p "$MNT/etc/default"
+    [[ -s $MNT/etc/machine-id ]] || systemd-machine-id-setup --root="$MNT" >/dev/null
+    cat >"$MNT/etc/default/limine" <<EOF
+# Limine boot menu (limine-entry-tool). After changing this file, run: sudo limine-update
+TARGET_OS_NAME="KittyLinux"
+ESP_PATH="/boot"
+KERNEL_CMDLINE[default]=$(kernel_cmdline)
+EOF
+    local wallpaper=""
+    if [[ -f /usr/share/kittylinux/boot-wallpaper.png ]]; then
+        cp /usr/share/kittylinux/boot-wallpaper.png "$MNT/boot/wallpaper.png"
+        wallpaper=$'wallpaper: boot():/wallpaper.png\nwallpaper_style: centered\n'
+    fi
+    printf 'timeout: 3\n%sbackdrop: 1A1A1A\ninterface_branding: KittyLinux\n' "$wallpaper" >"$MNT/boot/limine.conf"
+}
+
 do_pacstrap() {
     local pkgs total count monitor="" rc=0 log_start
+    [[ $BOOTLOADER == limine ]] && prepare_limine
     # shellcheck disable=SC2046  # word splitting is intended: package lists
     mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages) $(vm_packages))
     set_progress 0 "Working out what to download..."
@@ -853,7 +878,10 @@ EOF
     # initramfs: systemd-based, Plymouth splash, LUKS unlock
     local hooks="base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block"
     [[ $ENCRYPT == yes ]] && hooks+=" sd-encrypt"
-    hooks+=" filesystems fsck"
+    hooks+=" filesystems"
+    # Booting a (read-only) snapshot from the Limine menu: changes go to RAM (limine-mkinitcpio-hook)
+    [[ -f $MNT/usr/lib/initcpio/install/sd-btrfs-overlayfs ]] && hooks+=" sd-btrfs-overlayfs"
+    hooks+=" fsck"
     cat >"$MNT/etc/mkinitcpio.conf.d/kittylinux.conf" <<EOF
 # Written by startinstallbn
 HOOKS=($hooks)
@@ -970,7 +998,20 @@ EOF
                 cp /usr/share/kittylinux/boot-wallpaper.png "$MNT/boot/wallpaper.png"
                 wallpaper=$'wallpaper: boot():/wallpaper.png\nwallpaper_style: centered\n'
             fi
-            cat >"$MNT/boot/limine.conf" <<EOF
+            if [[ -x $MNT/usr/bin/limine-update ]]; then
+                # limine-entry-tool wrote the entries with the settings from prepare_limine (and keeps
+                # them current on kernel updates); limine-snapper-sync adds a submenu of snapshots.
+                if [[ -f $MNT/etc/limine-snapper-sync.conf ]]; then
+                    # KittyLinux keeps snapshots in their own subvolume, @snapshots
+                    sed -i 's|^#\?ROOT_SNAPSHOTS_PATH=.*|ROOT_SNAPSHOTS_PATH="/@snapshots"|' "$MNT/etc/limine-snapper-sync.conf"
+                fi
+                inchroot limine-update
+                if [[ -f $MNT/usr/lib/systemd/system/limine-snapper-sync.service ]]; then
+                    inchroot systemctl enable limine-snapper-sync.service
+                fi
+            else
+                # An ISO built without the Limine tools: one fixed entry, no snapshot entries
+                cat >"$MNT/boot/limine.conf" <<EOF
 timeout: 3
 ${wallpaper}backdrop: 1A1A1A
 interface_branding: KittyLinux
@@ -981,6 +1022,7 @@ interface_branding: KittyLinux
     cmdline: $cmdline
     module_path: boot():/initramfs-$KERNEL.img
 EOF
+            fi
             if [[ -f $MNT/boot/EFI/Microsoft/Boot/bootmgfw.efi ]]; then
                 cat >>"$MNT/boot/limine.conf" <<'EOF'
 
