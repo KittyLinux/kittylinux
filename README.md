@@ -110,6 +110,9 @@ Vesktop come from Flathub; `paru` is built from the AUR; the packages aren't sig
 
 ## Downloads
 
+Packages and ISOs are signed with the **KittyLinux Release Key**, fingerprint
+`672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5` (see [Using the KittyLinux repository](docs/repository.md#the-signing-key)).
+
 Get the newest ISO from the
 [Releases page](https://github.com/KittyLinux/kittylinux/releases). Each ISO comes with a
 SHA-256 checksum. To verify a download:

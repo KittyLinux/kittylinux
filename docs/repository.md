@@ -30,11 +30,11 @@ The long number (the fingerprint) must be exactly the one in
 [The signing key](#the-signing-key) below. If it isn't, stop and
 [report it](https://github.com/KittyLinux/kittylinux/security/advisories/new).
 
-**2. Trust the key in pacman.** Replace `FINGERPRINT` with the fingerprint, without spaces:
+**2. Trust the key in pacman:**
 
 ```
 sudo pacman-key --add kittylinux.asc
-sudo pacman-key --lsign-key FINGERPRINT
+sudo pacman-key --lsign-key 672F51FE57F9F8B97B3B19BA3AEC8F16CA9552C5
 ```
 
 **3. Add the repository.** This puts it above `[core]` in `/etc/pacman.conf`:
@@ -63,7 +63,8 @@ package to you, even if they got access to the download server.
 | | |
 |---|---|
 | Name | KittyLinux Release Key |
-| Fingerprint | Published here once the key is created (phase 3) |
+| Fingerprint | `672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5` |
+| Type | ed25519, valid until 2028-12-15 (extended before then) |
 | Comes with | the `kittylinux-keyring` package |
 
 The same key signs the ISO images (the `.sig` file next to each ISO).

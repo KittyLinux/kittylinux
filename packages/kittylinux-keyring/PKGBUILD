@@ -16,7 +16,8 @@ package() {
     local key="$startdir/kittylinux.asc" fpr
     [[ -s $key ]] || { echo "kittylinux.asc is missing: see docs/signing.md" >&2; return 1; }
     # Every primary key in the file is trusted (pacman-key --populate reads <name>-trusted)
-    fpr=$(gpg --homedir "$srcdir" --batch --with-colons --show-keys "$key" | awk -F: '$1 == "fpr" && prev == "pub" { print $10 } { prev = $1 }')
+    mkdir -p -m700 "$srcdir/gnupg"
+    fpr=$(gpg --homedir "$srcdir/gnupg" --batch --quiet --with-colons --show-keys "$key" | awk -F: '$1 == "fpr" && prev == "pub" { print $10 } { prev = $1 }')
     [[ -n $fpr ]] || { echo "No key found in kittylinux.asc" >&2; return 1; }
     install -Dm644 "$key" "$pkgdir/usr/share/pacman/keyrings/kittylinux.gpg"
     printf '%s:4:\n' $fpr > "$pkgdir/usr/share/pacman/keyrings/kittylinux-trusted"
