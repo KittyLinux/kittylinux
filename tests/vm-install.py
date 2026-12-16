@@ -58,6 +58,21 @@ if grep -q KITTY_PACKAGES "$(command -v "$installer")"; then
 else
     echo "KITTY-TEST: kitty-packages=no"
 fi
+# Installers before the HTTPS network check (ISOs up to 2026.12.16) only ping, and some networks,
+# GitHub's runners included, block ping. Give them a ping that falls back to HTTPS, as newer
+# installers do themselves.
+if ! grep -q '^online()' "$(command -v "$installer")"; then
+    echo "KITTY-TEST: older installer; ping falls back to HTTPS"
+    mkdir -p /tmp/kittytest-bin
+    cat >/tmp/kittytest-bin/ping <<'EOF'
+#!/bin/bash
+/usr/bin/ping "$@" && exit 0
+host=${!#}
+curl -fsS --max-time 10 -o /dev/null "https://$host/"
+EOF
+    chmod +x /tmp/kittytest-bin/ping
+    export PATH=/tmp/kittytest-bin:$PATH
+fi
 "$installer" --answers /tmp/answers.conf
 rc=$?
 curl -fsS -T /tmp/startinstallbn.log "$url/startinstallbn.log" || true

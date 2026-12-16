@@ -39,9 +39,6 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
-          # Let QEMU's user network answer ping: installers before 2026.12.17 only check the
-          # network with ping and stop with "no internet connection" otherwise
-          sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
 
       - name: Install QEMU and UEFI firmware
         run: |
