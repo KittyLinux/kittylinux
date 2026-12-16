@@ -64,7 +64,8 @@ sha256sums=('0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae'
 
 export KBUILD_BUILD_HOST=kittylinux
 export KBUILD_BUILD_USER=$pkgbase
-export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+export KBUILD_BUILD_TIMESTAMP
 
 prepare() {
   cd $_srcname
@@ -116,7 +117,8 @@ _package() {
   )
 
   cd $_srcname
-  local modulesdir="$pkgdir/usr/lib/modules/$(<version)"
+  local modulesdir
+  modulesdir="$pkgdir/usr/lib/modules/$(<version)"
 
   echo "Installing boot image..."
   # systemd expects to find the kernel here to allow hibernation
@@ -149,7 +151,8 @@ _package-headers() {
   provides=(LINUX-HEADERS)
 
   cd $_srcname
-  local builddir="$pkgdir/usr/lib/modules/$(<version)/build"
+  local builddir
+  builddir="$pkgdir/usr/lib/modules/$(<version)/build"
   local karch=x86
 
   echo "Installing build files..."
