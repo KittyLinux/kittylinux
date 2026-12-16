@@ -3,7 +3,7 @@
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=khwd
 pkgver=0.2.0
-pkgrel=3
+pkgrel=4
 pkgdesc="KittyLinux hardware detection: installs the right graphics and Vulkan drivers (kitty-hwd, khwd)"
 arch=('any')
 url='https://github.com/KittyLinux/kittylinux'

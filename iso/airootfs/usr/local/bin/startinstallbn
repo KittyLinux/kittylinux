@@ -8,7 +8,7 @@
 #   startinstallbn --answers FILE       unattended install (for VM tests, spec section 13.3)
 #
 # Phase 2: installs the plain Arch repos plus KittyLinux's own packages (branding, settings,
-# tools, khwd), which the ISO carries in /opt/kittylinux/repo. Arch kernels stand in for linux-kitty.
+# tools, khwd, the linux-kitty kernel), which the ISO carries in /opt/kittylinux/repo.
 set -Eeuo pipefail
 
 VERSION="0.1.0"
@@ -437,11 +437,19 @@ step_user() {
 KERNEL="" BOOTLOADER="" DESKTOP=""
 
 step_software() {
-    ask KERNEL --title "Kernel" --radiolist \
-        "Which kernel? (KittyLinux's own linux-kitty kernels arrive in a later version.)" 13 74 3 \
-        linux-zen "Zen: tuned for desktop and gaming (Default)" on \
-        linux     "Standard Arch kernel" off \
-        linux-lts "Long-term support: fewer updates, most stable" off
+    if compgen -G "$LOCAL_REPO/linux-kitty-[0-9]*.pkg.tar.zst" >/dev/null; then
+        ask KERNEL --title "Kernel" --radiolist "Which kernel?" 14 74 4 \
+            linux-kitty "KittyLinux kernel: BORE scheduler, for gaming (Default)" on \
+            linux-zen   "Zen: tuned for desktop and gaming" off \
+            linux       "Standard Arch kernel" off \
+            linux-lts   "Long-term support: fewer updates, most stable" off
+    else
+        # An ISO built without internet has no linux-kitty (ci/fetch-published.sh)
+        ask KERNEL --title "Kernel" --radiolist "Which kernel?" 13 74 3 \
+            linux-zen "Zen: tuned for desktop and gaming (Default)" on \
+            linux     "Standard Arch kernel" off \
+            linux-lts "Long-term support: fewer updates, most stable" off
+    fi
 
     if [[ $UEFI == 1 ]]; then
         ask BOOTLOADER --title "Bootloader" --radiolist "Which bootloader?" 13 74 3 \

@@ -21,6 +21,8 @@ flock -n 9 || { echo "Another ISO build is running. Wait for it to finish." >&2;
 
 # 1. KittyLinux packages (spec 5), as a local repository in out/repo
 sudo -u "$SUDO_USER" ./ci/build-packages.sh
+# ...plus the kernel, which GitHub builds: downloaded from the signed repository and checked
+sudo -u "$SUDO_USER" ./ci/fetch-published.sh
 REPO=$PWD/out/repo
 
 # The live system installs kittylinux-branding, so iso/airootfs must not hold its files too

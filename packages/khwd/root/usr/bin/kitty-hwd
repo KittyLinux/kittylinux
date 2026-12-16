@@ -79,7 +79,7 @@ plan_packages() {
 kernel_headers() {
     # dkms needs headers for every installed kernel
     local k
-    for k in linux linux-zen linux-lts linux-hardened; do
+    for k in linux-kitty linux linux-zen linux-lts linux-hardened; do
         pacman -Q "$k" &>/dev/null && printf '%s-headers\n' "$k"
     done
 }
