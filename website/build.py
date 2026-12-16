@@ -27,8 +27,21 @@ GITHUB = f"https://github.com/{REPO}"
 BASE_URL = "https://kittylinux.github.io/kittylinux"
 RELEASES = f"{GITHUB}/releases"
 
-NAV = [("index.html", "Home"), ("download.html", "Download"), ("news.html", "News"),
-       ("credits.html", "Credits")]
+NAV = [("index.html", "Home"), ("download.html", "Download"), ("docs.html", "Docs"),
+       ("news.html", "News"), ("credits.html", "Credits")]
+
+DOCS_DIR = ROOT / "docs"
+# docs/<file>.md -> page on the site, in sidebar order. SPEC.md stays on GitHub (too long for a page).
+DOCS = [("README.md", "docs.html", "Overview"),
+        ("install.md", "docs-install.html", "Installing"),
+        ("advanced-install.md", "docs-advanced-install.html", "Advanced install"),
+        ("after-install.md", "docs-after-install.html", "After installing"),
+        ("gaming.md", "docs-gaming.html", "Gaming"),
+        ("tools.md", "docs-tools.html", "KittyLinux tools"),
+        ("system.md", "docs-system.html", "How it's set up"),
+        ("troubleshooting.md", "docs-troubleshooting.html", "Troubleshooting"),
+        ("faq.md", "docs-faq.html", "FAQ"),
+        ("building.md", "docs-building.html", "Building KittyLinux")]
 
 
 # ---------------------------------------------------------------- small Markdown subset
@@ -50,9 +63,28 @@ def inline(text):
     return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], s)
 
 
-def markdown(text):
-    """Paragraphs, '- ' lists, ``` code blocks and ## headings. Enough for news items."""
+def slug(text):
+    """GitHub-style heading anchor: '4. Connect to the internet' -> '4-connect-to-the-internet'."""
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"[^\w\- ]", "", text.lower()).strip().replace(" ", "-")
+
+
+def table(rows):
+    def cells(line):
+        line = line.strip().strip("|")
+        return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line)]
+    head, body = cells(rows[0]), [cells(r) for r in rows[2:]]
+    out = "<thead><tr>" + "".join(f"<th>{inline(c)}</th>" for c in head) + "</tr></thead><tbody>"
+    out += "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body)
+    return f'<div class="table"><table>{out}</tbody></table></div>'
+
+
+def markdown(text, docs=False):
+    """A small Markdown subset: paragraphs, - and 1. lists, ``` code blocks, headings,
+    and (for docs) tables and > note boxes. News uses '## ' for its small headings."""
     blocks, lines, i = [], text.strip("\n").split("\n"), 0
+    starts = ("- ", "```", "#", "|", ">")
+    numbered = re.compile(r"^(\d+)\. ")
     while i < len(lines):
         line = lines[i]
         if line.startswith("```"):
@@ -63,23 +95,54 @@ def markdown(text):
                 i += 1
             blocks.append(f"<pre><code>{html.escape(chr(10).join(code))}</code></pre>")
             i += 1
+        elif docs and (m := re.match(r"^(#{1,3}) (.*)", line)):
+            level, title = len(m.group(1)), inline(m.group(2))
+            if level == 1:
+                blocks.append(f"<h1>{title}</h1>")
+            else:
+                anchor = slug(title)
+                blocks.append(f'<h{level} id="{anchor}">{title}<a class="anchor" href="#{anchor}" '
+                              f'aria-label="Link to this section">#</a></h{level}>')
+            i += 1
         elif line.startswith("## "):
             blocks.append(f"<h3>{inline(line[3:])}</h3>")
             i += 1
-        elif line.startswith("- "):
-            items = []
-            while i < len(lines) and lines[i].startswith(("- ", "  ")):
-                if lines[i].startswith("- "):
-                    items.append(lines[i][2:])
-                else:
-                    items[-1] += " " + lines[i].strip()
+        elif docs and line.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append(lines[i])
                 i += 1
-            blocks.append("<ul>" + "".join(f"<li>{inline(t)}</li>" for t in items) + "</ul>")
+            blocks.append(table(rows))
+        elif docs and line.startswith(">"):
+            quoted = []
+            while i < len(lines) and lines[i].startswith(">"):
+                quoted.append(re.sub(r"^> ?", "", lines[i]))
+                i += 1
+            blocks.append(f'<div class="note">{markdown(chr(10).join(quoted), docs)}</div>')
+        elif line.startswith("- ") or numbered.match(line):
+            ordered = not line.startswith("- ")
+            first = int(numbered.match(line).group(1)) if ordered else 1
+            items = []
+            while i < len(lines) and (lines[i].startswith(("- ", "  ")) or numbered.match(lines[i])):
+                m = numbered.match(lines[i])
+                if (lines[i].startswith("- ") and not ordered) or (m and ordered):
+                    items.append(lines[i][m.end():] if m else lines[i][2:])
+                elif lines[i].startswith("  "):
+                    items[-1] += " " + lines[i].strip()
+                else:
+                    break
+                i += 1
+            lis = "".join(f"<li>{inline(t)}</li>" for t in items)
+            if ordered:
+                blocks.append(f"<ol{f' start={first}' if first != 1 else ''}>{lis}</ol>")
+            else:
+                blocks.append(f"<ul>{lis}</ul>")
         elif not line.strip():
             i += 1
         else:
             para = []
-            while i < len(lines) and lines[i].strip() and not lines[i].startswith(("- ", "```", "## ")):
+            while (i < len(lines) and lines[i].strip() and not lines[i].startswith(starts)
+                   and not numbered.match(lines[i])):
                 para.append(lines[i].strip())
                 i += 1
             blocks.append(f"<p>{inline(' '.join(para))}</p>")
@@ -213,8 +276,9 @@ def ansi_to_html(text):
 # ---------------------------------------------------------------- pages
 
 def page(name, title, body, description="A fast, friendly Linux for gaming, built on Arch."):
+    section = "docs.html" if name.startswith("docs") else name
     nav = "".join(
-        f'<a href="{href}"{" aria-current=page" if href == name else ""}>{label}</a>' for href, label in NAV)
+        f'<a href="{href}"{" aria-current=page" if href == section else ""}>{label}</a>' for href, label in NAV)
     full_title = "KittyLinux" if name == "index.html" else f"{title} · KittyLinux"
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -413,7 +477,9 @@ GPG-signed releases are coming; until then, only download KittyLinux from this s
   <li>Check the summary, type <code>YES</code>, and wait for the cat to finish running.</li>
   <li>Reboot, remove the USB stick, and log in. The Welcome app takes it from there.</li>
 </ol>
-<p>Stuck? Ask in <a href="{GITHUB}/discussions">Discussions</a> or <a href="{GITHUB}/issues">report a bug</a>
+<p>Every question the installer asks is explained in the <a href="docs-install.html">install guide</a>.
+Want to type each command yourself? Follow the <a href="docs-advanced-install.html">advanced (manual) install</a>.</p>
+<p>Stuck? See <a href="docs-troubleshooting.html">Troubleshooting</a>, ask in <a href="{GITHUB}/discussions">Discussions</a> or <a href="{GITHUB}/issues">report a bug</a>
 (the installer can save its log to a USB stick).</p>
 </section>
 
@@ -422,7 +488,7 @@ GPG-signed releases are coming; until then, only download KittyLinux from this s
 <p>On Arch Linux or a relative: install <code>archiso</code>, then</p>
 <pre><code>git clone {GITHUB}.git &amp;&amp; cd kittylinux
 sudo ./ci/build-iso.sh</code></pre>
-<p>The ISO lands in <code>out/</code>. See the <a href="{GITHUB}#building-from-source">README</a>.</p>
+<p>The ISO lands in <code>out/</code>. See <a href="docs-building.html">Building KittyLinux</a>.</p>
 </section>
 """
     return page("download.html", "Download", body, "Download KittyLinux, check the file, and install it.")
@@ -480,6 +546,45 @@ Security problems: <a href="{GITHUB}/blob/main/SECURITY.md">report them privatel
     return page("credits.html", "Credits", body, "The projects KittyLinux is built on.")
 
 
+def doc_link(url):
+    """Links in docs/*.md point at files in the repo. On the site: other docs become their pages,
+    everything else in the repo goes to GitHub."""
+    if re.match(r"^[a-z]+:|^#", url):
+        return url
+    path, _, frag = url.partition("#")
+    frag = f"#{frag}" if frag else ""
+    for md, html_name, _ in DOCS:
+        if path == md:
+            return html_name + frag
+    target = os.path.normpath(os.path.join("docs", path))
+    if target == "README.md" and frag:
+        return GITHUB + frag
+    kind = "tree" if (ROOT / target).is_dir() else "blob"
+    return f"{GITHUB}/{kind}/main/{target}{frag}"
+
+
+def docs_pages():
+    pages = {}
+    for md, html_name, label in DOCS:
+        text = (DOCS_DIR / md).read_text(encoding="utf-8")
+        text = re.sub(r"\]\(([^)\s]+)\)", lambda m: f"]({doc_link(m.group(1))})", text)
+        title = re.search(r"^# (.+)$", text, re.M).group(1)
+        first_para = next((b for b in text.split("\n\n")[1:] if b and not b.startswith(("#", ">", "|", "-", "`"))), "")
+        description = re.sub(r"[`*]|\[([^\]]+)\]\([^)]+\)", lambda m: m.group(1) or "", " ".join(first_para.split()))[:200]
+        side = "".join(f'<a href="{h}"{" aria-current=page" if h == html_name else ""}>{html.escape(l)}</a>'
+                       for _, h, l in DOCS)
+        edit = f"{GITHUB}/edit/main/docs/{md}"
+        body = f"""<div class="docs">
+<nav class="docs-nav" aria-label="Documentation">{side}<a href="{GITHUB}/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+{markdown(text, docs=True)}
+<p class="edit"><a href="{edit}">Improve this page on GitHub</a></p>
+</article>
+</div>"""
+        pages[html_name] = page(html_name, title if md != "README.md" else "Documentation", body, description)
+    return pages
+
+
 def not_found_page():
     body = """
 <section class="hero small">
@@ -532,6 +637,7 @@ def main():
         "download.html": download_page(rel),
         "news.html": news_page(news),
         "credits.html": credits_page(),
+        **docs_pages(),
         "404.html": not_found_page(),
         "news.xml": rss(news),
     }

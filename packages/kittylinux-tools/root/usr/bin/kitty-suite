@@ -28,7 +28,7 @@ With no option it shows a menu.
   -dev       Compilers, Python, Rust, Node, Go, Podman/Docker, VS Code
   -creator   OBS, Kdenlive, GIMP, Krita, Blender, Audacity, Inkscape, HandBrake
   -office    LibreOffice, Thunderbird, Okular, Office-compatible fonts
-  -eac       Easy Anti-Cheat setup (not available yet in phase 1)
+  -eac       Easy Anti-Cheat setup (not available yet)
   --help     Show this help
   --version  Show the version
 EOF
@@ -178,7 +178,7 @@ suite_eac() {
 ${YELLOW}Some anti-cheat games need TPM 2.0, IOMMU and Secure Boot (sbctl is pre-installed).
 With Limine, Secure Boot needs signed images. Some games block Linux entirely, whatever you do.${RESET}
 
-The eac-setup tool comes with the KittyLinux repos in phase 2, so it isn't
+The eac-setup tool comes with the online KittyLinux repository (phase 3), so it isn't
 available yet. Most EAC games that allow Linux already work through Proton.
 EOF
 }

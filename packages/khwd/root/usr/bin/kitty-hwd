@@ -58,7 +58,7 @@ plan_packages() {
                     NVIDIA_PROPRIETARY=1
                 else
                     PKGS+=(vulkan-nouveau lib32-vulkan-nouveau)
-                    NOTES+=("Older NVIDIA card ($desc): using the open-source nouveau driver for now. Legacy proprietary drivers arrive with khwd in phase 2.")
+                    NOTES+=("Older NVIDIA card ($desc): using the open-source nouveau driver for now. Legacy proprietary drivers come in a later khwd version.")
                 fi
                 ;;
             *)

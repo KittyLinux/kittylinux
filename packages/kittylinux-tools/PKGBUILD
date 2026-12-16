@@ -3,7 +3,7 @@
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=kittylinux-tools
 pkgver=0.2.0
-pkgrel=1
+pkgrel=2
 pkgdesc="KittyLinux tools: kitty-update, kitty-news, kitty-suite and the Welcome app"
 arch=('any')
 url='https://github.com/KittyLinux/kittylinux'

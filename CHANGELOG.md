@@ -25,6 +25,9 @@ Phase 2: KittyLinux's own packages.
 - New system tuning: disk schedulers per disk type, `ntsync` for Wine and Proton, zswap off when zram is
   on, shorter shutdown timeouts, 200 MB journal limit.
 - `ci/sweep-names.sh`: the name sweep from spec 5.7. GitHub builds the packages on every push.
+- Documentation in `docs/`, also on the website under **Docs**: installing, an advanced (manual)
+  install, after installing, gaming, the KittyLinux tools, how the system is set up,
+  troubleshooting, FAQ and building.
 - News, website and the old news address (`auser101.github.io/kittylinux/news.xml`) for the
   2026.12.15 ISO.
 
@@ -33,6 +36,14 @@ Phase 2: KittyLinux's own packages.
 - The tools now live in `/usr/bin` instead of `/usr/local/bin`. `kitty-hwd` is also `khwd`.
 - `neofetch` always runs fastfetch.
 - `kitty-update` never "updates" a KittyLinux package from an AUR package with the same name.
+
+### Fixed
+
+- The installer no longer writes Btrfs subvolume IDs into `/etc/fstab`. With them, a system rolled
+  back to a snapshot would fail to start. `docs/troubleshooting.md` shows how to fix this on systems
+  installed from the 2026.12.15 ISO while rolling back.
+- The ISO build stopped with "exists in filesystem" (images left in `iso/airootfs`). `build-iso.sh`
+  now checks for such clashes first.
 
 ## [2026.12.15] - 2026-12-15
 

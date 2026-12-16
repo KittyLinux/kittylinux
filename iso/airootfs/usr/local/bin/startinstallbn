@@ -215,7 +215,7 @@ step_checks() {
 Welcome! This installer puts KittyLinux on your computer.\n\n\
 Use the arrow keys to move, Space to select and Enter to confirm.\n\
 Nothing is written to disk until the summary screen, where you confirm everything.\n\n\
-Prototype (phase 1): uses Arch Linux packages directly." 22 72 || quit_prompt
+Early version (phase 2): Arch Linux packages plus KittyLinux's own." 22 72 || quit_prompt
     fi
 
     if [[ -d /sys/firmware/efi/efivars ]]; then
@@ -748,6 +748,8 @@ do_pacstrap() {
     [[ -n $monitor ]] && { kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true; }
     (( rc == 0 )) || return "$rc"
     genfstab -U "$MNT" >>"$MNT/etc/fstab"
+    # Mount Btrfs subvolumes by name only: after a snapshot rollback the new @ has another id
+    sed -i 's/subvolid=[0-9]*,//; s/,subvolid=[0-9]*//' "$MNT/etc/fstab"
     if [[ $SWAP == swapfile ]]; then
         echo "/swap/swapfile none swap defaults 0 0" >>"$MNT/etc/fstab"
     fi

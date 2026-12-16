@@ -1,0 +1,114 @@
+# Building KittyLinux
+
+You can build KittyLinux's packages and ISO yourself. This is how the official ISO is made.
+
+## What you need
+
+- **Arch Linux** or a close relative (EndeavourOS, CachyOS, Manjaro may work), x86-64.
+- About **10 GB** of free disk space and a good internet connection.
+- These packages:
+
+```
+sudo pacman -S --needed archiso git base-devel
+```
+
+## Get the source
+
+```
+git clone https://github.com/KittyLinux/kittylinux.git
+cd kittylinux
+```
+
+| Folder | What's in it |
+|---|---|
+| `iso/` | The live ISO: package list, boot menus, files in `airootfs/` |
+| `iso/airootfs/usr/local/bin/startinstallbn` | The installer |
+| `packages/` | KittyLinux's own packages ([details](../packages/README.md)) |
+| `ci/` | Build scripts |
+| `branding/` | The logo and the script that makes every image from it |
+| `website/`, `news/` | The website and its news |
+| `tests/` | Answers files for unattended test installs |
+| `docs/` | These docs and the [specification](SPEC.md) |
+
+## Build the packages only
+
+```
+./ci/build-packages.sh
+```
+
+Run it as your normal user, **not** with `sudo`. It builds every package in `packages/` into
+`out/repo/`, makes a pacman repository there (`kittylinux.db`), and runs the **name sweep**, which
+checks that no package mentions CachyOS outside the credits.
+
+The packages are built from a neutral folder (`/tmp/kittylinux-packages`) with fixed settings
+(`ci/makepkg.conf`), so they record nothing about your computer: not your username, your folders or
+your installed packages.
+
+To try a package on your own system:
+
+```
+sudo pacman -U out/repo/kittylinux-tools-*.pkg.tar.zst
+```
+
+## Build the ISO
+
+```
+sudo ./ci/build-iso.sh
+```
+
+This:
+
+1. builds the packages as your user (step above),
+2. copies the ISO profile and adds the packages as a local repository, so the live system gets
+   `kittylinux-branding` and the installer can install the rest from `/opt/kittylinux/repo`,
+3. runs `mkarchiso`, which downloads the live system's packages and builds the image.
+
+It takes 10 to 30 minutes. The ISO lands in `out/`, named after today's date, like
+`out/kittylinux-2026.12.16-x86_64.iso`. Building again on the same day replaces it.
+
+The build uses `work/` and `work-profile/` in the source folder (not `/tmp`, which is in memory on Arch)
+and deletes them when it's done.
+
+### Common build errors
+
+| Error | Fix |
+|---|---|
+| `Run with sudo from your normal user` | Run `sudo ./ci/build-iso.sh` from your own account, not from a root shell |
+| `exists in filesystem` | A file is both in `iso/airootfs` and in `kittylinux-branding`. The build now checks this first and names the files: delete them from `iso/airootfs` |
+| `target not found: ...` | A package in `iso/packages.x86_64` was renamed or removed in Arch. Remove or rename it |
+| `Name sweep failed` | A package mentions a name it shouldn't. The message names the file |
+| Warnings about missing database files, `libfakeroot internal error` | Harmless |
+
+## Test in a virtual machine
+
+Testing in a virtual machine is the safest way to try a change. Two ways:
+
+**By hand:** boot the ISO in VirtualBox, GNOME Boxes or virt-manager (with UEFI), and run
+`startinstallbn`.
+
+**Unattended:** the installer can run with no questions from an answers file, which makes repeated
+tests quick:
+
+```
+startinstallbn --answers /path/to/plasma.conf
+```
+
+[tests/profiles/plasma.conf](../tests/profiles/plasma.conf) installs Plasma with Limine onto
+`/dev/vda`. Copy it to a USB stick or a shared folder, or type it in the live system with `nano`.
+Change `DISK`, `DESKTOP`, `BOOTLOADER` and the rest to test other choices. It must contain
+`CONFIRM_ERASE=yes` and erases `DISK` without asking, so only use it in virtual machines.
+
+After the install, check the list in [Advanced install, step 18](advanced-install.md#18-check-that-it-worked).
+
+## Change something
+
+| You want to change | Edit | Then |
+|---|---|---|
+| What KittyLinux installs on new systems | `base_packages` and `desktop_packages` in the installer | Build the ISO |
+| A setting or file on installed systems | The package in `packages/` (raise its `pkgrel`) | `./ci/build-packages.sh` |
+| The logo or wallpapers | `branding/logo-source.jpg`, then run `python3 branding/export.py` | Build the packages |
+| The live system | `iso/packages.x86_64`, `iso/airootfs/` | Build the ISO |
+| The website | `website/build.py`, `news/`, `docs/` | `python3 website/build.py --out _site` |
+
+Before you send a change, read [CONTRIBUTING.md](../CONTRIBUTING.md). GitHub checks every change with
+ShellCheck, builds every package in a clean Arch container, and runs the name sweep.

@@ -1,0 +1,46 @@
+# KittyLinux documentation
+
+KittyLinux is a fast, friendly Linux for gaming, built on Arch. These pages explain how to
+install it, use it, fix it and build it.
+
+## Start here
+
+- [Installing KittyLinux](install.md): download, make a USB stick, run the installer, dual boot.
+- [Advanced install (manual)](advanced-install.md): set up KittyLinux by hand, command by
+  command, the way the installer does it. For people who want full control.
+- [After installing](after-install.md): your first steps, apps, drivers and updates.
+
+## Using KittyLinux
+
+- [Gaming](gaming.md): Steam, Proton, Lutris, Heroic, MangoHud, Gamescope and Roblox.
+- [KittyLinux tools](tools.md): `kitty-update`, `kitty-news`, `kitty-suite`, `kitty-welcome` and `khwd`.
+- [How KittyLinux is set up](system.md): disks, snapshots, swap, tuning and what each KittyLinux
+  package changes.
+
+## When something goes wrong
+
+- [Troubleshooting](troubleshooting.md): boot problems, undoing a bad update, drivers, Wi-Fi, logs.
+- [FAQ](faq.md): short answers to common questions.
+
+## For contributors
+
+- [Building KittyLinux](building.md): build the packages and the ISO yourself, and test installs in
+  a virtual machine.
+- [Packages](../packages/README.md): KittyLinux's own packages.
+- [Specification](SPEC.md): the full design of KittyLinux, including parts that aren't built yet.
+- [Contributing](../CONTRIBUTING.md) and the [security policy](../SECURITY.md).
+
+## What works today
+
+KittyLinux is in **phase 2** of its [roadmap](../README.md#roadmap). That means:
+
+- The ISO, the installer, the KittyLinux tools and the KittyLinux packages work.
+- Packages come from Arch Linux, plus KittyLinux's own packages, which the ISO carries.
+- There is **no online KittyLinux package repository yet** (phase 3). Until then, KittyLinux's own
+  packages are only updated when you install from a newer ISO, or install a newer package by hand.
+  Everything from Arch updates normally.
+- KittyLinux's own kernel (`linux-kitty`) and its Proton and Wine forks come later (phase 4). Until
+  then you get Arch's `linux-zen`, `linux` or `linux-lts`.
+
+Need help? Ask in [GitHub Discussions](https://github.com/KittyLinux/kittylinux/discussions).
+Found a bug? [Open an issue](https://github.com/KittyLinux/kittylinux/issues).

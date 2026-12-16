@@ -9,6 +9,7 @@ on:
     paths:
       - "website/**"
       - "news/**"
+      - "docs/**"                                      # the Docs pages
       - "iso/airootfs/usr/local/bin/startinstallbn"   # the installer screen on the home page
       - ".github/workflows/website.yml"
   release:
