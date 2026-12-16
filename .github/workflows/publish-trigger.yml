@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Starts the publish workflow in KittyLinux/kittylinux-repo as soon as a package changes here, so a
+# new package version is signed and published within minutes (that workflow's hourly schedule is a
+# backup). Needs the secret PUBLISH_TRIGGER_TOKEN: a fine-grained token with access to
+# KittyLinux/kittylinux-repo only and the permission "Actions: Read and write" (docs/signing.md).
+name: Publish trigger
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/**"
+      - "ci/**"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  trigger:
+    name: Start publishing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the publish workflow in kittylinux-repo
+        env:
+          GH_TOKEN: ${{ secrets.PUBLISH_TRIGGER_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::No PUBLISH_TRIGGER_TOKEN secret: publishing waits for kittylinux-repo's hourly schedule (docs/signing.md)."
+            exit 0
+          fi
+          gh workflow run publish.yml -R KittyLinux/kittylinux-repo
+          echo "Publishing started: https://github.com/KittyLinux/kittylinux-repo/actions"

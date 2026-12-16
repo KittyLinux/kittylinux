@@ -67,6 +67,27 @@ cp ~/.gnupg/openpgp-revocs.d/*.rev /run/media/$USER/BACKUP/
 gh workflow run publish.yml -R KittyLinux/kittylinux-repo
 ```
 
+## Publish as soon as a package changes
+
+The publish workflow has an hourly schedule, but GitHub doesn't always run schedules, especially in
+new repositories. The **Publish trigger** workflow in this repository starts publishing right after every
+push that changes `packages/` or `ci/`. It needs a token that may start workflows in kittylinux-repo, and
+nothing else:
+
+1. On GitHub: your picture → **Settings** → **Developer settings** → **Personal access tokens** →
+   **Fine-grained tokens** → **Generate new token**.
+2. **Resource owner:** KittyLinux. **Repository access:** *Only select repositories* →
+   `KittyLinux/kittylinux-repo`. **Permissions** → *Repositories* → **Actions: Read and write**. Leave
+   everything else at "No access". Pick an expiry (a year, say) and note it in your calendar.
+3. Copy the token, then save it as a secret of this repository. The command asks for it, so it never
+   ends up in your shell history:
+
+```
+gh secret set PUBLISH_TRIGGER_TOKEN -R KittyLinux/kittylinux
+```
+
+Without the secret, the trigger only leaves a note and publishing waits for the schedule.
+
 ## Sign an ISO
 
 After `sudo ./ci/build-iso.sh`:
