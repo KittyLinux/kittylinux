@@ -162,8 +162,14 @@ CPU_LEVEL=generic
 UCODE=""
 VIRT=none
 
+# Some networks block ping, so an HTTPS request counts as online too
+online() {
+    ping -c1 -W3 geo.mirror.pkgbuild.com &>/dev/null \
+        || curl -fsS --max-time 10 -o /dev/null https://geo.mirror.pkgbuild.com/ 2>/dev/null
+}
+
 check_network() {
-    while ! ping -c1 -W3 geo.mirror.pkgbuild.com &>/dev/null; do
+    while ! online; do
         (( AUTO )) && die "no internet connection"
         local choice=""
         ask choice --title "No internet" --menu \
@@ -248,14 +254,29 @@ live_disk() {
     lsblk -no PKNAME "$src" 2>/dev/null | head -n1
 }
 
-pick_disk() {
-    local items=() name size model live
+# Disks KittyLinux can go on: not the live USB, not read-only, big enough, and not the boot or
+# RPMB areas of eMMC storage (mmcblk0boot0 etc.), which lsblk lists as disks
+usable_disks() { # prints "path bytes model"
+    local name bytes ro type model live
     live=$(live_disk)
-    while read -r name size model; do
+    while read -r name bytes ro type model; do
+        [[ $type == disk ]] || continue
+        [[ $name =~ ^/dev/(loop|sr|zram|ram) || $name =~ ^/dev/mmcblk[0-9]+(boot[0-9]+|rpmb)$ ]] && continue
         [[ -n $live && $(basename "$name") == "$live" ]] && continue
-        items+=("$name" "$size ${model:-disk}")
-    done < <(lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$NF == "disk" { $NF = ""; print }' | grep -vE '^/dev/(loop|sr|zram)')
-    (( ${#items[@]} )) || die "no disks found"
+        if [[ $ro == 1 ]]; then echo "Skipping $name: read-only" >>"$LOG"; continue; fi
+        if (( bytes < (MIN_ROOT_GIB + 2) * 1024 * 1024 * 1024 )); then
+            echo "Skipping $name: $(( bytes / 1024 / 1024 )) MiB is too small" >>"$LOG"; continue
+        fi
+        echo "$name $bytes ${model:-disk}"
+    done < <(lsblk -dpnbo NAME,SIZE,RO,TYPE,MODEL)
+}
+
+pick_disk() {
+    local items=() name bytes model
+    while read -r name bytes model; do
+        items+=("$name" "$(numfmt --to=iec --suffix=B "$bytes") $model")
+    done < <(usable_disks)
+    (( ${#items[@]} )) || die "no disk of $(( MIN_ROOT_GIB + 2 )) GiB or more found (USB sticks you booted from are not listed)"
     ask DISK --title "Disk" --menu "Which drive should KittyLinux go on?" 16 70 8 "${items[@]}"
 }
 
@@ -566,8 +587,21 @@ Install KittyLinux now?"
 
 save_state() { printf '%s=%q\n' "$1" "$2" >>"$STATE"; }
 
-do_partition() {
+# A failed earlier attempt can leave partitions of $DISK mounted or unlocked; free them before erasing
+release_disk() {
+    local part mnt
     swapoff -a || true
+    umount -R "$MNT" 2>/dev/null || true
+    [[ -e /dev/mapper/cryptroot ]] && { cryptsetup close cryptroot || true; }
+    for part in $(lsblk -pnlo NAME,TYPE "$DISK" | awk '$2 == "part" { print $1 }'); do
+        while read -r mnt; do
+            [[ -n $mnt ]] && { echo "Unmounting $mnt"; umount -l "$mnt" || true; }
+        done < <(findmnt -rno TARGET -S "$part" 2>/dev/null)
+    done
+}
+
+do_partition() {
+    release_disk
     case $MODE in
         erase)
             wipefs -af "$DISK"
@@ -890,6 +924,7 @@ kernel_cmdline() {
         cmd="root=UUID=$(blkid -s UUID -o value "$ROOT_DEV")"
     fi
     cmd+=" rootflags=subvol=@ rw quiet splash"
+    [[ -n ${EXTRA_CMDLINE:-} ]] && cmd+=" $EXTRA_CMDLINE"
     if [[ $SWAP == swapfile ]]; then
         if [[ $ENCRYPT == yes ]]; then cmd+=" resume=/dev/mapper/cryptroot"
         else cmd+=" resume=UUID=$(blkid -s UUID -o value "$ROOT_DEV")"; fi
@@ -1205,7 +1240,8 @@ Installs KittyLinux. Run it as root from the live ISO.
 
   --answers FILE   Unattended install: FILE sets DISK, MODE, ENCRYPT, LUKS_PASS, SWAP,
                    HOSTNAME_, USERNAME, USER_PASS, ROOT_PASS, TIMEZONE, LOCALE, KEYMAP,
-                   KERNEL, BOOTLOADER, DESKTOP and CONFIRM_ERASE=yes (for VM tests)
+                   KERNEL, BOOTLOADER, DESKTOP and CONFIRM_ERASE=yes (for VM tests).
+                   Optional: EXTRA_CMDLINE (more kernel options), REBOOT_AFTER=yes
   --version        Show the version
 EOF
 }

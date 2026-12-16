@@ -60,4 +60,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m py_compile packages/kittylinux-tools/root/usr/bin/kitty-welcome-gui branding/export.py website/build.py
+      - run: python3 -m py_compile packages/kittylinux-tools/root/usr/bin/kitty-welcome-gui branding/export.py website/build.py tests/vm-install.py

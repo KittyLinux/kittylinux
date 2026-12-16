@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Install report
+description: Tell us how installing KittyLinux went on your computer, whether it worked or not.
+title: "Install report: "
+labels: ["install report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! Every report, good or bad, helps make the installer reliable on real hardware
+        ([issue #2](https://github.com/KittyLinux/kittylinux/issues/2)).
+        Please don't include passwords, serial numbers or other personal details.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - It installed and boots fine
+        - It installed, but something doesn't work
+        - The installer failed
+        - The live USB didn't start
+    validations:
+      required: true
+  - type: input
+    id: iso
+    attributes:
+      label: ISO version
+      description: The date in the ISO file name, like 2026.12.15
+      placeholder: "2026.12.15"
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      description: Make and model, or the mainboard for a desktop PC you built
+      placeholder: "Lenovo ThinkPad T14 Gen 3 AMD"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Processor and graphics
+      placeholder: "AMD Ryzen 7 PRO 6850U, Radeon 680M"
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Boot mode
+      options: [UEFI, UEFI with Secure Boot on, Legacy BIOS, "Not sure"]
+    validations:
+      required: true
+  - type: dropdown
+    id: disk
+    attributes:
+      label: Disk KittyLinux went on
+      options: [NVMe SSD, SATA SSD, Hard disk, eMMC, USB drive, Other]
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Disk option
+      options: [Erase whole disk, Install alongside Windows, Install alongside Linux, Manual partitioning]
+  - type: checkboxes
+    id: choices
+    attributes:
+      label: Other choices
+      options:
+        - label: Encryption (LUKS2)
+        - label: Swapfile (hibernation)
+  - type: input
+    id: software
+    attributes:
+      label: Bootloader, desktop and kernel
+      placeholder: "Limine, KDE Plasma, linux-zen"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: For problems, what you did, what you expected and what you saw instead. Photos of the screen help.
+  - type: textarea
+    id: log
+    attributes:
+      label: Installer log
+      description: |
+        If the installer failed, choose "Save log to USB" and paste startinstallbn.log here, or attach the file.
+        On an installed system the log is /var/log/startinstallbn.log (read it with sudo).
+      render: text

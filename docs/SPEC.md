@@ -548,7 +548,7 @@ kittylinux/
 │   ├── sweep-names.sh                # §5.7
 │   └── build-iso.sh
 ├── tests/
-│   ├── vm-install.sh                 # §13.3 automated install test
+│   ├── vm-install.py                 # §13.3 automated install test
 │   └── profiles/                     # answer files for each desktop profile
 ├── news/                             # news items (Markdown → news.xml)
 ├── website/                          # static site + wiki source
@@ -748,7 +748,7 @@ Minimum pages for launch:
 - Building from source (§10)
 
 ### 13.3 Automated testing (`tests/`)
-- `tests/vm-install.sh` boots the new ISO in QEMU (UEFI via OVMF, and BIOS), runs `startinstallbn`
+- `tests/vm-install.py` boots the new ISO in QEMU (UEFI via OVMF, and BIOS), runs `startinstallbn`
   in an unattended mode (`startinstallbn --answers tests/profiles/<profile>.conf`), reboots, and checks:
   - the system boots to the expected target (graphical or `multi-user`)
   - the display manager service is running (GUI profiles)

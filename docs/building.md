@@ -104,6 +104,36 @@ Change `DISK`, `DESKTOP`, `BOOTLOADER` and the rest to test other choices. It mu
 
 After the install, check the list in [Advanced install, step 18](advanced-install.md#18-check-that-it-worked).
 
+**Fully automatic:** [tests/vm-install.py](../tests/vm-install.py) does all of it in QEMU. It boots
+the ISO, installs from a profile, boots the installed disk and checks that it works: a login
+prompt, Btrfs root, KittyLinux's packages and no failed services. No root needed, but it needs
+`qemu-system-x86_64`, `edk2-ovmf`, `bsdtar` and `/dev/kvm`, and about 3 GB of free RAM.
+
+```
+tests/vm-install.py --iso out/kittylinux-*.iso                                   # Plasma, UEFI, Limine
+tests/vm-install.py --iso out/kittylinux-*.iso --profile tests/profiles/server.conf             # quickest
+tests/vm-install.py --iso out/kittylinux-*.iso --profile tests/profiles/encrypted.conf --firmware bios
+```
+
+| Profile | Tests |
+|---|---|
+| `plasma.conf` | KDE Plasma, Limine, `linux-zen`, zram |
+| `server.conf` | No desktop, systemd-boot, `linux` (the quickest: least to download) |
+| `encrypted.conf` | LUKS2 encryption, a swapfile, GRUB, `linux-lts`, no desktop |
+
+`--firmware bios` tests legacy BIOS (always with GRUB). `--installer iso/airootfs/usr/local/bin/startinstallbn`
+tests your changed installer without rebuilding the ISO, as long as the ISO carries the packages it
+expects. `-v` prints the VM's console, `--show` opens its screen. The logs (`install.log`,
+`boot.log` and `startinstallbn.log`) stay in the work folder it prints.
+
+## Test on a real computer
+
+Virtual machines don't catch everything: firmware, graphics cards, Wi-Fi and disks differ. After
+installing on a real computer, please
+[send an install report](https://github.com/KittyLinux/kittylinux/issues/new?template=install-report.yml),
+whether it worked or not. It's how [installer reliability](https://github.com/KittyLinux/kittylinux/issues/2)
+gets tested.
+
 ## Change something
 
 | You want to change | Edit | Then |
