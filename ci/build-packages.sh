@@ -46,7 +46,7 @@ done
 repo-add --quiet --new --remove "$OUT/kittylinux.db.tar.zst" "$OUT"/*.pkg.tar.zst
 echo
 echo "Built $(ls "$OUT"/*.pkg.tar.zst | wc -l) packages into $OUT:"
-ls "$OUT"/*.pkg.tar.zst | xargs -n1 basename
+for f in "$OUT"/*.pkg.tar.zst; do basename "$f"; done
 
 echo
 ./ci/sweep-names.sh "$OUT"
