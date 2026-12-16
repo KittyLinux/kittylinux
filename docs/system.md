@@ -120,8 +120,8 @@ From `kittylinux-branding`:
 | `khwd` | Yes |
 | `kittylinux-tools` | Yes |
 | `kittylinux-firefox-defaults` | With a desktop |
-| `kittylinux-gaming-meta`, `kittylinux-gaming-apps` | No (phase 3) |
-| `kittylinux-mirrorlist` | No (phase 3) |
+| `kittylinux-mirrorlist`, `kittylinux-keyring` | Yes, with an ISO that carries the signing key |
+| `kittylinux-gaming-meta`, `kittylinux-gaming-apps` | No: `sudo pacman -S` them from the [repository](repository.md) |
 
 See [packages/README.md](../packages/README.md) for details.
 

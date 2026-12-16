@@ -4,8 +4,8 @@
 #
 # Builds every package in packages/ and puts them in a local pacman repository, out/repo/kittylinux.db
 # Run as a normal user (makepkg refuses root):   ./ci/build-packages.sh
-# ci/build-iso.sh runs this for you. Phase 2: the repository is unsigned and only used inside the ISO
-# (spec section 12); phase 3 signs it and publishes it on GitHub Releases.
+# ci/build-iso.sh runs this for you. The packages are unsigned: the publish workflow in
+# KittyLinux/kittylinux-repo builds them the same way, then signs them (ci/sign-repo.sh, docs/signing.md).
 set -Eeuo pipefail
 
 cd "$(dirname "$0")/.."
@@ -38,6 +38,10 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/n
 
 for pkgbuild in "$STAGE"/*/PKGBUILD; do
     dir=$(dirname "$pkgbuild")
+    if [[ $(basename "$dir") == kittylinux-keyring && ! -s $dir/kittylinux.asc ]]; then
+        echo "==> Skipping kittylinux-keyring: no public key yet (packages/kittylinux-keyring/kittylinux.asc, see docs/signing.md)"
+        continue
+    fi
     echo "==> Building $(basename "$dir")"
     # --nodeps: these packages hold files and dependency lists only, nothing to compile
     (cd "$dir" && makepkg --config "$ROOT/ci/makepkg.conf" --force --nodeps --noconfirm --cleanbuild --clean >/dev/null)

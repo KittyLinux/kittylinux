@@ -16,6 +16,8 @@ install it, use it, fix it and build it.
 - [KittyLinux tools](tools.md): `kitty-update`, `kitty-news`, `kitty-suite`, `kitty-welcome` and `khwd`.
 - [How KittyLinux is set up](system.md): disks, snapshots, swap, tuning and what each KittyLinux
   package changes.
+- [Using the KittyLinux repository](repository.md): KittyLinux's own package repository, the signing key,
+  and adding the repository to older installs.
 
 ## When something goes wrong
 
@@ -27,6 +29,7 @@ install it, use it, fix it and build it.
 - [Building KittyLinux](building.md): build the packages and the ISO yourself, and test installs in
   a virtual machine.
 - [Packages](../packages/README.md): KittyLinux's own packages.
+- [Signing](signing.md): the signing key, publishing packages and signing ISOs.
 - [Specification](SPEC.md): the full design of KittyLinux, including parts that aren't built yet.
 - [Contributing](../CONTRIBUTING.md) and the [security policy](../SECURITY.md).
 
@@ -36,9 +39,9 @@ KittyLinux is in **phase 2** of its [roadmap](../README.md#roadmap). That means:
 
 - The ISO, the installer, the KittyLinux tools and the KittyLinux packages work.
 - Packages come from Arch Linux, plus KittyLinux's own packages, which the ISO carries.
-- There is **no online KittyLinux package repository yet** (phase 3). Until then, KittyLinux's own
-  packages are only updated when you install from a newer ISO, or install a newer package by hand.
-  Everything from Arch updates normally.
+- The online KittyLinux package repository is being set up (phase 3, see
+  [Using the KittyLinux repository](repository.md)). Until it's live, KittyLinux's own packages only
+  update when you install from a newer ISO. Everything from Arch updates normally.
 - KittyLinux's own kernel (`linux-kitty`) and its Proton and Wine forks come later (phase 4). Until
   then you get Arch's `linux-zen`, `linux` or `linux-lts`.
 

@@ -29,9 +29,9 @@ Run `kitty-update` about once a week. See [After installing](after-install.md#up
 
 ## Why don't KittyLinux's own packages update?
 
-There's no online KittyLinux package repository yet. It comes in phase 3, together with signed
-packages. Until then, KittyLinux's packages update when you reinstall from a newer ISO, or install a
-newer package file by hand with `sudo pacman -U`. Arch's packages (everything else) update normally.
+They update through the online `[kittylinux]` repository, which is being set up now (phase 3). Systems
+installed from the first ISOs don't have it configured: [Using the KittyLinux repository](repository.md)
+shows how to add it once it's live. Arch's packages (everything else) always update normally.
 
 ## Can I install KittyLinux next to Windows?
 

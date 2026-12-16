@@ -39,9 +39,11 @@ DOCS = [("README.md", "docs.html", "Overview"),
         ("gaming.md", "docs-gaming.html", "Gaming"),
         ("tools.md", "docs-tools.html", "KittyLinux tools"),
         ("system.md", "docs-system.html", "How it's set up"),
+        ("repository.md", "docs-repository.html", "Package repository"),
         ("troubleshooting.md", "docs-troubleshooting.html", "Troubleshooting"),
         ("faq.md", "docs-faq.html", "FAQ"),
-        ("building.md", "docs-building.html", "Building KittyLinux")]
+        ("building.md", "docs-building.html", "Building KittyLinux"),
+        ("signing.md", "docs-signing.html", "Signing")]
 
 
 # ---------------------------------------------------------------- small Markdown subset

@@ -14,6 +14,7 @@ the files the package installs live under `root/`, laid out as they are installe
 | `kittylinux-gaming-meta` | Libraries Windows games need: Wine, Vulkan tools, 32-bit libraries |
 | `kittylinux-gaming-apps` | Steam, Lutris, Gamescope, MangoHud, GameMode, GOverlay |
 | `kittylinux-mirrorlist` | Where pacman will download KittyLinux packages (used from phase 3) |
+| `kittylinux-keyring` | The KittyLinux signing key, so pacman can check KittyLinux packages. Built once `kittylinux.asc` exists ([docs/signing.md](../docs/signing.md)) |
 | `kittylinux-firefox-defaults` | Firefox homepage set to the KittyLinux website, sponsored shortcuts off. Firefox itself is unmodified |
 
 ## Build
@@ -37,9 +38,10 @@ nothing about the computer that built them.
 
 ## Still to come
 
-- `kittylinux-keyring`: the KittyLinux signing key. Needs the release key first (phase 3).
-- Phase 3: sign the packages and publish them as the `[kittylinux]` repository on GitHub, so
-  installed systems get updates through `kitty-update`. Until then they're installed from the ISO.
+- Phase 3: the signed `[kittylinux]` repository on GitHub
+  ([kittylinux-repo](https://github.com/KittyLinux/kittylinux-repo)) is ready and publishes as soon as
+  the signing key exists. To publish a change, raise the package's `pkgrel` (or `pkgver`): the publish
+  workflow only republishes versions it hasn't published yet.
 - `kitty-rate-mirrors`: only useful once there is more than one mirror.
 - Forks that need compiling (`linux-kitty`, Proton-Kitty, Wine-Kitty): phase 4.
 

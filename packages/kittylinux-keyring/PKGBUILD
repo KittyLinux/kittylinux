@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+# The public key is kittylinux.asc next to this file. See docs/signing.md for how it's made.
+pkgname=kittylinux-keyring
+pkgver=20261216
+pkgrel=1
+pkgdesc="KittyLinux package signing key, so pacman can check KittyLinux packages"
+arch=('any')
+url='https://github.com/KittyLinux/kittylinux'
+license=('GPL-3.0-or-later')
+depends=('pacman')
+install=kittylinux-keyring.install
+
+package() {
+    local key="$startdir/kittylinux.asc" fpr
+    [[ -s $key ]] || { echo "kittylinux.asc is missing: see docs/signing.md" >&2; return 1; }
+    # Every primary key in the file is trusted (pacman-key --populate reads <name>-trusted)
+    fpr=$(gpg --homedir "$srcdir" --batch --with-colons --show-keys "$key" | awk -F: '$1 == "fpr" && prev == "pub" { print $10 } { prev = $1 }')
+    [[ -n $fpr ]] || { echo "No key found in kittylinux.asc" >&2; return 1; }
+    install -Dm644 "$key" "$pkgdir/usr/share/pacman/keyrings/kittylinux.gpg"
+    printf '%s:4:\n' $fpr > "$pkgdir/usr/share/pacman/keyrings/kittylinux-trusted"
+    : > "$pkgdir/usr/share/pacman/keyrings/kittylinux-revoked"
+    chmod 644 "$pkgdir"/usr/share/pacman/keyrings/kittylinux-*
+}

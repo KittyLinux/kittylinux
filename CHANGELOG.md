@@ -13,6 +13,18 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+Phase 3 (started): the online, signed `[kittylinux]` package repository.
+
+### Added (phase 3)
+
+- [KittyLinux/kittylinux-repo](https://github.com/KittyLinux/kittylinux-repo): its workflow builds the
+  packages in a fresh Arch container, signs them, and publishes them to the rolling `kittylinux` release.
+- `kittylinux-keyring` package, `ci/sign-repo.sh` (refuses a key that isn't the published one, checks
+  every signature) and `ci/expected-packages.sh`.
+- The installer installs `kittylinux-keyring` and `kittylinux-mirrorlist` and adds `[kittylinux]` to the
+  new system's `pacman.conf`, when the ISO carries the keyring.
+- Docs: [Using the KittyLinux repository](docs/repository.md) and [Signing](docs/signing.md).
+
 Phase 2: KittyLinux's own packages.
 
 ### Added

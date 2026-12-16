@@ -70,8 +70,8 @@ Other built-in commands:
 | Phase | Goal | Status |
 |---|---|---|
 | 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | Done (first ISO released) |
-| 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | In progress: 9 packages built, installed from the ISO |
-| 3 | Hosting on GitHub: package repo and first ISO release | In progress (ISO released, package repo to do) |
+| 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | Done: 10 packages, installed from the ISO |
+| 3 | Hosting on GitHub: signed package repo and ISO releases | In progress: [repo](https://github.com/KittyLinux/kittylinux-repo) and signing ready, waiting for the signing key |
 | 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | Planned |
 | 5 | Automated nightly builds and VM install tests | Planned |
 | 6 | Optimised v3 / v4 / Zen 4 package repos | Planned |

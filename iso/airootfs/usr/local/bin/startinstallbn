@@ -18,7 +18,10 @@ MNT=/mnt
 DATA=/usr/share/kittylinux
 # KittyLinux packages on the ISO (phase 2: built by ci/build-packages.sh; phase 3: online repo)
 LOCAL_REPO=/opt/kittylinux/repo
-KITTY_PACKAGES=(kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools)
+KITTY_PACKAGES=(kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools kittylinux-mirrorlist)
+# Phase 3: with the signing key on the ISO, the new system gets updates from the online [kittylinux]
+# repository. An ISO built before the key existed has no keyring; then the new system has no online repo.
+KITTY_KEYRING=kittylinux-keyring
 BTRFS_OPTS="compress=zstd:3,noatime,space_cache=v2"
 MIN_ROOT_GIB=20
 
@@ -681,7 +684,7 @@ base_packages() {
     echo base linux-firmware "$KERNEL" "$KERNEL-headers" btrfs-progs dosfstools ntfs-3g networkmanager sudo \
         nano neovim man-db pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
         fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper lsb-release fish \
-        "${KITTY_PACKAGES[@]}"
+        "${KITTY_PACKAGES[@]}" "$KITTY_KEYRING"
     [[ -n $UCODE ]] && echo "$UCODE"
     [[ $ENCRYPT == yes ]] && echo cryptsetup
     case $BOOTLOADER in
@@ -765,6 +768,13 @@ do_configure() {
     mkdir -p "$MNT/etc/kittylinux"
     echo "$CPU_LEVEL" >"$MNT/etc/kittylinux/cpu-level"
     install -m644 "$DATA/installer/pacman.conf" "$MNT/etc/pacman.conf"
+    # Online KittyLinux repository, checked with the key from kittylinux-keyring
+    if inchroot pacman -Q "$KITTY_KEYRING" &>/dev/null; then
+        sed -i '0,/^\[core\]/s##[kittylinux]\nInclude = /etc/pacman.d/kittylinux-mirrorlist\n\n[core]#' "$MNT/etc/pacman.conf"
+        inchroot pacman-key --populate kittylinux
+    else
+        echo "No $KITTY_KEYRING on this ISO: the new system won't get KittyLinux package updates online"
+    fi
 
     # Time, language, keyboard, names
     ln -sf "/usr/share/zoneinfo/$TIMEZONE" "$MNT/etc/localtime"

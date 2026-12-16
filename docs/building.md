@@ -44,6 +44,10 @@ The packages are built from a neutral folder (`/tmp/kittylinux-packages`) with f
 (`ci/makepkg.conf`), so they record nothing about your computer: not your username, your folders or
 your installed packages.
 
+To publish a package, raise its `pkgrel` and push: the workflow in
+[kittylinux-repo](https://github.com/KittyLinux/kittylinux-repo) builds, signs and publishes new versions
+within an hour (see [Signing](signing.md)).
+
 To try a package on your own system:
 
 ```

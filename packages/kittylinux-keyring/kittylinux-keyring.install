@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Add (or refresh) the KittyLinux key in pacman's keyring, once that keyring exists.
+# On a fresh install, pacstrap -K creates it first; otherwise pacman-key --init does.
+populate() {
+    if pacman-key -l >/dev/null 2>&1; then
+        pacman-key --populate kittylinux
+    fi
+}
+
+post_install() { populate; }
+post_upgrade() { populate; }

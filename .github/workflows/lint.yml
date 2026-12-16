@@ -23,6 +23,7 @@ jobs:
             ls ci/*.sh
             echo iso/profiledef.sh
             echo packages/kittylinux-branding/kittylinux-branding.install
+            echo packages/kittylinux-keyring/kittylinux-keyring.install
             for f in iso/airootfs/usr/local/bin/* packages/*/root/usr/bin/* packages/*/root/usr/share/kittylinux/apply-os-release; do
               [ -L "$f" ] && continue
               case ${f##*/} in choose-mirror|livecd-sound) continue ;; esac
