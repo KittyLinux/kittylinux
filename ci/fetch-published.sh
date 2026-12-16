@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KittyLinux contributors
 #
-# Puts the packages that ci/build-packages.sh doesn't build (the kernel, see ci/build-kernel.sh)
+# Puts the packages that ci/build-packages.sh doesn't build (the kernel and other big ones, see ci/build-separate.sh)
 # into out/repo, downloaded from the signed KittyLinux repository. Each one must carry a good
 # signature from the key in packages/kittylinux-keyring/kittylinux.asc, or it's left out.
 # ci/build-iso.sh runs this after build-packages.sh. Without internet the ISO is built without them

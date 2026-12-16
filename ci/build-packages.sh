@@ -47,7 +47,7 @@ for pkgbuild in "$STAGE"/*/PKGBUILD; do
         continue
     fi
     if grep -q '^# kittylinux-ci: build-separately' "$pkgbuild"; then
-        echo "==> Skipping $(basename "$dir"): built separately on GitHub (ci/build-kernel.sh)"
+        echo "==> Skipping $(basename "$dir"): built separately on GitHub (ci/build-separate.sh)"
         continue
     fi
     echo "==> Building $(basename "$dir")"
