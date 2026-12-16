@@ -264,7 +264,7 @@ usable_disks() { # prints "path bytes model"
         [[ $name =~ ^/dev/(loop|sr|zram|ram) || $name =~ ^/dev/mmcblk[0-9]+(boot[0-9]+|rpmb)$ ]] && continue
         [[ -n $live && $(basename "$name") == "$live" ]] && continue
         if [[ $ro == 1 ]]; then echo "Skipping $name: read-only" >>"$LOG"; continue; fi
-        if (( bytes < (MIN_ROOT_GIB + 2) * 1024 * 1024 * 1024 )); then
+        if (( bytes < (MIN_ROOT_GIB + 5) * 1024 * 1024 * 1024 )); then
             echo "Skipping $name: $(( bytes / 1024 / 1024 )) MiB is too small" >>"$LOG"; continue
         fi
         echo "$name $bytes ${model:-disk}"
@@ -276,7 +276,7 @@ pick_disk() {
     while read -r name bytes model; do
         items+=("$name" "$(numfmt --to=iec --suffix=B "$bytes") $model")
     done < <(usable_disks)
-    (( ${#items[@]} )) || die "no disk of $(( MIN_ROOT_GIB + 2 )) GiB or more found (USB sticks you booted from are not listed)"
+    (( ${#items[@]} )) || die "no disk of $(( MIN_ROOT_GIB + 5 )) GiB or more found (USB sticks you booted from are not listed)"
     ask DISK --title "Disk" --menu "Which drive should KittyLinux go on?" 16 70 8 "${items[@]}"
 }
 
