@@ -71,7 +71,7 @@ Other built-in commands:
 |---|---|---|
 | 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | Done (first ISO released) |
 | 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | Done: 10 packages, installed from the ISO |
-| 3 | Hosting on GitHub: signed package repo and ISO releases | In progress: [repo](https://github.com/KittyLinux/kittylinux-repo) and signing ready, waiting for the signing key |
+| 3 | Hosting on GitHub: signed package repo and ISO releases | Done: signed [package repo](https://github.com/KittyLinux/kittylinux-repo) live; next ISO is the first signed one |
 | 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | Planned |
 | 5 | Automated nightly builds and VM install tests | Planned |
 | 6 | Optimised v3 / v4 / Zen 4 package repos | Planned |

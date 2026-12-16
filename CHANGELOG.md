@@ -13,7 +13,8 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
-Phase 3 (started): the online, signed `[kittylinux]` package repository.
+Phase 3: the online, signed `[kittylinux]` package repository, live since 2026-12-16. Signing key:
+KittyLinux Release Key, `672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5`.
 
 ### Added (phase 3)
 

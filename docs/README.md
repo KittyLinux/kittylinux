@@ -35,13 +35,12 @@ install it, use it, fix it and build it.
 
 ## What works today
 
-KittyLinux is in **phase 2** of its [roadmap](../README.md#roadmap). That means:
+KittyLinux is in **phase 3** of its [roadmap](../README.md#roadmap). That means:
 
 - The ISO, the installer, the KittyLinux tools and the KittyLinux packages work.
 - Packages come from Arch Linux, plus KittyLinux's own packages, which the ISO carries.
-- The online KittyLinux package repository is being set up (phase 3, see
-  [Using the KittyLinux repository](repository.md)). Until it's live, KittyLinux's own packages only
-  update when you install from a newer ISO. Everything from Arch updates normally.
+- KittyLinux's own packages update online from the signed `[kittylinux]` repository (phase 3). Systems
+  installed from the first two ISOs need to [add it once](repository.md#add-it-to-an-older-install).
 - KittyLinux's own kernel (`linux-kitty`) and its Proton and Wine forks come later (phase 4). Until
   then you get Arch's `linux-zen`, `linux` or `linux-lts`.
 

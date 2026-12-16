@@ -38,10 +38,9 @@ nothing about the computer that built them.
 
 ## Still to come
 
-- Phase 3: the signed `[kittylinux]` repository on GitHub
-  ([kittylinux-repo](https://github.com/KittyLinux/kittylinux-repo)) is ready and publishes as soon as
-  the signing key exists. To publish a change, raise the package's `pkgrel` (or `pkgver`): the publish
-  workflow only republishes versions it hasn't published yet.
+- The signed `[kittylinux]` repository is live on GitHub
+  ([kittylinux-repo](https://github.com/KittyLinux/kittylinux-repo)). To publish a change, raise the
+  package's `pkgrel` (or `pkgver`): the publish workflow only republishes versions it hasn't published yet.
 - `kitty-rate-mirrors`: only useful once there is more than one mirror.
 - Forks that need compiling (`linux-kitty`, Proton-Kitty, Wine-Kitty): phase 4.
 

@@ -30,7 +30,7 @@ It also adds you to the `gamemode` group and runs `khwd` to check your drivers. 
 
 KittyLinux also has the packages `kittylinux-gaming-apps` (the gaming apps without Flatpaks) and
 `kittylinux-gaming-meta` (only the libraries Windows games need). They become installable with
-`pacman` from the [KittyLinux repository](repository.md) once it's live.
+`pacman` from the [KittyLinux repository](repository.md): `sudo pacman -S kittylinux-gaming-apps`.
 
 ## Steam and Proton
 
