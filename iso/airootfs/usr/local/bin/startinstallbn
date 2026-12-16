@@ -1106,7 +1106,7 @@ TIPS=(
 "update|Stay informed|kitty-news shows KittyLinux and Arch news. Red items need you to do something before you update."
 "privacy|Open source|Every part of KittyLinux is open source: you (or anyone) can check exactly what it does."
 "update|Rolling release|You get new app versions all the time, with no big upgrade every few years."
-"help|Need help?|Ask on GitHub Discussions: github.com/auser101/kittylinux/discussions"
+"help|Need help?|Ask on GitHub Discussions: github.com/KittyLinux/kittylinux/discussions"
 )
 
 # 15 columns wide, 5 lines high. Picked by name (ART_<key>) in draw_screen.

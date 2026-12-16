@@ -4,7 +4,7 @@ A rolling-release Linux distribution tuned for performance and gaming, built on 
 package base. Our mascot is a kitty hugging Tux.
 
 > **Status: prototype.** The first ISO is out:
-> [download KittyLinux](https://github.com/auser101/kittylinux/releases). It is tested in
+> [download KittyLinux](https://github.com/KittyLinux/kittylinux/releases). It is tested in
 > VirtualBox; try it in a virtual machine before a real computer. The full plan is in
 > [docs/SPEC.md](docs/SPEC.md), and progress follows the [roadmap](#roadmap).
 
@@ -79,7 +79,7 @@ On an Arch-based system:
 sudo pacman -S --needed archiso devtools git
 ```
 ```bash
-git clone https://github.com/auser101/kittylinux && cd kittylinux
+git clone https://github.com/KittyLinux/kittylinux && cd kittylinux
 ```
 ```bash
 sudo ./ci/build-iso.sh
@@ -102,7 +102,7 @@ Vesktop from Flathub, and builds `paru` from the AUR. Limine has no snapshot boo
 ## Downloads
 
 Get the newest ISO from the
-[Releases page](https://github.com/auser101/kittylinux/releases). Each ISO comes with a
+[Releases page](https://github.com/KittyLinux/kittylinux/releases). Each ISO comes with a
 SHA-256 checksum. To verify a download:
 
 ```bash
@@ -114,8 +114,8 @@ GPG signatures (`.iso.sig`) are planned; then you'll also be able to run
 
 ## Contributing
 
-- **Bugs and hardware problems:** open an [issue](https://github.com/auser101/kittylinux/issues).
-- **Questions and ideas:** start a [discussion](https://github.com/auser101/kittylinux/discussions).
+- **Bugs and hardware problems:** open an [issue](https://github.com/KittyLinux/kittylinux/issues).
+- **Questions and ideas:** start a [discussion](https://github.com/KittyLinux/kittylinux/discussions).
 - **Security problems:** report them privately, see [SECURITY.md](SECURITY.md).
 - **Code, testing and docs:** see [CONTRIBUTING.md](CONTRIBUTING.md) and the
   [code of conduct](CODE_OF_CONDUCT.md). Changes are listed in the [changelog](CHANGELOG.md).

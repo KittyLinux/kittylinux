@@ -17,13 +17,13 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-APP_ID = "io.github.auser101.KittyWelcome"
+APP_ID = "io.github.kittylinux.Welcome"
 VERSION = "0.3.0"
 LOGO = "/usr/share/pixmaps/kittylinux.png"
 CONFIG_DIR = os.path.join(GLib.get_user_config_dir(), "kittylinux")
 DONE_FILE = os.path.join(CONFIG_DIR, "welcome-done")
 ALWAYS_FILE = os.path.join(CONFIG_DIR, "welcome-always")
-REPO = "https://github.com/auser101/kittylinux"
+REPO = "https://github.com/KittyLinux/kittylinux"
 
 CSS = """
 @define-color accent_color #ff5faf;

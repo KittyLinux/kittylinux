@@ -8,7 +8,7 @@ for new installs.
 
 | Version | Supported |
 |---|---|
-| Newest ISO on the [Releases page](https://github.com/auser101/kittylinux/releases) | ✅ |
+| Newest ISO on the [Releases page](https://github.com/KittyLinux/kittylinux/releases) | ✅ |
 | Older ISOs | ❌ Install, then run `kitty-update` |
 
 KittyLinux is a **prototype** (phase 1): it has not had a security review yet.
@@ -30,7 +30,7 @@ too if KittyLinux makes it worse.
 
 **Don't open a public issue for a security problem.** Report it privately:
 
-1. Go to the [Security tab](https://github.com/auser101/kittylinux/security) of this repository.
+1. Go to the [Security tab](https://github.com/KittyLinux/kittylinux/security) of this repository.
 2. Click **Report a vulnerability**.
 3. Describe the problem, how to reproduce it, and which ISO date or commit you used.
 

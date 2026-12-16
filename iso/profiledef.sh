@@ -5,7 +5,7 @@
 
 iso_name="kittylinux"
 iso_label="KITTY_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
-iso_publisher="KittyLinux <https://github.com/auser101/kittylinux>"
+iso_publisher="KittyLinux <https://github.com/KittyLinux/kittylinux>"
 iso_application="KittyLinux Live/Install"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="kitty"

@@ -266,7 +266,7 @@ With no flag it shows a `dialog` menu.
 
 ### E. `kitty-news` (new)
 `/usr/local/bin/kitty-news`
-- Fetches the KittyLinux news feed (`https://auser101.github.io/kittylinux/news.xml`, RSS) and the Arch news feed.
+- Fetches the KittyLinux news feed (`https://kittylinux.github.io/kittylinux/news.xml`, RSS) and the Arch news feed.
 - `kitty-news`: shows the last 10 items. `kitty-news --unread`: only items newer than
   `~/.cache/kittylinux/news-last-read`.
 - Items tagged `manual-action` are highlighted in red.
@@ -408,10 +408,10 @@ ID=kittylinux
 ID_LIKE=arch
 BUILD_ID=rolling
 ANSI_COLOR="38;2;255;95;175"
-HOME_URL="https://auser101.github.io/kittylinux"
-DOCUMENTATION_URL="https://auser101.github.io/kittylinux/wiki"
-SUPPORT_URL="https://github.com/auser101/kittylinux/discussions"
-BUG_REPORT_URL="https://github.com/auser101/kittylinux/issues"
+HOME_URL="https://kittylinux.github.io/kittylinux"
+DOCUMENTATION_URL="https://kittylinux.github.io/kittylinux/wiki"
+SUPPORT_URL="https://github.com/KittyLinux/kittylinux/discussions"
+BUG_REPORT_URL="https://github.com/KittyLinux/kittylinux/issues"
 LOGO=kittylinux
 ```
 `/etc/lsb-release`:
@@ -668,24 +668,24 @@ Each phase produces something usable. Phase 1 alone gives a working, bootable Ki
 
 Everything is hosted on GitHub. No other hosting service is used.
 
-The project lives under the GitHub account `auser101`. To move it to an organization later, transfer
-the repos and replace `auser101` everywhere in this spec.
+The project lives under the GitHub organization `KittyLinux` (moved from the personal account
+`auser101` on 2026-12-16; old links redirect).
 
 | What | Where on GitHub | Address |
 |---|---|---|
-| Source code | Account `auser101`, repo `kittylinux` | `https://github.com/auser101/kittylinux` |
-| Website, wiki, news feed | GitHub Pages (from the main repo) | `https://auser101.github.io/kittylinux` |
-| **ISOs (main download)** | Releases, one release per ISO, tag `iso-YYYY.MM.DD` | `https://github.com/auser101/kittylinux/releases/latest` |
-| **Package repo** | Separate repo `auser101/kittylinux-repo`, one rolling release per pacman repo (tags `kittylinux`, `kittylinux-v3`, `kittylinux-core-v3`, …) | `https://github.com/auser101/kittylinux-repo/releases/download/$repo` |
-| Source tarballs (GPL) | Repo `auser101/kittylinux-repo`, one release per month, tag `sources-YYYY.MM` | `https://github.com/auser101/kittylinux-repo/releases` |
+| Source code | Organization `KittyLinux`, repo `kittylinux` | `https://github.com/KittyLinux/kittylinux` |
+| Website, wiki, news feed | GitHub Pages (from the main repo) | `https://kittylinux.github.io/kittylinux` |
+| **ISOs (main download)** | Releases, one release per ISO, tag `iso-YYYY.MM.DD` | `https://github.com/KittyLinux/kittylinux/releases/latest` |
+| **Package repo** | Separate repo `KittyLinux/kittylinux-repo`, one rolling release per pacman repo (tags `kittylinux`, `kittylinux-v3`, `kittylinux-core-v3`, …) | `https://github.com/KittyLinux/kittylinux-repo/releases/download/$repo` |
+| Source tarballs (GPL) | Repo `KittyLinux/kittylinux-repo`, one release per month, tag `sources-YYYY.MM` | `https://github.com/KittyLinux/kittylinux-repo/releases` |
 | Bug tracker, forum | Issues + Discussions | in the main repo |
 | Build CI | GitHub Actions (light jobs) + your own PC as a self-hosted runner (kernels, Proton, Wine) | — |
 
-Packages live in a **separate** repo (`auser101/kittylinux-repo`) so the hundreds of package releases don't
+Packages live in a **separate** repo (`KittyLinux/kittylinux-repo`) so the hundreds of package releases don't
 bury the ISO releases on the main repo's Releases page.
 
 **The ISO download link** used everywhere (website, README, wiki) is
-`https://github.com/auser101/kittylinux/releases/latest`. It always points to the newest ISO.
+`https://github.com/KittyLinux/kittylinux/releases/latest`. It always points to the newest ISO.
 
 **GitHub limits to respect**
 - **Max 2 GiB per file.** The TTY-only live ISO should be ~1.2–1.6 GB, which fits.
@@ -703,7 +703,7 @@ bury the ISO releases on the main repo's Releases page.
 **`kittylinux-mirrorlist`** (`/etc/pacman.d/kittylinux-mirrorlist`):
 ```ini
 ## GitHub Releases
-Server = https://github.com/auser101/kittylinux-repo/releases/download/$repo
+Server = https://github.com/KittyLinux/kittylinux-repo/releases/download/$repo
 ```
 (GitHub release asset URLs are flat, which is why there is no `/$arch` folder. KittyLinux is
 x86_64-only.)
@@ -729,7 +729,7 @@ packages can stay on GitHub Releases.
 ### 13.1 Website (`website/`, static site)
 - Pages: Home (logo, a short pitch, screenshots), Download (ISO + checksum + signature + verify
   instructions), News, Wiki, Source (repo link), Credits.
-- Hosted free on GitHub Pages at `https://auser101.github.io/kittylinux` (§13.0). The Download button links to `https://github.com/auser101/kittylinux/releases/latest`.
+- Hosted free on GitHub Pages at `https://kittylinux.github.io/kittylinux` (§13.0). The Download button links to `https://github.com/KittyLinux/kittylinux/releases/latest`.
 
 ### 13.2 Wiki
 Minimum pages for launch:
@@ -759,7 +759,7 @@ Minimum pages for launch:
 ### 13.4 News feed (`news/`)
 - One Markdown file per item, with front matter `title`, `date`, `tags` (`manual-action` if the user
   has to do something).
-- CI turns them into `https://auser101.github.io/kittylinux/news.xml`, which `kitty-news` (§3.E) reads.
+- CI turns them into `https://kittylinux.github.io/kittylinux/news.xml`, which `kitty-news` (§3.E) reads.
 - `news.xml` is published to GitHub Pages together with the website.
 
 ### 13.5 Bug tracker & community

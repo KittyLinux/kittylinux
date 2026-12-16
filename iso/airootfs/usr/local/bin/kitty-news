@@ -13,7 +13,7 @@
 set -Euo pipefail
 
 VERSION="0.1.0"
-KITTY_FEED="${KITTY_NEWS_FEED:-https://auser101.github.io/kittylinux/news.xml}"
+KITTY_FEED="${KITTY_NEWS_FEED:-https://kittylinux.github.io/kittylinux/news.xml}"
 ARCH_FEED="https://archlinux.org/feeds/news/"
 LIMIT=10
 

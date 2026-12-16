@@ -5,7 +5,7 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Report a bug
 
-Open an [issue](https://github.com/auser101/kittylinux/issues) with:
+Open an [issue](https://github.com/KittyLinux/kittylinux/issues) with:
 
 - the ISO date (for example `2026.12.15`), and whether it's a real computer or a VM (which one)
 - what you did, what you expected, and what happened instead
@@ -16,7 +16,7 @@ Security problems go through the private process in [SECURITY.md](SECURITY.md), 
 
 ## Ask or suggest
 
-Questions and ideas go to [Discussions](https://github.com/auser101/kittylinux/discussions).
+Questions and ideas go to [Discussions](https://github.com/KittyLinux/kittylinux/discussions).
 For a big change, start a discussion before writing code, so we can agree on the plan.
 
 ## Test KittyLinux
