@@ -14,6 +14,11 @@ command -v mkarchiso >/dev/null || { echo "Install archiso first: sudo pacman -S
 [[ -n ${SUDO_USER:-} && $SUDO_USER != root ]] \
     || { echo "Run with sudo from your normal user (the packages are built as that user)." >&2; exit 1; }
 
+# One ISO build at a time: two would share ./work and ./work-profile
+mkdir -p out
+exec 9>out/.build-iso.lock
+flock -n 9 || { echo "Another ISO build is running. Wait for it to finish." >&2; exit 1; }
+
 # 1. KittyLinux packages (spec 5), as a local repository in out/repo
 sudo -u "$SUDO_USER" ./ci/build-packages.sh
 REPO=$PWD/out/repo

@@ -14,6 +14,11 @@ for cmd in makepkg repo-add; do
     command -v "$cmd" >/dev/null || { echo "Missing $cmd: sudo pacman -S --needed pacman" >&2; exit 1; }
 done
 
+# One build at a time: two builds would delete each other's files (in out/repo and the staging folder)
+STAGE=/tmp/kittylinux-packages
+exec 9>"$STAGE.lock"
+flock -n 9 || { echo "Another package build is running (lock $STAGE.lock). Wait for it to finish." >&2; exit 1; }
+
 ROOT=$PWD
 OUT=${OUT:-$ROOT/out/repo}
 mkdir -p "$OUT"
@@ -23,7 +28,6 @@ rm -f "$OUT"/*.pkg.tar.zst "$OUT"/kittylinux.{db,files}*
 # on the build machine. Build from a neutral folder, with fixed makepkg settings and an empty
 # package list, so nothing about the builder's computer ends up in the packages or the ISO.
 # (Phase 3 builds them in a clean Arch container on GitHub instead.)
-STAGE=/tmp/kittylinux-packages
 rm -rf "$STAGE"
 mkdir -p "$STAGE/.pacman/local" "$STAGE/.src"
 echo 9 > "$STAGE/.pacman/local/ALPM_DB_VERSION"
