@@ -32,8 +32,10 @@ What's where:
 | Path | What it is |
 |---|---|
 | `iso/` | The archiso profile: packages, boot menus, live system files |
-| `iso/airootfs/usr/local/bin/` | The installer `startinstallbn` and the `kitty-*` tools |
-| `iso/airootfs/usr/share/kittylinux/` | Files the installer copies to the new system |
+| `iso/airootfs/usr/local/bin/startinstallbn` | The installer |
+| `iso/airootfs/usr/share/kittylinux/installer/` | Config files the installer writes to the new system |
+| `packages/` | KittyLinux's packages (see `packages/README.md`): branding, settings, `kitty-*` tools, `khwd` |
+| `ci/build-packages.sh` | Builds the packages into a local repository (`out/repo`) |
 | `branding/` | Logo source and `export.py`, which makes every image |
 | `ci/build-iso.sh` | Builds the ISO |
 | `tests/profiles/` | Answer files for unattended test installs |
@@ -44,7 +46,7 @@ What's where:
 2. Make your change. Keep it small and about one thing.
 3. Check shell scripts: `bash -n script` and `shellcheck script` (GitHub runs ShellCheck on every
    pull request too).
-4. If you changed the ISO or installer: build it (`sudo ./ci/build-iso.sh`, see the README) and
+4. If you changed a package: run `./ci/build-packages.sh` (it also runs the name sweep). If you changed the ISO, installer or packages: build the ISO (`sudo ./ci/build-iso.sh`, see the README) and
    test an install in a VM. Say in the pull request what you tested.
 5. Open a pull request that explains what it changes and why.
 

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+pkgname=kittylinux-mirrorlist
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Where pacman downloads KittyLinux packages from"
+arch=('any')
+url='https://github.com/KittyLinux/kittylinux'
+license=('GPL-3.0-or-later')
+backup=(etc/pacman.d/kittylinux-mirrorlist)
+
+package() {
+    # Files come from root/ next to this PKGBUILD, laid out as they are installed
+    cp -a --no-preserve=ownership "$startdir/root/." "$pkgdir/"
+    find "$pkgdir" -type d -exec chmod 755 {} +
+    find "$pkgdir" -type f -perm -u+x -exec chmod 755 {} +
+    find "$pkgdir" -type f ! -perm -u+x -exec chmod 644 {} +
+}

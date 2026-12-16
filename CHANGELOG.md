@@ -13,6 +13,27 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+Phase 2: KittyLinux's own packages.
+
+### Added
+
+- Nine packages in `packages/`: `kittylinux-branding`, `kittylinux-settings`, `kittylinux-ananicy-rules`,
+  `khwd`, `kittylinux-tools`, `kittylinux-gaming-meta`, `kittylinux-gaming-apps`,
+  `kittylinux-mirrorlist`, `kittylinux-firefox-defaults`. Built by `ci/build-packages.sh`.
+- The ISO carries them as a local repository, and the installer installs them instead of copying
+  files. Desktop installs get `kittylinux-firefox-defaults`.
+- New system tuning: disk schedulers per disk type, `ntsync` for Wine and Proton, zswap off when zram is
+  on, shorter shutdown timeouts, 200 MB journal limit.
+- `ci/sweep-names.sh`: the name sweep from spec 5.7. GitHub builds the packages on every push.
+- News, website and the old news address (`auser101.github.io/kittylinux/news.xml`) for the
+  2026.12.15 ISO.
+
+### Changed
+
+- The tools now live in `/usr/bin` instead of `/usr/local/bin`. `kitty-hwd` is also `khwd`.
+- `neofetch` always runs fastfetch.
+- `kitty-update` never "updates" a KittyLinux package from an AUR package with the same name.
+
 ## [2026.12.15] - 2026-12-15
 
 The first ISO: a prototype (phase 1) built from plain Arch Linux packages. Tested in VirtualBox.

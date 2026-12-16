@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+pkgname=kittylinux-branding
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="KittyLinux identity: os-release, logo, icons, boot splash, wallpapers, fastfetch and terminal look"
+arch=('any')
+url='https://github.com/KittyLinux/kittylinux'
+license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
+optdepends=('plymouth: KittyLinux boot splash' 'fastfetch: system info with the KittyLinux logo' 'kitty: terminal with KittyLinux colours')
+backup=(
+    'etc/fastfetch/config.jsonc'
+    'etc/xdg/kitty/kitty.conf'
+    'etc/xdg/kscreenlockerrc'
+    'etc/sddm.conf.d/kittylinux.conf'
+)
+install=kittylinux-branding.install
+
+package() {
+    # Files come from root/ next to this PKGBUILD, laid out as they are installed
+    cp -a --no-preserve=ownership "$startdir/root/." "$pkgdir/"
+    find "$pkgdir" -type d -exec chmod 755 {} +
+    find "$pkgdir" -type f -perm -u+x -exec chmod 755 {} +
+    find "$pkgdir" -type f ! -perm -u+x -exec chmod 644 {} +
+}

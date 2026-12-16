@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+pkgname=kittylinux-settings
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="KittyLinux system tuning: zram, kernel settings, disk schedulers, ntsync and faster shutdown"
+arch=('any')
+url='https://github.com/KittyLinux/kittylinux'
+license=('GPL-3.0-or-later')
+depends=(zram-generator ananicy-cpp kittylinux-ananicy-rules)
+backup=(etc/makepkg.conf.d/kittylinux.conf)
+
+package() {
+    # Files come from root/ next to this PKGBUILD, laid out as they are installed
+    cp -a --no-preserve=ownership "$startdir/root/." "$pkgdir/"
+    find "$pkgdir" -type d -exec chmod 755 {} +
+    find "$pkgdir" -type f -perm -u+x -exec chmod 755 {} +
+    find "$pkgdir" -type f ! -perm -u+x -exec chmod 644 {} +
+}

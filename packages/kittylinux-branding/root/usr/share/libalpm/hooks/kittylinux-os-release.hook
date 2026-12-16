@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# os-release and lsb-release belong to the filesystem and lsb-release packages. pacman.conf's
+# NoExtract keeps their versions out; this puts the KittyLinux ones in place after they install.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = lsb-release
+
+[Action]
+Description = Branding os-release and lsb-release as KittyLinux...
+When = PostTransaction
+Exec = /usr/share/kittylinux/apply-os-release

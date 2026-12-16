@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "branding" / "logo-source.jpg"
-AIR = ROOT / "iso" / "airootfs"
+AIR = ROOT / "packages" / "kittylinux-branding" / "root"   # installed by the kittylinux-branding package
 FONT = "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"
 
 BG = (26, 26, 26)            # #1A1A1A brand background

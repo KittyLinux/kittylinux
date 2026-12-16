@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+# Copied from cachyos-gaming-applications (spec 5.4), mapped to Arch packages:
+#   heroic-games-launcher, faugus-launcher -> left out: not in the Arch repos
+#   (kitty-suite installs Heroic from Flathub); gamemode added
+pkgname=kittylinux-gaming-apps
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Gaming apps for KittyLinux: Steam, Lutris, Gamescope, MangoHud, GameMode and more"
+arch=('any')
+url='https://github.com/KittyLinux/kittylinux'
+license=('GPL-3.0-or-later')
+depends=(
+    'kittylinux-gaming-meta'
+    'gamemode'
+    'gamescope'
+    'goverlay'
+    'lib32-gamemode'
+    'lib32-mangohud'
+    'lutris'
+    'mangohud'
+    'steam'
+    'wqy-zenhei'
+    'xorg-fonts-misc'
+)
+
+# Meta package: no files, only dependencies

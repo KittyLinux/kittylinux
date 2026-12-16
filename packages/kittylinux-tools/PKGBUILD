@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+pkgname=kittylinux-tools
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="KittyLinux tools: kitty-update, kitty-news, kitty-suite and the Welcome app"
+arch=('any')
+url='https://github.com/KittyLinux/kittylinux'
+license=('GPL-3.0-or-later')
+depends=(
+    'bash'
+    'curl'
+    'dialog'
+    'fastfetch'
+    'kittylinux-branding'
+)
+optdepends=(
+    'python-gobject: graphical Welcome app'
+    'gtk4: graphical Welcome app'
+    'libadwaita: graphical Welcome app'
+    'zenity: simple Welcome window when GTK 4 is missing'
+    'snapper: snapshot before each update'
+    'flatpak: Flatpak updates and apps'
+    'paru: AUR updates'
+    'kitty: opens bundles in a terminal window'
+    'fish: KittyLinux greeting'
+)
+provides=(neofetch)
+conflicts=(neofetch)
+backup=(etc/fish/conf.d/kittylinux.fish etc/profile.d/kittylinux-welcome.sh)
+
+package() {
+    # Files come from root/ next to this PKGBUILD, laid out as they are installed
+    cp -a --no-preserve=ownership "$startdir/root/." "$pkgdir/"
+    find "$pkgdir" -type d -exec chmod 755 {} +
+    find "$pkgdir" -type f -perm -u+x -exec chmod 755 {} +
+    find "$pkgdir" -type f ! -perm -u+x -exec chmod 644 {} +
+}

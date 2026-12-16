@@ -18,7 +18,7 @@ package base. Our mascot is a kitty hugging Tux.
   RAM (zram), `ananicy-cpp` and a tuned `makepkg.conf`.
 - **Ready for games:** `kitty-suite -gaming` installs Steam, Wine, Heroic, Lutris, Gamescope,
   MangoHud and GameMode. Roblox works through Sober and Vinegar from Flathub.
-- **Automatic drivers:** `kitty-hwd -a` detects your graphics card and installs AMD, Intel or NVIDIA
+- **Automatic drivers:** `khwd -a` detects your graphics card and installs AMD, Intel or NVIDIA
   drivers (nouveau for older NVIDIA cards).
 - **Snapshots:** Btrfs with Snapper. `kitty-update` takes a snapshot before each update.
 - **Secure and private:** firewall on from the first boot, optional full-disk encryption (LUKS2),
@@ -28,7 +28,9 @@ package base. Our mascot is a kitty hugging Tux.
 - **Your desktop:** KDE Plasma (recommended), GNOME, Xfce, Hyprland, Sway, i3, or a server with
   no desktop.
 
-Phase 1 uses **plain Arch Linux packages**: KittyLinux adds its installer, tools, settings and look.
+Phase 2 uses **plain Arch Linux packages plus KittyLinux's own packages** ([packages/](packages/README.md)):
+branding, settings, process rules, `khwd` and the `kitty-*` tools. The ISO carries them; an online
+KittyLinux repository for updates comes in phase 3.
 
 ### Planned
 
@@ -66,7 +68,7 @@ Other built-in commands:
 | Phase | Goal | Status |
 |---|---|---|
 | 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | Done (first ISO released) |
-| 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | Planned |
+| 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | In progress: 9 packages built, installed from the ISO |
 | 3 | Hosting on GitHub: package repo and first ISO release | In progress (ISO released, package repo to do) |
 | 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | Planned |
 | 5 | Automated nightly builds and VM install tests | Planned |
@@ -96,9 +98,12 @@ run_archiso -u -i ./out/kittylinux-*.iso
 The ISO lands in `out/`. Boot it, then run `startinstallbn`. For an unattended test install
 in a VM, see [tests/profiles/plasma.conf](tests/profiles/plasma.conf).
 
-**Phase 1 differences from the spec:** the prototype uses Arch's `linux-zen`, `linux` and
-`linux-lts` kernels in place of `linux-kitty`, `kitty-hwd` in place of `khwd`, Heroic and
-Vesktop from Flathub, and builds `paru` from the AUR. Limine has no snapshot boot entries yet
+`build-iso.sh` first builds KittyLinux's packages (`ci/build-packages.sh`, run as your user) and
+puts them on the ISO. You can also build only the packages: see [packages/README.md](packages/README.md).
+
+**Differences from the spec so far:** Arch's `linux-zen`, `linux` and `linux-lts` kernels stand in for
+`linux-kitty`; `khwd` is KittyLinux's own shell script instead of a fork of `chwd`; Heroic and
+Vesktop come from Flathub; `paru` is built from the AUR; the packages aren't signed yet (phase 3). Limine has no snapshot boot entries yet
 (that needs `limine-snapper-sync`).
 
 ## Downloads

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+# neofetch is no longer maintained or in the Arch repos. On KittyLinux, `neofetch` runs fastfetch,
+# which shows the KittyLinux logo (spec section 3.F).
+exec fastfetch "$@"

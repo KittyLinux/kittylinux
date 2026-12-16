@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+post_install() {
+    /usr/share/kittylinux/apply-os-release
+    if command -v plymouth-set-default-theme >/dev/null 2>&1 && [ "$(plymouth-set-default-theme)" != kittylinux ]; then
+        plymouth-set-default-theme kittylinux || true
+        echo ":: Boot splash set to KittyLinux. It shows after the next initramfs rebuild (mkinitcpio -P)."
+    fi
+}
+
+post_upgrade() {
+    /usr/share/kittylinux/apply-os-release
+}

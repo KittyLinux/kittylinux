@@ -1,0 +1,15 @@
+{
+  "policies": {
+    "Homepage": {
+      "URL": "https://kittylinux.github.io/kittylinux/",
+      "StartPage": "homepage",
+      "Locked": false
+    },
+    "FirefoxHome": {
+      "SponsoredTopSites": false,
+      "SponsoredPocket": false,
+      "SponsoredStories": false,
+      "Locked": false
+    }
+  }
+}

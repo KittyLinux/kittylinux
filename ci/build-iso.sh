@@ -11,13 +11,32 @@ cd "$(dirname "$0")/.."
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo $0" >&2; exit 1; }
 command -v mkarchiso >/dev/null || { echo "Install archiso first: sudo pacman -S --needed archiso" >&2; exit 1; }
 
+[[ -n ${SUDO_USER:-} && $SUDO_USER != root ]] \
+    || { echo "Run with sudo from your normal user (the packages are built as that user)." >&2; exit 1; }
+
+# 1. KittyLinux packages (spec 5), as a local repository in out/repo
+sudo -u "$SUDO_USER" ./ci/build-packages.sh
+REPO=$PWD/out/repo
+
+# 2. A copy of the ISO profile with the packages added:
+#    - the live system installs them from out/repo while it's built
+#    - /opt/kittylinux/repo on the ISO lets startinstallbn install them on the new system
+#    (Phase 3 replaces this with the signed online repository.)
+PROFILE=$PWD/work-profile
+rm -rf "$PROFILE"
+cp -a iso "$PROFILE"
+mkdir -p "$PROFILE/airootfs/opt/kittylinux/repo"
+cp -a "$REPO"/. "$PROFILE/airootfs/opt/kittylinux/repo/"
+sed -i "0,/^\[core\]/s##[kittylinux]\\nSigLevel = Optional TrustAll\\nServer = file://$REPO\\n\\n[core]#" \
+    "$PROFILE/pacman.conf"
+
 # Work folder on disk, not /tmp: /tmp is RAM on Arch and the build needs several GB
 WORK=${WORK:-$PWD/work}
 rm -rf "$WORK"
 # Replace an ISO built earlier today (same file name)
 rm -f out/kittylinux-"$(date +%Y.%m.%d)"-x86_64.iso*
-mkarchiso -v -w "$WORK" -o ./out ./iso
-rm -rf "$WORK"
+mkarchiso -v -w "$WORK" -o ./out "$PROFILE"
+rm -rf "$WORK" "$PROFILE"
 
 iso=$(ls -t out/kittylinux-*.iso | head -n1)
 (cd out && sha256sum "$(basename "$iso")" > "$(basename "$iso").sha256")

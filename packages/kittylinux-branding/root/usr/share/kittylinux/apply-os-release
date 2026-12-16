@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+# Installs the KittyLinux os-release and lsb-release (run by kittylinux-branding and its hook).
+set -e
+install -m644 /usr/share/kittylinux/os-release /usr/lib/os-release
+ln -sf ../usr/lib/os-release /etc/os-release
+install -m644 /usr/share/kittylinux/lsb-release /etc/lsb-release

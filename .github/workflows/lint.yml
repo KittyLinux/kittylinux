@@ -20,9 +20,11 @@ jobs:
         run: |
           # Our own scripts (choose-mirror and livecd-sound come unchanged from Arch's releng profile)
           {
-            echo ci/build-iso.sh
+            ls ci/*.sh
             echo iso/profiledef.sh
-            for f in iso/airootfs/usr/local/bin/*; do
+            echo packages/kittylinux-branding/kittylinux-branding.install
+            for f in iso/airootfs/usr/local/bin/* packages/*/root/usr/bin/* packages/*/root/usr/share/kittylinux/apply-os-release; do
+              [ -L "$f" ] && continue
               case ${f##*/} in choose-mirror|livecd-sound) continue ;; esac
               head -1 "$f" | grep -qE '^#!.*(ba)?sh' && echo "$f"
             done
@@ -34,10 +36,27 @@ jobs:
         run: |
           shellcheck --version
           xargs shellcheck --shell=bash --severity=warning < scripts.txt
+      - name: PKGBUILDs (bash -n, ShellCheck with makepkg's variables allowed)
+        run: |
+          for f in packages/*/PKGBUILD; do bash -n "$f"; done
+          shellcheck --shell=bash --severity=warning --exclude=SC2034,SC2154,SC2164 packages/*/PKGBUILD
+
+  packages:
+    name: Build packages
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all packages and run the name sweep
+        run: |
+          pacman -Syu --noconfirm --needed git
+          useradd -m builder
+          chown -R builder: .
+          su builder -c "git config --global --add safe.directory '$PWD' && ./ci/build-packages.sh"
 
   python:
     name: Python syntax
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m py_compile iso/airootfs/usr/local/bin/kitty-welcome-gui branding/export.py website/build.py
+      - run: python3 -m py_compile packages/kittylinux-tools/root/usr/bin/kitty-welcome-gui branding/export.py website/build.py

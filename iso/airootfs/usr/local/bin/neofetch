@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 KittyLinux contributors
-# neofetch wrapper with the KittyLinux logo (spec section 3.F).
-# neofetch is no longer in the Arch repos, so fall back to fastfetch when it is missing.
-if [[ -x /usr/bin/neofetch ]]; then
-    exec /usr/bin/neofetch --ascii /usr/share/kittylinux/ascii-neofetch.txt --ascii_colors 5 6 "$@"
-fi
-exec fastfetch "$@"

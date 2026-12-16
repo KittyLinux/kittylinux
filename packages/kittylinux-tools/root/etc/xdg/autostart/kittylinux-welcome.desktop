@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to KittyLinux
+Exec=kitty-welcome --first-boot
+Icon=kittylinux
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications

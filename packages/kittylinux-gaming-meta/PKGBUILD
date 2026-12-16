@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+# Copied from cachyos-gaming-meta (spec 5.4), mapped to Arch packages until KittyLinux has its own:
+#   proton-cachyos-slr -> left out (use Steam's Proton; Proton-Kitty comes in phase 4)
+#   wine-cachyos-opt   -> wine
+#   opencl-icd-loader / lib32-opencl-icd-loader -> ocl-icd / lib32-ocl-icd
+pkgname=kittylinux-gaming-meta
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Libraries and tools that Windows games need on KittyLinux (Wine, Vulkan, 32-bit libraries)"
+arch=('any')
+url='https://github.com/KittyLinux/kittylinux'
+license=('GPL-3.0-or-later')
+depends=(
+    'alsa-plugins'
+    'giflib'
+    'glfw'
+    'gst-plugins-base-libs'
+    'lib32-alsa-plugins'
+    'lib32-gtk3'
+    'lib32-libjpeg-turbo'
+    'lib32-libva'
+    'lib32-ocl-icd'
+    'libjpeg-turbo'
+    'libva'
+    'libxslt'
+    'mpg123'
+    'ocl-icd'
+    'openal'
+    'protontricks'
+    'ttf-liberation'
+    'umu-launcher'
+    'vulkan-tools'
+    'wine'
+    'winetricks'
+)
+
+# Meta package: no files, only dependencies

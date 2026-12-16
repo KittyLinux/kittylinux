@@ -23,11 +23,4 @@ file_permissions=(
   ["/usr/local/bin/choose-mirror"]="0:0:755"
   ["/usr/local/bin/livecd-sound"]="0:0:755"
   ["/usr/local/bin/startinstallbn"]="0:0:755"
-  ["/usr/local/bin/kitty-suite"]="0:0:755"
-  ["/usr/local/bin/kitty-welcome"]="0:0:755"
-  ["/usr/local/bin/kitty-welcome-gui"]="0:0:755"
-  ["/usr/local/bin/kitty-update"]="0:0:755"
-  ["/usr/local/bin/kitty-news"]="0:0:755"
-  ["/usr/local/bin/kitty-hwd"]="0:0:755"
-  ["/usr/local/bin/neofetch"]="0:0:755"
 )

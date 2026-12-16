@@ -7,8 +7,8 @@
 #   startinstallbn                      interactive install
 #   startinstallbn --answers FILE       unattended install (for VM tests, spec section 13.3)
 #
-# Phase 1: installs from the plain Arch repos. Arch kernels stand in for linux-kitty,
-# kitty-hwd stands in for khwd, and the KittyLinux tools are copied from the live ISO.
+# Phase 2: installs the plain Arch repos plus KittyLinux's own packages (branding, settings,
+# tools, khwd), which the ISO carries in /opt/kittylinux/repo. Arch kernels stand in for linux-kitty.
 set -Eeuo pipefail
 
 VERSION="0.1.0"
@@ -16,6 +16,9 @@ LOG=/tmp/startinstallbn.log
 STATE=/tmp/startinstallbn.state
 MNT=/mnt
 DATA=/usr/share/kittylinux
+# KittyLinux packages on the ISO (phase 2: built by ci/build-packages.sh; phase 3: online repo)
+LOCAL_REPO=/opt/kittylinux/repo
+KITTY_PACKAGES=(kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools)
 BTRFS_OPTS="compress=zstd:3,noatime,space_cache=v2"
 MIN_ROOT_GIB=20
 
@@ -467,7 +470,7 @@ desktop_packages() {
         ssh-server) echo openssh ;;
     esac
     # Every desktop: Firefox, LibreOffice, and what the graphical Welcome app needs
-    [[ $DESKTOP != ssh-server ]] && echo firefox libreoffice-fresh hunspell-en_us python-gobject gtk4 libadwaita
+    [[ $DESKTOP != ssh-server ]] && echo firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us python-gobject gtk4 libadwaita
     return 0
 }
 
@@ -662,13 +665,21 @@ do_mirrors() {
     reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist \
         || echo "reflector failed, keeping the current mirrorlist"
     install -m644 "$DATA/installer/pacman.conf" /etc/pacman.conf
+    # The KittyLinux packages come from the ISO itself (only for installing: the new system's
+    # pacman.conf doesn't get this section)
+    sed -i "0,/^\[core\]/s##[kittylinux]\\nSigLevel = Optional TrustAll\\nServer = file://$LOCAL_REPO\\n\\n[core]#" /etc/pacman.conf
     pacman -Sy --noconfirm archlinux-keyring
+    local p
+    for p in "${KITTY_PACKAGES[@]}"; do
+        pacman -Si "$p" &>/dev/null || { echo "This ISO is missing the KittyLinux package $p. Build the ISO with ci/build-iso.sh." >&2; return 1; }
+    done
 }
 
 base_packages() {
     echo base linux-firmware "$KERNEL" "$KERNEL-headers" btrfs-progs dosfstools ntfs-3g networkmanager sudo \
         nano neovim man-db pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
-        fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper lsb-release fish
+        fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper lsb-release fish \
+        "${KITTY_PACKAGES[@]}"
     [[ -n $UCODE ]] && echo "$UCODE"
     [[ $ENCRYPT == yes ]] && echo cryptsetup
     case $BOOTLOADER in
@@ -745,33 +756,11 @@ do_pacstrap() {
 inchroot() { arch-chroot "$MNT" "$@"; }
 
 do_configure() {
-    # KittyLinux identity and tools (phase 1: copied from the live ISO; later from kittylinux-branding)
-    install -m644 "$DATA/os-release" "$MNT/usr/lib/os-release"
-    ln -sf ../usr/lib/os-release "$MNT/etc/os-release"
-    install -m644 "$DATA/lsb-release" "$MNT/etc/lsb-release"
-    mkdir -p "$MNT/usr/share/kittylinux" "$MNT/etc/fastfetch" "$MNT/etc/kittylinux"
-    cp -a "$DATA/." "$MNT/usr/share/kittylinux/"
-    rm -rf "$MNT/usr/share/kittylinux/installer/answers"
-    cp -a /etc/fastfetch/config.jsonc "$MNT/etc/fastfetch/"
-    local f
-    for f in kitty-suite kitty-welcome kitty-welcome-gui kitty-update kitty-news kitty-hwd neofetch; do
-        install -m755 "/usr/local/bin/$f" "$MNT/usr/local/bin/$f"
-    done
-    [[ -d /usr/share/plymouth/themes/kittylinux ]] && cp -a /usr/share/plymouth/themes/kittylinux "$MNT/usr/share/plymouth/themes/"
-    [[ -f /usr/share/pixmaps/kittylinux.png ]] && install -Dm644 /usr/share/pixmaps/kittylinux.png "$MNT/usr/share/pixmaps/kittylinux.png"
-    install -Dm644 /usr/share/applications/kittylinux-welcome.desktop "$MNT/usr/share/applications/kittylinux-welcome.desktop"
-    # Logo icons and wallpapers
-    mkdir -p "$MNT/usr/share/wallpapers" "$MNT/usr/share/icons/hicolor"
-    cp -a /usr/share/wallpapers/KittyLinux "$MNT/usr/share/wallpapers/"
-    local size
-    for size in 512 256 128 64 48 32; do
-        install -Dm644 "/usr/share/icons/hicolor/${size}x${size}/apps/kittylinux.png" \
-            "$MNT/usr/share/icons/hicolor/${size}x${size}/apps/kittylinux.png"
-    done
-    inchroot gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+    # KittyLinux identity, tools and settings come from the packages installed by pacstrap
+    # (kittylinux-branding, -tools, -settings, -ananicy-rules, khwd)
+    mkdir -p "$MNT/etc/kittylinux"
     echo "$CPU_LEVEL" >"$MNT/etc/kittylinux/cpu-level"
     install -m644 "$DATA/installer/pacman.conf" "$MNT/etc/pacman.conf"
-    install -Dm644 "$DATA/installer/makepkg.conf" "$MNT/etc/makepkg.conf.d/kittylinux.conf"
 
     # Time, language, keyboard, names
     ln -sf "/usr/share/zoneinfo/$TIMEZONE" "$MNT/etc/localtime"
@@ -794,14 +783,6 @@ EOF
     printf 'root:%s\n' "$ROOT_PASS" | inchroot chpasswd
     install -m440 /dev/stdin "$MNT/etc/sudoers.d/10-kittylinux-wheel" <<<'%wheel ALL=(ALL:ALL) ALL'
     inchroot visudo -cf /etc/sudoers.d/10-kittylinux-wheel
-
-    # zram (spec 2.6): half the RAM, up to 8 GiB, zstd
-    cat >"$MNT/etc/systemd/zram-generator.conf" <<'EOF'
-[zram0]
-zram-size = min(ram / 2, 8192)
-compression-algorithm = zstd
-swap-priority = 100
-EOF
 
     # Snapper: config for / using the @snapshots subvolume
     umount "$MNT/.snapshots"
@@ -826,8 +807,8 @@ EOF
     fi
     inchroot mkinitcpio -P
 
-    # Graphics drivers (phase 1: kitty-hwd, later khwd)
-    inchroot kitty-hwd -a --noconfirm
+    # Graphics drivers (khwd package)
+    inchroot khwd -a --noconfirm
 
     # Virtual machines: guest tools, and no suspend. Sleeping a VM often breaks the keyboard and
     # mouse after waking, which leaves you stuck at the lock screen unable to type your password.
@@ -847,28 +828,10 @@ AllowHybridSleep=no
 EOF
     fi
 
-    # KittyLinux wallpaper on the desktop, lock screen and login screen
-    local desk="$DATA/desktop"
-    case $DESKTOP in
-        plasma)
-            install -Dm644 "$desk/plasma/kittylinux-wallpaper.js" \
-                "$MNT/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/kittylinux-wallpaper.js"
-            install -Dm644 "$desk/plasma/kscreenlockerrc" "$MNT/etc/xdg/kscreenlockerrc"
-            install -Dm644 "$desk/plasma/sddm-kittylinux.conf" "$MNT/etc/sddm.conf.d/kittylinux.conf"
-            install -Dm644 "$desk/plasma/sddm-theme.conf.user" "$MNT/usr/share/sddm/themes/breeze/theme.conf.user"
-            ;;
-        gnome)
-            install -Dm644 "$desk/90_kittylinux.gschema.override" "$MNT/usr/share/glib-2.0/schemas/90_kittylinux.gschema.override"
-            inchroot glib-compile-schemas /usr/share/glib-2.0/schemas || echo "glib-compile-schemas failed"
-            ;;
-        xfce)
-            install -Dm644 "$desk/lightdm-gtk-greeter.conf" "$MNT/etc/lightdm/lightdm-gtk-greeter.conf"
-            ;;
-    esac
-
-    # kitty terminal: KittyLinux colours and fish as its shell
-    if [[ $DESKTOP != ssh-server ]]; then
-        install -Dm644 "$DATA/kitty/kitty.conf" "$MNT/etc/xdg/kitty/kitty.conf"
+    # Wallpaper on the Xfce login screen (Plasma and GNOME get theirs from kittylinux-branding;
+    # this file belongs to lightdm-gtk-greeter, so the installer edits it instead)
+    if [[ $DESKTOP == xfce ]]; then
+        install -Dm644 "$DATA/installer/lightdm-gtk-greeter.conf" "$MNT/etc/lightdm/lightdm-gtk-greeter.conf"
     fi
 
     # Flathub (spec 2.5)
@@ -894,26 +857,7 @@ EOF
     # Leftover helper scripts we never ship (spec 2.7)
     rm -f "$MNT"/usr/bin/*-bugreport.sh "$MNT"/usr/bin/paste-* 2>/dev/null || true
 
-    # First-boot welcome
-    if [[ $DESKTOP != ssh-server ]]; then
-        install -Dm644 /dev/stdin "$MNT/etc/xdg/autostart/kittylinux-welcome.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=Welcome to KittyLinux
-Exec=kitty-welcome --first-boot
-Icon=kittylinux
-X-GNOME-Autostart-Phase=Applications
-EOF
-    fi
-    # fish is the default shell for the user (root keeps bash)
-    install -Dm644 "$DATA/fish/kittylinux.fish" "$MNT/etc/fish/conf.d/kittylinux.fish"
-    # Tiling WMs and the server profile don't read XDG autostart, so show a hint on login (bash/sh)
-    install -Dm644 /dev/stdin "$MNT/etc/profile.d/kittylinux-welcome.sh" <<'EOF'
-# Shown on login until kitty-welcome has run once
-if [ -t 1 ] && [ ! -e "$HOME/.config/kittylinux/welcome-done" ] && [ "$(id -u)" -ne 0 ]; then
-    printf '\nWelcome to KittyLinux! Run \033[38;2;62;198;224mkitty-welcome\033[0m to install apps, drivers and games.\n\n'
-fi
-EOF
+    # First-boot Welcome app, fish greeting and login hint come with kittylinux-tools
 }
 
 kernel_cmdline() {
@@ -1102,7 +1046,7 @@ TIPS=(
 "apps|Your apps|After your first login, the Welcome app installs apps for you: minimal, gaming or full. LibreOffice and Firefox are ready already."
 "game|Game on|kitty-suite -gaming adds Steam, Lutris, Heroic, Wine, MangoHud and GameMode, plus Roblox through Sober and Vinegar."
 "apps|Thousands of apps|Flathub is set up already. Install apps from the app store, or in a terminal with: flatpak install <app>."
-"perf|Right drivers|kitty-hwd finds your graphics card and installs the right drivers, including NVIDIA."
+"perf|Right drivers|khwd finds your graphics card and installs the right drivers, including NVIDIA."
 "update|Stay informed|kitty-news shows KittyLinux and Arch news. Red items need you to do something before you update."
 "privacy|Open source|Every part of KittyLinux is open source: you (or anyone) can check exactly what it does."
 "update|Rolling release|You get new app versions all the time, with no big upgrade every few years."

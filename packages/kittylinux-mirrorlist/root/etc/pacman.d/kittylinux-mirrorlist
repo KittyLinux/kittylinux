@@ -1,0 +1,9 @@
+##
+## KittyLinux package repository mirrorlist (spec section 13.0)
+##
+## Packages are served from GitHub Releases. The URLs are flat, so there's no /$arch folder
+## (KittyLinux is x86_64 only).
+##
+
+## GitHub Releases
+Server = https://github.com/KittyLinux/kittylinux-repo/releases/download/$repo

@@ -1,0 +1,17 @@
+KittyLinux credits
+==================
+
+KittyLinux is built on the work of many free software projects. Thank you!
+
+- Arch Linux (https://archlinux.org): the packages, pacman and archiso KittyLinux is built on.
+- CachyOS (https://cachyos.org): performance ideas. kittylinux-ananicy-rules is a fork of
+  CachyOS's ananicy-rules (https://github.com/CachyOS/ananicy-rules, GPL-3.0-or-later), and
+  kittylinux-settings uses the same well-known tuning values as cachyos-settings.
+- ananicy-cpp (https://gitlab.com/ananicy-cpp/ananicy-cpp) and the original Ananicy rules.
+- Limine, Snapper, Btrfs, Plymouth, zram-generator, KDE, GNOME, GTK, libadwaita, kitty, fish,
+  fastfetch, Valve's Proton, Wine, MangoHud, GameMode, Sober and VinegarHQ.
+
+KittyLinux's own code is GPL-3.0-or-later and its artwork CC BY-SA 4.0. Every package keeps its own
+licence. KittyLinux is not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+
+Source: https://github.com/KittyLinux/kittylinux

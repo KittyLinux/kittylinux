@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-update: safe full-system update (spec section 3.D).
+#   news check -> snapshot -> packages (paru or pacman) -> Flatpaks -> summary
+# Run it as your normal user; it asks for sudo when it needs root.
+set -Eeuo pipefail
+
+VERSION="0.1.0"
+MAGENTA=$'\e[38;2;255;95;175m'; CYAN=$'\e[38;2;62;198;224m'; RED=$'\e[1;31m'; YELLOW=$'\e[33m'; RESET=$'\e[0m'
+[[ -t 1 ]] || { MAGENTA=""; CYAN=""; RED=""; YELLOW=""; RESET=""; }
+
+step() { printf '\n%s==>%s %s\n' "$MAGENTA" "$RESET" "$*"; }
+warn() { printf '%sWarning:%s %s\n' "$YELLOW" "$RESET" "$*"; }
+
+# Who to run user-level tools (paru, AUR builds) as
+if [[ $EUID -eq 0 ]]; then
+    TARGET_USER=${SUDO_USER:-}
+    as_root() { "$@"; }
+else
+    TARGET_USER=$(id -un)
+    as_root() { sudo "$@"; }
+fi
+as_user() {
+    if [[ $EUID -eq 0 ]]; then sudo -u "$TARGET_USER" "$@"; else "$@"; fi
+}
+
+usage() {
+    cat <<EOF
+Usage: kitty-update [--yes]
+
+Updates KittyLinux safely: checks the news, takes a snapshot, updates
+packages and Flatpaks, then tells you whether to reboot.
+
+  -y, --yes     Don't ask questions (still stops on news that needs manual action)
+  --version     Show the version
+EOF
+}
+
+main() {
+    local yes=0
+    case "${1:-}" in
+        "") ;;
+        -y|--yes) yes=1 ;;
+        --version) echo "kitty-update $VERSION"; exit 0 ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+
+    local running_kernel snapshot="skipped" pkg_tool flatpak_result="skipped"
+    running_kernel=$(uname -r)
+
+    # 0. News
+    step "Checking the news"
+    if command -v kitty-news >/dev/null; then
+        kitty-news --unread || true
+        if kitty-news --has-manual; then
+            printf '\n%sThere is unread news that needs MANUAL ACTION.%s Read it before updating.\n' "$RED" "$RESET"
+            local answer=""
+            read -rp "Continue with the update? [y/N] " answer || true
+            [[ $answer =~ ^[Yy]$ ]] || { echo "Update cancelled."; exit 1; }
+        fi
+    fi
+
+    # 1. Snapshot
+    if command -v snapper >/dev/null && as_root snapper list-configs 2>/dev/null | grep -q '^root'; then
+        step "Taking a snapshot before the update"
+        if as_root snapper -c root create -d "kitty-update pre" --cleanup-algorithm number; then
+            snapshot="taken"
+        else
+            warn "the snapshot failed, continuing without one"
+            snapshot="failed"
+        fi
+    fi
+
+    # 2. Packages
+    step "Updating packages"
+    local noconfirm=()
+    (( yes )) && noconfirm=(--noconfirm)
+    if command -v paru >/dev/null && [[ -n $TARGET_USER && $TARGET_USER != root ]]; then
+        pkg_tool="paru (repos + AUR)"
+        # KittyLinux packages that aren't in any repo yet (installed from the ISO) must never be
+        # "updated" from an AUR package that happens to have the same name
+        local own=() ignore=()
+        mapfile -t own < <(pacman -Qqm 2>/dev/null | grep -E '^(kittylinux-.*|khwd)$' || true)
+        (( ${#own[@]} )) && ignore=(--ignore "$(IFS=,; echo "${own[*]}")")
+        as_user paru -Syu "${noconfirm[@]}" "${ignore[@]}"
+    else
+        pkg_tool="pacman (repos only)"
+        as_root pacman -Syu "${noconfirm[@]}"
+    fi
+
+    # 3. Flatpaks
+    if command -v flatpak >/dev/null; then
+        step "Updating Flatpaks"
+        as_root flatpak update -y --noninteractive && flatpak_result="updated" || { warn "the Flatpak update failed"; flatpak_result="failed"; }
+        if [[ -n $TARGET_USER && $TARGET_USER != root ]]; then
+            as_user flatpak update --user -y --noninteractive >/dev/null 2>&1 || true
+        fi
+    fi
+
+    # 4. Limine snapshot entries (only once limine-snapper-sync exists, phase 2+)
+    if command -v limine-snapper-sync >/dev/null && [[ -f /boot/limine.conf || -f /boot/limine/limine.conf ]]; then
+        step "Updating Limine snapshot entries"
+        as_root limine-snapper-sync || warn "limine-snapper-sync failed"
+    fi
+
+    command -v kitty-news >/dev/null && kitty-news --mark-read
+
+    # 5. Summary
+    step "Done"
+    echo "  Snapshot:  $snapshot"
+    echo "  Packages:  updated with $pkg_tool"
+    echo "  Flatpaks:  $flatpak_result"
+    if [[ ! -d /usr/lib/modules/$running_kernel ]]; then
+        printf '  %sReboot needed:%s the kernel was updated (running %s).\n' "$CYAN" "$RESET" "$running_kernel"
+    else
+        echo "  No reboot needed."
+    fi
+}
+
+main "$@"
