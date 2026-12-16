@@ -126,6 +126,11 @@ tests your changed installer without rebuilding the ISO, as long as the ISO carr
 expects. `-v` prints the VM's console, `--show` opens its screen. The logs (`install.log`,
 `boot.log` and `startinstallbn.log`) stay in the work folder it prints.
 
+On GitHub, the [VM install test](https://github.com/KittyLinux/kittylinux/actions/workflows/vm-install.yml)
+workflow runs the `server` (UEFI), `encrypted` (BIOS) and `plasma` (UEFI) tests on the newest ISO
+release: when an ISO is released, every Monday, and when you start it by hand under **Actions**. The
+logs are kept as artifacts of the run.
+
 ## Test on a real computer
 
 Virtual machines don't catch everything: firmware, graphics cards, Wi-Fi and disks differ. After
