@@ -4,3 +4,8 @@
 __pycache__/
 /_site/
 /work-profile/
+
+# makepkg leftovers when a PKGBUILD is built in place
+/packages/*/src/
+/packages/*/pkg/
+/packages/*/*.tar.*

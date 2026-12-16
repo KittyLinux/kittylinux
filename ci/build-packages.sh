@@ -46,6 +46,10 @@ for pkgbuild in "$STAGE"/*/PKGBUILD; do
         echo "==> Skipping kittylinux-keyring: no public key yet (packages/kittylinux-keyring/kittylinux.asc, see docs/signing.md)"
         continue
     fi
+    if grep -q '^# kittylinux-ci: build-separately' "$pkgbuild"; then
+        echo "==> Skipping $(basename "$dir"): built separately on GitHub (ci/build-kernel.sh)"
+        continue
+    fi
     echo "==> Building $(basename "$dir")"
     # --nodeps: these packages hold files and dependency lists only, nothing to compile
     (cd "$dir" && makepkg --config "$ROOT/ci/makepkg.conf" --force --nodeps --noconfirm --cleanbuild --clean >/dev/null)
