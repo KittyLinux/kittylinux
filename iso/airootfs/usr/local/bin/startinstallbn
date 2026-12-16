@@ -1109,7 +1109,9 @@ TIPS=(
 "help|Need help?|Ask on GitHub Discussions: github.com/auser101/kittylinux/discussions"
 )
 
-# 15 columns wide, 5 lines high
+# 15 columns wide, 5 lines high. Picked by name (ART_<key>) in draw_screen.
+# shellcheck disable=SC2034
+{
 ART_perf=(    '     /\_/\     ' '=== ( >.< )    ' '==== / >  >~   ' '=== (_|  |_)   ' '  FAST CAT!    ')
 ART_secure=(  '  /\_/\  .--.  ' ' ( o.o ) |##|  ' '  > ^ <  |##|  ' ' /     \ \__/  ' '  LOCKED UP    ')
 ART_privacy=( '   /\_/\       ' '  ( ■_■ )      ' '   > ^ <  shh  ' '  /     \      ' '  PRIVATE      ')
@@ -1117,6 +1119,7 @@ ART_update=(  '  /\_/\        ' ' ( ^.^ )  .--. ' '  > ^ <  (NEW) ' ' /     \  `
 ART_game=(    '  /\_/\        ' ' ( o.o )  ,--. ' '  > ^ <  ( +o)' ' /     \  `--` ' '  GAME ON!     ')
 ART_apps=(    '  /\_/\  [] [] ' ' ( ^.^ ) [] [] ' '  > ^ <        ' ' /     \       ' '  SO MANY APPS ')
 ART_help=(    '  /\_/\    ?   ' ' ( o.o )  ?    ' '  > ^ <        ' ' /     \       ' '  ASK US!      ')
+}
 
 CAT_A=(" ,_      /\\_/\\ " "   '.__( ^.^ )" "     /  /  \\ \\ ")
 CAT_B=(" ,_      /\\_/\\ " "   '.__( ^.^ )" "      \\ \\ / /  ")
@@ -1163,7 +1166,8 @@ draw_screen() {
     body=${body#*|}
     textw=$(( width - 4 - 17 ))
     local -a art text
-    eval "art=(\"\${ART_$key[@]}\")"
+    local -n art_ref="ART_$key"
+    art=("${art_ref[@]}")
     mapfile -t text < <(printf '%s\n' "$B$Y$head$R"; fold -s -w "$textw" <<<"$body" | sed 's/ *$//')
     rows=$(( ${#text[@]} > ${#art[@]} ? ${#text[@]} : ${#art[@]} ))
     out+="$pad$C┌$(printf '%*s' $(( width - 2 )) '' | sed 's/ /─/g')┐$R$K"$'\n'
