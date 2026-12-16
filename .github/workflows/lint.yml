@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Checks KittyLinux's scripts on every push and pull request.
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find KittyLinux shell scripts
+        run: |
+          # Our own scripts (choose-mirror and livecd-sound come unchanged from Arch's releng profile)
+          {
+            echo ci/build-iso.sh
+            echo iso/profiledef.sh
+            for f in iso/airootfs/usr/local/bin/*; do
+              case ${f##*/} in choose-mirror|livecd-sound) continue ;; esac
+              head -1 "$f" | grep -qE '^#!.*(ba)?sh' && echo "$f"
+            done
+          } > scripts.txt
+          cat scripts.txt
+      - name: Syntax check (bash -n)
+        run: xargs -n1 bash -n < scripts.txt
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          xargs shellcheck --shell=bash --severity=warning < scripts.txt
+
+  python:
+    name: Python syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile iso/airootfs/usr/local/bin/kitty-welcome-gui branding/export.py

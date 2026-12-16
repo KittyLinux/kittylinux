@@ -1,0 +1,41 @@
+# Changelog
+
+Notable changes to KittyLinux. Newest first.
+
+## Versions
+
+- **ISOs** are named by build date, `YYYY.MM.DD` (for example `2026.12.15`). Each one is a release
+  with the git tag `iso-YYYY.MM.DD`, pointing at the exact code it was built from.
+- **The installed system** is rolling: `kitty-update` keeps it current, so there's no "upgrade to
+  the next version".
+- **KittyLinux tools** (once they have their own packages) use [semantic versioning](https://semver.org):
+  `MAJOR.MINOR.PATCH`.
+
+## [Unreleased]
+
+## [2026.12.15] - 2026-12-15
+
+The first ISO: a prototype (phase 1) built from plain Arch Linux packages. Tested in VirtualBox.
+
+### Added
+
+- **Installer `startinstallbn`:** erase the disk, install alongside another OS, or partition by
+  hand; optional LUKS2 encryption; Btrfs with subvolumes and Snapper; zram or a swapfile for
+  hibernation; Limine, systemd-boot or GRUB; `linux-zen`, `linux` or `linux-lts`; KDE Plasma, GNOME,
+  Xfce, Hyprland, Sway, i3 or a server. Unattended installs with `--answers FILE`.
+- Waiting screen with a running cat, a progress bar and tips with cat art.
+- **Welcome app** (GTK 4 + libadwaita) on first login, with app bundles and help links.
+- **Tools:** `kitty-suite` (app bundles), `kitty-update` (news, snapshot, update), `kitty-news`,
+  `kitty-hwd` (graphics drivers), `neofetch` wrapper for fastfetch.
+- Firefox and LibreOffice on desktop installs; fish shell in the kitty terminal; firewall on.
+- Virtual machines: guest tools installed and sleep turned off.
+- KittyLinux logo, boot splash, boot menus, wallpapers and login screen.
+
+### Known limits
+
+- No KittyLinux package repository or `linux-kitty` kernel yet.
+- No GPG signature on the ISO yet, only a SHA-256 checksum.
+- Limine has no snapshot boot entries yet.
+
+[Unreleased]: https://github.com/auser101/kittylinux/compare/iso-2026.12.15...HEAD
+[2026.12.15]: https://github.com/auser101/kittylinux/releases/tag/iso-2026.12.15
