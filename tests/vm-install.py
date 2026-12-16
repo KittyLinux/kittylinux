@@ -10,7 +10,7 @@ installed disk and checks it: login prompt, Btrfs root, KittyLinux packages, fai
     tests/vm-install.py --iso out/kittylinux-*.iso --firmware bios --profile tests/profiles/server.conf
 
 Needs qemu (qemu-system-x86_64), edk2-ovmf for UEFI, bsdtar, and /dev/kvm. No root needed. Everything
-goes in a work folder (default: a new folder under /tmp): the VM disk, the serial console logs
+goes in a work folder (default: ~/.cache/kitty-vm-install/<time>): the VM disk, the serial console logs
 (install.log, boot.log) and the installer's own log (startinstallbn.log).
 
 Exit status: 0 passed, 1 failed, 2 setup problem.
@@ -26,7 +26,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
@@ -38,6 +37,8 @@ KITTY_PACKAGES = ["kittylinux-branding", "kittylinux-settings", "kittylinux-tool
 GRAPHICAL = {"plasma": "sddm", "gnome": "gdm", "xfce": "lightdm", "hyprland": None, "sway": None, "i3": None}
 KERNEL_SUFFIX = {"linux": "-arch", "linux-zen": "-zen", "linux-lts": "-lts", "linux-kitty": "-kitty"}
 HERE = os.path.dirname(os.path.abspath(__file__))
+MIN_FREE_GIB = 12  # a Plasma install takes about 8 GiB of the sparse VM disk
+DISK_ERROR = r"I/O error, dev vda"  # the host ran out of space for the VM disk, or the disk broke
 
 # Runs in the live system on tty1 (archiso's script= boot option). Output goes to the serial port.
 GUEST_SCRIPT = r"""#!/usr/bin/env bash
@@ -51,9 +52,47 @@ if curl -fsS "$url/startinstallbn" -o /tmp/startinstallbn 2>/dev/null; then
     chmod +x /tmp/startinstallbn; installer=/tmp/startinstallbn
     echo "KITTY-TEST: using the installer from the host"
 fi
+# ISOs from phase 1 (2026.12.15) install KittyLinux's files directly, not as packages
+if grep -q KITTY_PACKAGES "$(command -v "$installer")"; then
+    echo "KITTY-TEST: kitty-packages=yes"
+else
+    echo "KITTY-TEST: kitty-packages=no"
+fi
 "$installer" --answers /tmp/answers.conf
 rc=$?
 curl -fsS -T /tmp/startinstallbn.log "$url/startinstallbn.log" || true
+
+# Installers older than EXTRA_CMDLINE (ISOs before 2026.12.17) don't add the serial console that the
+# boot check needs: add it to the installed bootloader config here instead.
+add_console() (
+    set -e
+    . /tmp/answers.conf
+    local root boot
+    root=$(lsblk -pnlo NAME,PARTLABEL "$DISK" | awk '$2 == "KittyLinux" { print $1 }')
+    boot=$(lsblk -pnlo NAME,PARTLABEL "$DISK" | awk '$2 == "EFI" || $2 == "BOOT" { print $1 }')
+    if [[ $ENCRYPT == yes ]]; then
+        printf '%s' "$LUKS_PASS" | cryptsetup open --key-file - "$root" kittytest
+        root=/dev/mapper/kittytest
+    fi
+    mount -o subvol=@ "$root" /mnt
+    mount "$boot" /mnt/boot
+    case $BOOTLOADER in
+        systemd-boot) sed -i "s|^options .*|& $EXTRA_CMDLINE|" /mnt/boot/loader/entries/*.conf ;;
+        limine) sed -i "s|^\( *cmdline: .*\)|\1 $EXTRA_CMDLINE|" /mnt/boot/limine.conf ;;
+        grub)
+            sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=\"\(.*\)\"|GRUB_CMDLINE_LINUX_DEFAULT=\"\1 $EXTRA_CMDLINE\"|" \
+                /mnt/etc/default/grub
+            arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg >/dev/null
+            ;;
+    esac
+    umount -R /mnt
+    [[ $ENCRYPT == yes ]] && cryptsetup close kittytest
+    true
+)
+if (( rc == 0 )) && ! grep -q EXTRA_CMDLINE "$(command -v "$installer")"; then
+    echo "KITTY-TEST: older installer; adding the serial console for the boot check"
+    add_console || { echo "KITTY-TEST: could not add the serial console"; rc=96; }
+fi
 echo "KITTY-TEST: install rc=$rc"
 sync
 poweroff
@@ -194,7 +233,9 @@ class VM:
         tag = f"KT{int(time.monotonic() * 1000) % 100000}"
         self.send(f"echo {tag}-START; {command}; echo {tag}-END")
         _, m = self.expect([rf"{tag}-START\r?\n([\s\S]*?){tag}-END"], timeout)
-        return m.group(1).decode("utf-8", "replace").replace("\r", "").strip() if m else None
+        if not m:
+            return None
+        return ANSI.sub("", m.group(1).decode("utf-8", "replace")).replace("\r", "").strip()
 
     def wait_exit(self, timeout):
         deadline = time.monotonic() + timeout
@@ -234,9 +275,16 @@ def install(args, workdir, answers, url):
             log("The live system didn't start the test script (see install.log).")
             return False
         log("Live system up; installing (this takes a while: it downloads all packages)")
-        i, m = vm.expect([r"KITTY-TEST: install rc=(\d+)"], args.install_timeout)
+        i, m = vm.expect([r"KITTY-TEST: kitty-packages=(yes|no)"], 120)
+        args.kitty_packages = bool(m) and m.group(1) == b"yes"
+        if not args.kitty_packages:
+            log("This ISO is from before the KittyLinux packages (phase 1): skipping the package check")
+        i, m = vm.expect([r"KITTY-TEST: install rc=(\d+)", DISK_ERROR], args.install_timeout)
         if i is None:
             log(f"The install didn't finish within {args.install_timeout} s.")
+            return False
+        if i == 1:
+            log("The VM's disk gave write errors: is the host disk full? (see install.log)")
             return False
         rc = int(m.group(1))
         vm.wait_exit(120)
@@ -244,6 +292,9 @@ def install(args, workdir, answers, url):
         return rc == 0
     finally:
         vm.close()
+
+
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)")
 
 
 def boot_and_check(args, workdir, answers):
@@ -300,7 +351,7 @@ def boot_and_check(args, workdir, answers):
         if osid != "kittylinux":
             failures.append(f"/etc/os-release says ID={osid or '?'}, not kittylinux")
         missing = [line for line in packages.splitlines() if "was not found" in line]
-        if missing or not packages:
+        if args.kitty_packages and (missing or not packages):
             failures.append("missing KittyLinux packages: " + "; ".join(missing or ["pacman -Q gave no output"]))
         if state not in ("running", "degraded"):
             failures.append(f"system state is '{state}'")
@@ -326,7 +377,8 @@ def main():
     p.add_argument("--memory", type=int, default=3072, help="MiB of RAM for the VM (default 3072)")
     p.add_argument("--cpus", type=int, default=max(2, min(4, (os.cpu_count() or 2) // 2)))
     p.add_argument("--disk-size", type=int, default=40, help="GiB (default 40)")
-    p.add_argument("--workdir", help="where to keep the disk and logs (default: a new folder under /tmp)")
+    p.add_argument("--workdir", help="where to keep the disk and logs (default: ~/.cache/kitty-vm-install/<time>). "
+                                     "Not /tmp: it is often in RAM and too small for the VM disk")
     p.add_argument("--install-timeout", type=int, default=5400, help="seconds (default 5400)")
     p.add_argument("--boot-timeout", type=int, default=600, help="seconds (default 600)")
     p.add_argument("--keep-disk", action="store_true", help="keep the VM disk afterwards")
@@ -343,9 +395,14 @@ def main():
         die(f"{args.iso} is not a file")
     args.iso = os.path.abspath(args.iso)
 
-    workdir = args.workdir or tempfile.mkdtemp(prefix="kitty-vm-install-")
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    workdir = args.workdir or os.path.join(cache, "kitty-vm-install", time.strftime("%Y%m%d-%H%M%S"))
     os.makedirs(workdir, exist_ok=True)
     workdir = os.path.abspath(workdir)
+    free_gib = shutil.disk_usage(workdir).free / 1024 ** 3
+    if free_gib < MIN_FREE_GIB:
+        die(f"only {free_gib:.1f} GiB free in {workdir}; the VM disk needs about {MIN_FREE_GIB} GiB. "
+            "Use --workdir on a bigger disk")
     serve_dir = os.path.join(workdir, "serve")
     os.makedirs(serve_dir, exist_ok=True)
     log(f"Work folder: {workdir}")
