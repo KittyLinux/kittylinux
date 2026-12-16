@@ -21,7 +21,8 @@ die() { echo "build-separate: $*" >&2; exit 1; }
 
 pacman -Syu --noconfirm --needed base-devel
 # shellcheck disable=SC1090,SC2154
-mapfile -t deps < <(source "$SRC/packages/$PKG/PKGBUILD" && printf '%s\n' "${makedepends[@]}" git)
+# Build tools, plus the run-time dependencies: makepkg checks that those are installed too
+mapfile -t deps < <(source "$SRC/packages/$PKG/PKGBUILD" && printf '%s\n' "${makedepends[@]}" "${depends[@]}" git)
 pacman -S --noconfirm --needed "${deps[@]}"
 
 id builder >/dev/null 2>&1 || useradd -m builder
