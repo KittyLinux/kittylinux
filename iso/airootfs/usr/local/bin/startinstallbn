@@ -469,8 +469,10 @@ desktop_packages() {
         i3)         echo xorg-server xorg-xinit i3-wm kitty dmenu dunst zenity ;;
         ssh-server) echo openssh ;;
     esac
-    # Every desktop: Firefox, LibreOffice, and what the graphical Welcome app needs
-    [[ $DESKTOP != ssh-server ]] && echo firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us python-gobject gtk4 libadwaita
+    # Every desktop: PipeWire for all audio (listed here so pacman never picks jack2 or pulseaudio
+    # when a package needs "a JACK/Pulse library"), Firefox, LibreOffice, and the Welcome app's needs
+    [[ $DESKTOP != ssh-server ]] && echo pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber \
+        firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us python-gobject gtk4 libadwaita
     return 0
 }
 

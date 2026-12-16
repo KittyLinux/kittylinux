@@ -237,6 +237,7 @@ pacstrap -K /mnt \
   kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools \
   limine efibootmgr btrfs-assistant \
   plasma-desktop kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm \
+  pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber \
   firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us \
   python-gobject gtk4 libadwaita
 ```
@@ -258,8 +259,11 @@ Change it to fit your computer:
 | Hyprland | `hyprland kitty waybar wofi dunst xdg-desktop-portal-hyprland polkit-kde-agent zenity` |
 | Sway | `sway kitty waybar wofi dunst xdg-desktop-portal-wlr polkit-kde-agent zenity` |
 | i3 | `xorg-server xorg-xinit i3-wm kitty dmenu dunst zenity` |
-| SSH server | `openssh`, and leave out the Firefox, LibreOffice and `python-gobject gtk4 libadwaita` lines |
+| SSH server | `openssh`, and leave out the PipeWire, Firefox, LibreOffice and `python-gobject gtk4 libadwaita` lines |
 
+- **Sound:** keep the `pipewire ...` line with every desktop. Listing `pipewire-jack` and
+  `pipewire-pulse` makes pacman use PipeWire when a package needs "a JACK or PulseAudio library";
+  otherwise it picks `jack2`, which later conflicts with PipeWire.
 - **Virtual machine:** add `virtualbox-guest-utils` (VirtualBox), `qemu-guest-agent spice-vdagent`
   (QEMU, GNOME Boxes, virt-manager) or `open-vm-tools` (VMware).
 

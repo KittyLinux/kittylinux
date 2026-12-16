@@ -176,7 +176,19 @@ If an update was interrupted (power cut, crash), pacman may refuse to run becaus
 
 ## Everyday problems
 
-### No sound
+### No sound, or "pipewire-jack and jack2 are in conflict"
+
+KittyLinux uses PipeWire for all sound. Systems installed from the first ISOs (2026.12.15 and
+2026.12.16) can have `jack2` instead of PipeWire's JACK part, which makes `kitty-suite -min` stop with
+this conflict. Newer `kitty-suite` versions swap it for you. To do it by hand, answer **y** when pacman
+asks to remove `jack2`:
+
+```
+sudo pacman -S pipewire-jack pipewire-pulse pipewire-alsa wireplumber
+```
+
+Then log out and back in. Programs that used `jack2` keep working: `pipewire-jack` provides the same
+JACK library. To check the sound system:
 
 ```
 systemctl --user status pipewire wireplumber

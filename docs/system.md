@@ -64,6 +64,12 @@ From `kittylinux-settings` (`/usr/lib/sysctl.d/70-kittylinux-settings.conf`):
 | `kernel.split_lock_mitigate` | 0 | Some games run much slower with split-lock mitigation |
 | `kernel.printk` | 3 3 3 3 | Fewer kernel messages over the boot splash |
 
+## Sound
+
+All sound goes through **PipeWire** with WirePlumber: normal apps, PulseAudio apps (`pipewire-pulse`),
+ALSA apps and JACK apps for music production (`pipewire-jack`). The installer installs all of them,
+so pacman never picks the older `jack2` or `pulseaudio`, which would conflict.
+
 ## Disks
 
 Each disk type gets the best I/O scheduler (`/usr/lib/udev/rules.d/60-kittylinux-ioschedulers.rules`):

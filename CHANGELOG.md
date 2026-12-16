@@ -42,6 +42,9 @@ Phase 2: KittyLinux's own packages.
 - The installer no longer writes Btrfs subvolume IDs into `/etc/fstab`. With them, a system rolled
   back to a snapshot would fail to start. `docs/troubleshooting.md` shows how to fix this on systems
   installed from the 2026.12.15 ISO while rolling back.
+- `kitty-suite -min` stopped with "pipewire-jack and jack2 are in conflict". The installer now
+  installs PipeWire (with its PulseAudio, ALSA and JACK parts) on every desktop, so `jack2` isn't
+  picked anymore, and `kitty-suite` replaces an existing `jack2` with `pipewire-jack`.
 - The ISO build stopped with "exists in filesystem" (images left in `iso/airootfs`). `build-iso.sh`
   now checks for such clashes first.
 

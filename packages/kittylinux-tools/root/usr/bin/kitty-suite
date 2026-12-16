@@ -108,8 +108,28 @@ install_paru() {
     rm -rf "$build"
 }
 
+# KittyLinux uses PipeWire for JACK too. jack2 conflicts with pipewire-jack, and pacman --noconfirm
+# answers "no" to removing it, so swap it here: remove jack2 without its dependents (they keep working,
+# pipewire-jack provides the same libjack), then install pipewire-jack. Put jack2 back if that fails.
+use_pipewire_jack() {
+    local old new
+    for old in jack2 lib32-jack2; do
+        new=${old/jack2/pipewire-jack}
+        pacman -Q "$old" &>/dev/null || continue
+        pacman -Si "$new" &>/dev/null || continue
+        step "Replacing $old with $new (JACK through PipeWire)"
+        pacman -Rdd --noconfirm "$old"
+        if ! pacman -S --noconfirm --asdeps "$new"; then
+            note "could not install $new, putting $old back"
+            pacman -S --noconfirm --asdeps "$old" || true
+            return 1
+        fi
+    done
+}
+
 suite_min() {
     step "Suite: minimal"
+    use_pipewire_jack || true
     install_pkgs base-devel git btop fastfetch neovim tmux bat eza fd ripgrep fzf zoxide unzip 7zip \
         pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber ananicy-cpp
     ensure_flathub
@@ -123,8 +143,9 @@ suite_gaming() {
     grep -q '^\[multilib\]' /etc/pacman.conf || die "[multilib] is not enabled in /etc/pacman.conf"
     run_hwd
     # Phase 1 stand-ins: wine for wine-kitty; Proton versions come from ProtonPlus (Flathub)
+    use_pipewire_jack || true
     install_pkgs steam lutris gamescope mangohud lib32-mangohud goverlay gamemode lib32-gamemode \
-        wine winetricks protontricks umu-launcher prismlauncher lib32-pipewire
+        wine winetricks protontricks umu-launcher prismlauncher lib32-pipewire lib32-pipewire-jack
     install_flatpaks org.vinegarhq.Sober org.vinegarhq.Vinegar com.vysp3r.ProtonPlus \
         com.usebottles.bottles com.heroicgameslauncher.hgl
     add_to_group gamemode
