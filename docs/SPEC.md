@@ -132,6 +132,10 @@ Logs to `/tmp/startinstallbn.log`.
    - Internet check (`ping -c1 geo.mirror.pkgbuild.com`). If it fails, offer `nmtui`.
    - Detect the CPU optimisation level (§2.3) and the microcode vendor.
    - `timedatectl set-ntp true`.
+   - **Install type** (`--menu`, interactive only; `--answers` always means guided):
+     - `guided`: **Guided install (recommended)**, the steps below.
+     - `advanced`: closes the installer and runs `kitty-handbook --start` (see §3.A.1).
+     - `extreme`: closes the installer and runs `kitty-handbook --extreme` (see §3.A.1).
 1. **Disk & partitioning**
    - Pick the target drive from `lsblk -dpno NAME,SIZE,MODEL` (excluding loop/rom devices).
    - Mode (`--radiolist`):
@@ -198,6 +202,24 @@ Logs to `/tmp/startinstallbn.log`.
     - *Save log to USB* (lists removable FAT/exFAT drives, copies the log + `lsblk`/`lspci` output)
     - *Drop to shell*
     - *Quit*
+
+### A.1 Advanced and extreme installs (by hand, on the live ISO)
+Installing by hand, deliberately hard, in the spirit of Gentoo's handbook. The guided installer stays
+the default and is unchanged by them. Both build the same system as the guided install's main path
+(UEFI, GPT, 1 GiB ESP at `/boot`, Btrfs subvolumes, optional LUKS2, Limine or systemd-boot).
+- **The KittyLinux Handbook**: `docs/handbook/*.md`, copied by `ci/build-iso.sh` to
+  `/usr/share/doc/kittylinux/handbook/` on the ISO. Chapters explain what and why; commands are given
+  only where a mistake is dangerous or the tool is obscure; every config file (fstab without
+  `genfstab`, locale, hosts, mkinitcpio hooks, sudoers, bootloader entries, pacman hook) is described,
+  not printed.
+- `kitty-handbook` (`/usr/local/bin`, ISO only): lists and pages the chapters (`bat`, or `less`).
+  `--start` prints the advanced intro. `--extreme` plays an ASCII animation of the KittyLinux cat
+  with "command prompt" typed text (difficulty, rules, "good luck"); any key skips it, and it's
+  static without a terminal. `kitty-handbook extreme` shows `extreme.md`, the goals only.
+- `kitty-check [--extreme] <stage>|all` (`/usr/local/bin`, ISO only): read-only checks of the new
+  system under `/mnt`, run from the live system: `disk mount packages fstab system initramfs users
+  services boot`. Prints `[ OK ]`, `[WARN]`, `[FAIL]` (ASCII: the console font has no symbols) with
+  the handbook chapter to read; `--extreme` prints only PASS or FAIL per stage. Exit 1 on any FAIL.
 
 ### B. `kitty-welcome` (first-boot popup, with a CLI fallback)
 `/usr/local/bin/kitty-welcome`
@@ -306,7 +328,7 @@ follow it. A beep plays at the boot menu to let blind users know it's ready.
   `iso_application="KittyLinux Live/Install"`.
 - `bootmodes=('bios.syslinux' 'uefi.systemd-boot')`.
 - `airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')`.
-- `file_permissions` sets `0:0:755` for `startinstallbn`, `kitty-suite`, `kitty-welcome`,
+- `file_permissions` sets `0:0:755` for `startinstallbn`, `kitty-handbook`, `kitty-check`, `kitty-suite`, `kitty-welcome`,
   `kitty-update`, `neofetch`.
 
 ---

@@ -5,7 +5,10 @@ installer (`startinstallbn`) makes, because these are the steps it runs. Follow 
 understand every step, change something the installer doesn't offer, or build an unusual setup.
 
 If you just want KittyLinux on your computer, use the normal [installer](install.md) instead. It
-checks your answers, and you can't mistype a disk name.
+checks your answers, and you can't mistype a disk name. Want it harder? The
+[KittyLinux Handbook](handbook/README.md) (the installer's **Advanced** choice) explains each step
+but leaves the commands and config files to you, and the [extreme install](handbook/extreme.md)
+gives you only the goals.
 
 > **Read every command before you run it.** Some of them erase disks. Back up anything you need first.
 

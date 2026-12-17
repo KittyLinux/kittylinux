@@ -41,6 +41,9 @@ rm -rf "$PROFILE"
 cp -a iso "$PROFILE"
 mkdir -p "$PROFILE/airootfs/opt/kittylinux/repo"
 cp -a "$REPO"/. "$PROFILE/airootfs/opt/kittylinux/repo/"
+# The KittyLinux Handbook (advanced and extreme installs: kitty-handbook, kitty-check)
+mkdir -p "$PROFILE/airootfs/usr/share/doc/kittylinux/handbook"
+cp docs/handbook/*.md "$PROFILE/airootfs/usr/share/doc/kittylinux/handbook/"
 sed -i "0,/^\[core\]/s##[kittylinux]\\nSigLevel = Optional TrustAll\\nServer = file://$REPO\\n\\n[core]#" \
     "$PROFILE/pacman.conf"
 

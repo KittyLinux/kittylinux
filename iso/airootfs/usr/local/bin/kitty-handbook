@@ -1,0 +1,261 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-handbook: reads the KittyLinux Handbook (advanced and extreme installs) on the live ISO.
+# The chapters are docs/handbook/*.md in the repository; ci/build-iso.sh copies them here.
+set -euo pipefail
+
+DIR=${KITTY_HANDBOOK_DIR:-/usr/share/doc/kittylinux/handbook}
+
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+    PINK=$'\e[38;2;255;95;175m' BLUE=$'\e[38;2;62;198;224m' BOLD=$'\e[1m' OFF=$'\e[0m'
+    GRAY=$'\e[37m' WHITE=$'\e[1;37m' GREEN=$'\e[32m' RED=$'\e[1;31m'
+else
+    PINK="" BLUE="" BOLD="" OFF="" GRAY="" WHITE="" GREEN="" RED=""
+fi
+
+usage() {
+    cat <<EOF
+Usage: kitty-handbook [CHAPTER]
+
+Reads the KittyLinux Handbook: installing KittyLinux by hand (advanced install).
+
+  (nothing)       List the chapters
+  CHAPTER         Read a chapter, by number (0 is the introduction)
+  extreme         Read the goals of the extreme install
+  --start         Show how the advanced install works, then the chapters
+  --extreme       Start the extreme install (an animation; any key skips it)
+  -h, --help      Show this help
+
+While reading: arrows or Space to scroll, / to search, q to quit.
+Check your work with kitty-check (kitty-check --help).
+EOF
+}
+
+# The title of a chapter file: its first line, without the leading "# "
+title() { local t; IFS= read -r t <"$1" || true; t=${t#\# }; echo "$t" | sed 's/^[0-9]*\. //'; }
+
+chapters() {
+    local f n
+    for f in "$DIR"/[0-9][0-9]-*.md; do
+        [[ -e $f ]] || continue
+        n=${f##*/}; n=$((10#${n%%-*}))
+        printf '  %s%2d%s  %s\n' "$BLUE" "$n" "$OFF" "$(title "$f")"
+    done
+}
+
+list() {
+    printf '%sThe KittyLinux Handbook%s (advanced install)\n\n' "$BOLD" "$OFF"
+    printf '  %s%2d%s  %s\n' "$BLUE" 0 "$OFF" "Introduction: how the advanced install works"
+    chapters
+    printf '\nRead one with: %skitty-handbook <number>%s\n' "$BLUE" "$OFF"
+}
+
+start() {
+    cat <<EOF
+
+${PINK}Advanced install${OFF}: you install KittyLinux yourself, one step at a time.
+Nothing is done for you: you partition, format, mount, install, and write every config file.
+
+  ${BOLD}Console 1${OFF} (Alt+F1)   do the work here
+  ${BOLD}Console 2${OFF} (Alt+F2)   log in as ${BLUE}root${OFF} (no password); read the handbook and run checks there
+
+  ${BLUE}kitty-handbook 0${OFF}      read the introduction first
+  ${BLUE}kitty-check <stage>${OFF}   check your work after each chapter (it never changes anything)
+
+Changed your mind? Run ${BLUE}startinstallbn${OFF} and pick the guided install.
+
+EOF
+    list
+}
+
+# ---------------------------------------------------------------- the extreme intro
+
+# Waits $1 seconds; any key skips the rest of the animation. Without a terminal there's no waiting.
+SKIP=0 TTY=0
+[[ -t 1 ]] && TTY=1
+[[ -t 0 && -t 1 ]] || SKIP=1
+pause() {
+    (( SKIP )) && return 0
+    if read -rsn1 -t "$1" _; then SKIP=1; fi
+}
+
+# One frame of the KittyLinux cat, into CAT (5 lines). Keywords, in any order after the eyes (^.^):
+#   walk1, walk2   legs mid-step        tail           tail up (otherwise it hangs down)
+#   wave1, wave2   right paw raised     say:TEXT       TEXT beside the face
+make_cat() {
+    local eyes=$1 legs='(___|___)' tail1='' tail2='  __/' paw2='' paw3='' arm=' /  |  \' say='' w
+    shift
+    for w in "$@"; do
+        case $w in
+            walk1) legs='(__/ \__)' ;;
+            walk2) legs='(__| |__)' ;;
+            tail)  tail1='  (' tail2='  _)' ;;
+            wave1) paw2='  /' arm=' /  |' ;;
+            wave2) paw3=' _/' arm=' /  |' ;;
+            say:*) say="    ${w#say:}" ;;
+        esac
+    done
+    CAT=('  /\_/\' " ( $eyes )$paw2$say" "  > ^ <$paw3$tail1" "$arm$tail2" "$legs")
+}
+
+# Draws the frame in CAT $1 columns from the left: from the top of a cleared screen ($2 rows down,
+# for jumping), or with "here" where the cursor is, ready to be drawn over by the next frame
+draw_cat() {
+    local x=$1 where=${2:-0} pad line
+    printf -v pad '%*s' "$x" ""
+    if [[ $where == here ]]; then
+        printf '%s' "$PINK"
+        for line in "${CAT[@]}"; do
+            (( TTY )) && printf '\e[2K'
+            printf '%s%s\n' "$pad" "$line"
+        done
+        printf '%s' "$OFF"
+        return
+    fi
+    (( TTY )) && printf '\e[H\e[J'
+    (( where > 0 )) && printf '\n%.0s' $(seq "$where")
+    printf '%s' "$PINK"
+    for line in "${CAT[@]}"; do printf '%s%s\n' "$pad" "$line"; done
+    printf '%s' "$OFF"
+}
+up5() { (( TTY )) && printf '\e[5A'; }   # back to the top of a cat drawn "here"
+
+# Types text one letter at a time, like an old command prompt
+typeout() {
+    local text=$1 i
+    if (( SKIP )); then printf '%s' "$text"; return; fi
+    for (( i = 0; i < ${#text}; i++ )); do
+        printf '%s' "${text:i:1}"
+        pause 0.02
+    done
+}
+
+# "Name....... OK", with the dots typed slowly
+step() {
+    typeout "$1"
+    local i
+    for (( i = ${#1}; i < 28; i++ )); do printf '.'; pause 0.03; done
+    printf ' %sOK%s\n' "$GREEN" "$GRAY"
+    pause 0.2
+}
+
+extreme() {
+    local x i eyes legs
+    if (( TTY )); then
+        # The cat walks in from the right, step by step, tail swinging
+        for (( x = 60, i = 0; x >= 30; x -= 2, i++ )); do
+            if (( i % 2 )); then legs=walk1; else legs=walk2; fi
+            if (( i % 4 < 2 )); then make_cat 'o.o' "$legs" tail; else make_cat 'o.o' "$legs"; fi
+            draw_cat "$x" 2
+            pause 0.09
+        done
+        # stops, looks around, wags its tail
+        for eyes in '^.^' '-.-' '^.^' 'o.o' '^.^'; do make_cat "$eyes"; draw_cat 30 2; pause 0.3; done
+        for i in 1 2 3 4; do
+            if (( i % 2 )); then make_cat '^.^' tail; else make_cat '^.^'; fi
+            draw_cat 30 2; pause 0.25
+        done
+        # jumps twice
+        for i in 1 2; do
+            for x in 1 0 1 2; do make_cat '^o^' tail; draw_cat 30 "$x"; pause 0.12; done
+        done
+        # walks on to the left
+        for (( x = 30, i = 0; x >= 4; x -= 2, i++ )); do
+            if (( i % 2 )); then legs=walk1; else legs=walk2; fi
+            make_cat '^.^' "$legs" tail
+            draw_cat "$x" 2
+            pause 0.08
+        done
+        # and sees what you picked
+        for eyes in '^.^' '-.-' '^.^'; do make_cat "$eyes"; draw_cat 4 2; pause 0.35; done
+    fi
+    make_cat 'O.O'
+    draw_cat 4 0
+
+    printf '\n%s' "$GRAY"
+    typeout "KittyDOS [Version 2026.12]"; printf '\n\n'
+    printf '%sC:\\KITTY>%s ' "$WHITE" "$GRAY"
+    typeout "start extreme-install"; printf '\n'
+    pause 0.4
+    step "Checking your courage"
+    step "Taking away the handbook"
+    step "Taking away the hints"
+    step "Hiding the answers"
+    step "Hiding the cat food"
+    printf '\n'
+    typeout "  DIFFICULTY   Guided    [#.........]   1/10"; printf '\n'
+    typeout "               Advanced  [######....]   6/10"; printf '\n'
+    printf '%s' "$RED"
+    typeout "               EXTREME   [##########]  11/10"; printf '%s\n\n' "$GRAY"
+    typeout "  You get a list of goals. Nothing else."; printf '\n'
+    typeout "  kitty-check --extreme says PASS or FAIL. Never why."; printf '\n'
+    typeout "  No handbook, no genfstab, no installer. Man pages and the Arch Wiki only."; printf '\n\n'
+    pause 1.5
+
+    if (( TTY )); then
+        # The cat comes back, waves, and wishes you luck
+        printf '\n\n\n\n\n'; up5
+        for (( x = 50, i = 0; x >= 10; x -= 2, i++ )); do
+            if (( i % 2 )); then legs=walk1; else legs=walk2; fi
+            make_cat '^.^' "$legs" tail
+            draw_cat "$x" here; up5
+            pause 0.08
+        done
+        for i in 1 2 3 4 5 6; do
+            if (( i % 2 )); then make_cat '^.^' wave1 tail; else make_cat '^.^' wave2; fi
+            draw_cat 10 here; up5
+            pause 0.25
+        done
+        make_cat '^.^'
+        draw_cat 10 here
+        printf '\e[4A\r\e[22C%s' "$PINK"   # beside the face: say it letter by letter
+        typeout '"good luck."'
+        printf '%s\e[4B\r' "$OFF"
+        pause 0.6
+        for eyes in '-.-' '^.^' '-.-' '^.^'; do make_cat "$eyes" 'say:"good luck."'; up5; draw_cat 10 here; pause 0.3; done
+    else
+        make_cat '^.^' 'say:"good luck."'
+        draw_cat 10 here
+    fi
+    printf '\n%sGOOD LUCK.%s\n\n' "$RED" "$OFF"
+    printf '  The goals:            %skitty-handbook extreme%s\n' "$BLUE" "$OFF"
+    printf '  Check a stage:        %skitty-check --extreme <stage>%s   (disk mount packages fstab system\n' "$BLUE" "$OFF"
+    printf '                        initramfs users services boot, or all)\n'
+    printf '  A second console:     Alt+F2, log in as %sroot%s (no password)\n' "$BLUE" "$OFF"
+    printf '  Changed your mind?    %sstartinstallbn%s\n\n' "$BLUE" "$OFF"
+}
+
+show() {
+    local file=$1
+    if command -v bat >/dev/null; then
+        bat --paging=always --style=plain --language=md "$file"
+    else
+        less -R "$file"
+    fi
+}
+
+main() {
+    [[ -d $DIR ]] || { echo "kitty-handbook: the handbook isn't on this system ($DIR)" >&2; exit 1; }
+    case "${1:-}" in
+        "") list ;;
+        --start) start ;;
+        --extreme) extreme ;;
+        extreme) show "$DIR/extreme.md" ;;
+        -h|--help) usage ;;
+        *[!0-9]*) usage >&2; exit 2 ;;
+        *)
+            local n=$((10#$1)) file
+            if (( n == 0 )); then
+                file=$DIR/README.md
+            else
+                file=$(compgen -G "$DIR/$(printf '%02d' "$n")-*.md" | head -n1 || true)
+            fi
+            [[ -n $file && -f $file ]] || { echo "kitty-handbook: there's no chapter $n" >&2; list >&2; exit 1; }
+            show "$file"
+            ;;
+    esac
+}
+
+main "$@"

@@ -9,6 +9,7 @@
 Welcome to [38;2;255;95;175mKitty[38;2;62;198;224mLinux[0m!
 
 To install, run: [38;2;62;198;224mstartinstallbn[0m
+Want it hard? Pick Advanced or Extreme there, or run [38;2;62;198;224mkitty-handbook[0m
 
 No internet? Ethernet connects automatically.
 For Wi-Fi, run [38;2;62;198;224miwctl[0m, then: station wlan0 connect "<network name>"

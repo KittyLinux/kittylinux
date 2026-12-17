@@ -104,7 +104,15 @@ startinstallbn
 Use the arrow keys to move, **Space** to select and **Enter** to confirm. **Nothing is written to the
 disk until the summary at the end**, so you can quit at any time before that with **Esc**.
 
-The installer asks these questions:
+First it asks **how** you want to install:
+
+| Choice | What happens |
+|---|---|
+| **Guided install** (recommended) | The installer asks the questions below and does everything. |
+| **Advanced** | The installer closes, and you install by hand with the [KittyLinux Handbook](handbook/README.md), which explains every step. `kitty-check` checks your work. |
+| **Extreme** | The same, but with only a [list of goals](handbook/extreme.md): no explanations, and `kitty-check --extreme` only says PASS or FAIL. Good luck. |
+
+The rest of this page is about the guided install, which asks these questions:
 
 ### Disk
 

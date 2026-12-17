@@ -225,6 +225,7 @@ Welcome! This installer puts KittyLinux on your computer.\n\n\
 Use the arrow keys to move, Space to select and Enter to confirm.\n\
 Nothing is written to disk until the summary screen, where you confirm everything.\n\n\
 Early version (phase 2): Arch Linux packages plus KittyLinux's own." 22 72 || quit_prompt
+        step_install_type
     fi
 
     if [[ -d /sys/firmware/efi/efivars ]]; then
@@ -240,6 +241,36 @@ Early version (phase 2): Arch Linux packages plus KittyLinux's own." 22 72 || qu
     VIRT=${VIRT:-none}
     timedatectl set-ntp true >>"$LOG" 2>&1 || true
     echo "UEFI=$UEFI CPU_LEVEL=$CPU_LEVEL UCODE=$UCODE VIRT=$VIRT" >>"$LOG"
+}
+
+# Guided (this installer), or by hand: the advanced install (the handbook) or the extreme install
+# (goals only). Those two only leave the installer for a shell; nothing is written to disk here.
+step_install_type() {
+    local choice=""
+    while true; do
+        choice=$(d --title "How do you want to install?" --default-item guided --menu \
+"The guided install does everything for you.\n\
+The other two are by hand, on the command line, and they are meant to be hard." 14 72 3 \
+            guided   "Guided install (recommended)" \
+            advanced "Advanced: by hand, with the KittyLinux Handbook" \
+            extreme  "Extreme: by hand, goals only, no help") || { quit_prompt; continue; }
+        case $choice in
+            guided) return 0 ;;
+            advanced|extreme)
+                if ! command -v kitty-handbook >/dev/null; then
+                    msg "Not on this ISO" "This ISO doesn't have the KittyLinux Handbook. Use the guided install."
+                    continue
+                fi
+                d --title "${choice^} install" --defaultno --yesno \
+"You'll install KittyLinux by hand, on the command line.\n\n\
+This installer closes, and nothing has been written to disk.\n\
+You can come back any time: run startinstallbn.\n\nContinue?" 12 64 || continue
+                clear
+                echo "startinstallbn: chose the $choice install" >>"$LOG"
+                if [[ $choice == advanced ]]; then exec kitty-handbook --start; else exec kitty-handbook --extreme; fi
+                ;;
+        esac
+    done
 }
 
 # ---------------------------------------------------------------- step 1: disk

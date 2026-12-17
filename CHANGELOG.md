@@ -13,6 +13,20 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+### Added
+
+- Two ways to install by hand, chosen on `startinstallbn`'s first screen (the guided install stays
+  the default, and `--answers` installs are unchanged):
+  - **Advanced**: the [KittyLinux Handbook](docs/handbook/README.md), eleven chapters in the spirit of
+    Gentoo's handbook. They explain every step; you partition, format, mount, install and write
+    every config file yourself (fstab without `genfstab`, locale, mkinitcpio hooks, sudoers, Limine
+    or systemd-boot). `kitty-handbook` reads it on the ISO.
+  - **Extreme**: only a [list of goals](docs/handbook/extreme.md). It starts with an animation of
+    the KittyLinux cat and a command-prompt style "good luck".
+- `kitty-check <stage>` on the ISO checks a hand-made install (disk, mounts, packages, fstab,
+  system, initramfs, users, services, boot) without changing anything, and says which chapter to
+  read. `--extreme` only says PASS or FAIL.
+
 ## [2026.12.17] - 2026-12-17
 
 Phase 4 starts: KittyLinux's own kernel, and snapshot boot entries for Limine.

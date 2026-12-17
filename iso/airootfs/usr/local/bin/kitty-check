@@ -1,0 +1,939 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# kitty-check: checks an advanced or extreme install (see kitty-handbook) one stage at a time, and says what's
+# right, what's missing and which chapter explains it. It only reads: it never changes anything.
+set -uo pipefail
+
+VERSION=1.0
+ROOT=/mnt
+STAGES=(disk mount packages fstab system initramfs users services boot)
+KERNELS=(linux linux-zen linux-lts linux-hardened linux-kitty)
+ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+LINUX_TYPES=(0fc63daf-8483-4772-8e79-3d69d8477de4 4f68bce3-e8cd-4db1-96e7-fbcaf984b709)
+
+FAILS=0 WARNS=0
+
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+    RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BLUE=$'\e[38;2;62;198;224m' BOLD=$'\e[1m' DIM=$'\e[2m' OFF=$'\e[0m'
+else
+    RED="" GREEN="" YELLOW="" BLUE="" BOLD="" DIM="" OFF=""
+fi
+
+# Plain ASCII marks: the live system's text console has no font for symbols like check marks
+ok()   { printf '  %s[ OK ]%s %s\n' "$GREEN" "$OFF" "$*"; }
+bad()  { printf '  %s[FAIL]%s %s\n' "$RED" "$OFF" "$*"; FAILS=$((FAILS + 1)); }
+warn() { printf '  %s[WARN]%s %s\n' "$YELLOW" "$OFF" "$*"; WARNS=$((WARNS + 1)); }
+hint() { printf '         %s%s%s\n' "$DIM" "$*" "$OFF"; }
+section() { # section "Title" chapter
+    printf '\n%s%s%s  %s(chapter %s: kitty-handbook %s)%s\n' "$BOLD" "$1" "$OFF" "$DIM" "$2" "$2" "$OFF"
+}
+
+# Extreme mode: each stage only says PASS or FAIL, never what or why
+EXTREME=0
+run_stage() { # run_stage stage [args]
+    local stage=$1 before=$FAILS
+    shift
+    if (( EXTREME )); then
+        "check_$stage" "$@" >/dev/null
+        if (( FAILS > before )); then printf '  %-10s %sFAIL%s\n' "$stage" "$RED" "$OFF"
+        else printf '  %-10s %sPASS%s\n' "$stage" "$GREEN" "$OFF"
+        fi
+    else
+        "check_$stage" "$@"
+    fi
+}
+
+usage() {
+    cat <<EOF
+Usage: kitty-check [--root DIR] STAGE [DISK]
+
+Checks an advanced or extreme KittyLinux install (see kitty-handbook). It only reads, and changes nothing.
+Run it on the live system, not inside arch-chroot.
+
+Stages, in the order of the handbook:
+  disk        2   GPT partition table, EFI system partition, KittyLinux partition, LUKS
+  mount       3   Btrfs subvolumes and the EFI partition mounted under /mnt
+  packages    4   the packages a KittyLinux system needs
+  fstab       5   /etc/fstab matches what's mounted
+  system      6   pacman.conf, time zone, locale, keyboard, host name
+  initramfs   7   mkinitcpio hooks and images
+  users       8   root, your account, sudo
+  services    9   snapshots, services, firewall, login screen
+  boot        10  bootloader, boot entry, kernel command line
+  all             every stage
+
+  DISK        (disk stage only) the disk to check, when there's more than one candidate
+  --root DIR  the new system's root (default: /mnt)
+  --extreme   only say PASS or FAIL for each stage (extreme install: no hints)
+
+Exit status: 0 if nothing failed (warnings allowed), 1 if something failed.
+EOF
+}
+
+# ---------------------------------------------------------------- helpers
+
+# The live path of a path in the new system
+at() { if [[ $1 == / ]]; then echo "$ROOT"; else echo "$ROOT$1"; fi; }
+# Column COL of the file system mounted exactly at new-system path $2 (empty if none)
+mnt() { findmnt -rn -M "$(at "$2")" -o "$1" 2>/dev/null | head -n1; }
+mounted() { findmnt -rn -M "$(at "$1")" >/dev/null 2>&1; }
+installed() { pacman --dbpath "$ROOT/var/lib/pacman" -Qq "$1" >/dev/null 2>&1; }
+has() { local x=$1; shift; local e; for e in "$@"; do [[ $e == "$x" ]] && return 0; done; return 1; }
+# Lines of a file without comments and blank lines
+content() { sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$1" 2>/dev/null; }
+
+# Facts about the mounted new system, filled by detect
+ROOT_SRC="" ROOT_UUID="" ENCRYPTED=0 LUKS_PART="" LUKS_UUID="" MAPPER_NAME="" ROOT_PART="" DISK=""
+ESP_SRC=""
+detect() {
+    ROOT_SRC=$(findmnt -rnv -M "$ROOT" -o SOURCE 2>/dev/null | head -n1)
+    [[ -n $ROOT_SRC ]] || return 0
+    ROOT_UUID=$(mnt UUID /)
+    if [[ $(lsblk -rndo TYPE "$ROOT_SRC" 2>/dev/null) == crypt ]]; then
+        ENCRYPTED=1
+        MAPPER_NAME=${ROOT_SRC#/dev/mapper/}
+        LUKS_PART=$(lsblk -rnspo NAME,TYPE "$ROOT_SRC" 2>/dev/null | awk '$2 == "part" { print $1; exit }')
+        LUKS_UUID=$(lsblk -rndo UUID "$LUKS_PART" 2>/dev/null)
+        ROOT_PART=$LUKS_PART
+    else
+        ROOT_PART=$ROOT_SRC
+    fi
+    DISK=$(lsblk -rndpo PKNAME "$ROOT_PART" 2>/dev/null)
+    ESP_SRC=$(findmnt -rnv -M "$ROOT/boot" -o SOURCE 2>/dev/null | head -n1)
+}
+
+need_root_mounted() {
+    if [[ -z $ROOT_SRC ]]; then
+        bad "Nothing is mounted at $ROOT"
+        hint "Mount the new system first (chapter 3), then check again."
+        return 1
+    fi
+}
+
+# The disk the live system runs from, so it's never taken for the target
+live_disk() {
+    local src
+    src=$(findmnt -rnv -o SOURCE /run/archiso/bootmnt 2>/dev/null | head -n1)
+    [[ -n $src ]] && lsblk -rndpo PKNAME "$src" 2>/dev/null
+}
+
+# ---------------------------------------------------------------- 2. disk
+
+check_disk() {
+    section "Disk" 2
+    if [[ -d /sys/firmware/efi ]]; then
+        ok "The computer started in UEFI mode"
+    else
+        bad "The computer started in BIOS mode: the advanced and extreme installs need UEFI"
+        hint "Restart and pick the USB stick's UEFI entry in the boot menu (chapter 1)."
+    fi
+
+    local disk=${1:-$DISK} live d cands=()
+    if [[ -z $disk ]]; then
+        live=$(live_disk)
+        while read -r d; do
+            [[ $d == "$live" ]] && continue
+            [[ $(lsblk -rndo PTTYPE "$d") == gpt ]] || continue
+            lsblk -rnpo PARTTYPE "$d" | grep -qix "$ESP_TYPE" && cands+=("$d")
+        done < <(lsblk -rndpo NAME,TYPE | awk '$2 == "disk" { print $1 }')
+        if (( ${#cands[@]} == 0 )); then
+            bad "No disk has a GPT partition table with an EFI system partition"
+            hint "Partition your disk (chapter 2). If you did: kitty-check disk /dev/<disk>"
+            return
+        elif (( ${#cands[@]} > 1 )); then
+            warn "More than one disk has an EFI system partition: ${cands[*]}"
+            hint "Checking ${cands[0]}. Name the disk to check another: kitty-check disk /dev/<disk>"
+        fi
+        disk=${cands[0]}
+    fi
+    [[ -b $disk ]] || { bad "$disk isn't a disk"; return; }
+    local model
+    model=$(lsblk -rndo MODEL "$disk" | sed 's/\\x20/ /g')
+    echo "  Disk: $disk ($(lsblk -rndo SIZE "$disk")${model:+, $model})"
+
+    if [[ $(lsblk -rndo PTTYPE "$disk") == gpt ]]; then
+        ok "GPT partition table"
+    else
+        bad "The partition table isn't GPT (it's '$(lsblk -rndo PTTYPE "$disk")')"
+        hint "In fdisk, g makes a new GPT table (chapter 2)."
+    fi
+
+    local part type size esp="" linux="" n=0
+    while read -r part; do
+        n=$((n + 1))
+        type=$(lsblk -rndo PARTTYPE "$part" | tr '[:upper:]' '[:lower:]')
+        if [[ $type == "$ESP_TYPE" && -z $esp ]]; then esp=$part
+        elif has "$type" "${LINUX_TYPES[@]}" && [[ -z $linux ]]; then linux=$part
+        fi
+    done < <(lsblk -rnpo NAME,TYPE "$disk" | awk '$2 == "part" { print $1 }')
+
+    if [[ -n $esp ]]; then
+        size=$(lsblk -rndbo SIZE "$esp")
+        if (( size >= 900 * 1024 * 1024 )); then
+            ok "EFI system partition: $esp ($(lsblk -rndo SIZE "$esp"))"
+        elif (( size >= 300 * 1024 * 1024 )); then
+            warn "EFI system partition $esp is only $(lsblk -rndo SIZE "$esp")"
+            hint "It works, but there's room for only one or two kernels. The handbook uses 1 GiB."
+        else
+            bad "EFI system partition $esp is too small ($(lsblk -rndo SIZE "$esp")): it needs at least 300 MiB"
+        fi
+    else
+        bad "No partition of type 'EFI System'"
+        hint "Without that type, the firmware won't look for a bootloader on it. fdisk: t, then 'uefi'."
+    fi
+
+    if [[ -n $linux ]]; then
+        ok "KittyLinux partition: $linux ($(lsblk -rndo SIZE "$linux"))"
+    else
+        bad "No partition of type 'Linux filesystem' (or 'Linux root (x86-64)')"
+        hint "fdisk: t, then 'linux'. $n partition(s) found on $disk."
+        return
+    fi
+    (( n > 2 )) && warn "$disk has $n partitions; the handbook makes 2. Fine if you meant to."
+
+    if [[ $(lsblk -rndo FSTYPE "$linux") == crypto_LUKS ]]; then
+        if cryptsetup luksDump "$linux" 2>/dev/null | grep -q '^Version:[[:space:]]*2'; then
+            ok "$linux is encrypted (LUKS2)"
+        else
+            warn "$linux is encrypted, but with LUKS version 1"
+            hint "systemd unlocks LUKS1 too, but the handbook uses --type luks2."
+        fi
+        local opened
+        opened=$(lsblk -rnpo NAME,TYPE "$linux" | awk '$2 == "crypt" { print $1; exit }')
+        if [[ $opened == /dev/mapper/cryptroot ]]; then
+            ok "It's unlocked as /dev/mapper/cryptroot"
+        elif [[ -n $opened ]]; then
+            warn "It's unlocked as $opened; the handbook calls it cryptroot"
+            hint "Fine, as long as you use that name everywhere (fstab, command line)."
+        else
+            warn "It's locked. Unlock it with: cryptsetup open $linux cryptroot"
+        fi
+    fi
+}
+
+# ---------------------------------------------------------------- 3. mount
+
+SUBVOLS=("/:@" "/home:@home" "/.snapshots:@snapshots" "/var/log:@var_log" "/var/cache/pacman/pkg:@var_cache_pkg")
+
+check_mount() {
+    section "Mounts" 3
+    need_root_mounted || return
+    local fsroot opts entry path sv
+    if [[ $(mnt FSTYPE /) != btrfs ]]; then
+        bad "$ROOT is $(mnt FSTYPE /), not Btrfs"
+        return
+    fi
+    for entry in "${SUBVOLS[@]}"; do
+        path=${entry%%:*} sv=${entry#*:}
+        if ! mounted "$path"; then
+            bad "$(at "$path") isn't mounted (it should be the subvolume $sv)"
+            continue
+        fi
+        fsroot=$(mnt FSROOT "$path") opts=$(mnt OPTIONS "$path")
+        if [[ $(mnt FSTYPE "$path") != btrfs || $(mnt UUID "$path") != "$ROOT_UUID" ]]; then
+            bad "$(at "$path") isn't on the same Btrfs file system as $ROOT"
+        elif [[ $fsroot != "/$sv" ]]; then
+            bad "$(at "$path") is the subvolume '${fsroot#/}', not $sv"
+            hint "Mount it with -o ...,subvol=$sv"
+        elif [[ ,$opts, != *,compress=zstd* ]]; then
+            warn "$(at "$path") is $sv, but without compress=zstd:3"
+        else
+            ok "$(at "$path") is $sv"
+        fi
+        [[ ,$opts, == *,noatime,* ]] || warn "$(at "$path") is mounted without noatime"
+    done
+
+    if ! mounted /boot; then
+        bad "$ROOT/boot isn't mounted (it should be the EFI system partition)"
+        return
+    fi
+    if [[ $(mnt FSTYPE /boot) != vfat ]]; then
+        bad "$ROOT/boot is $(mnt FSTYPE /boot), not FAT32 (vfat)"
+        hint "UEFI firmware only reads FAT. Format the EFI partition with mkfs.fat -F 32 (chapter 3)."
+    elif [[ $(lsblk -rndo PARTTYPE "$ESP_SRC" | tr '[:upper:]' '[:lower:]') != "$ESP_TYPE" ]]; then
+        bad "$ROOT/boot is $ESP_SRC, which isn't an 'EFI System' partition"
+    else
+        ok "$ROOT/boot is the EFI system partition $ESP_SRC (FAT32)"
+    fi
+    opts=$(mnt OPTIONS /boot)
+    if [[ ,$opts, == *,fmask=0077,* && ,$opts, == *,dmask=0077,* ]]; then
+        ok "$ROOT/boot is readable by root only (umask=0077)"
+    else
+        warn "$ROOT/boot is readable by every user: mount it with -o umask=0077"
+    fi
+}
+
+# ---------------------------------------------------------------- 4. packages
+
+check_packages() {
+    section "Packages" 4
+    need_root_mounted || return
+    if [[ ! -d $ROOT/var/lib/pacman/local ]] || ! installed base; then
+        bad "The base system isn't installed in $ROOT"
+        hint "pacstrap -K $ROOT base ... (chapter 4)"
+        return
+    fi
+    ok "base"
+
+    local k kernels=()
+    for k in "${KERNELS[@]}"; do installed "$k" && kernels+=("$k"); done
+    if (( ${#kernels[@]} == 0 )); then
+        bad "No kernel (linux-zen, linux, linux-lts...)"
+    else
+        ok "Kernel: ${kernels[*]}"
+        for k in "${kernels[@]}"; do
+            installed "$k-headers" || warn "$k-headers is missing: drivers like NVIDIA's can't be built"
+        done
+    fi
+    installed mkinitcpio && ok "mkinitcpio" || bad "mkinitcpio is missing: nothing can build the initramfs"
+
+    local p
+    for p in btrfs-progs kittylinux-branding kittylinux-settings kittylinux-tools; do
+        installed "$p" && ok "$p" || bad "$p is missing"
+    done
+    (( ENCRYPTED )) && { installed cryptsetup && ok "cryptsetup" || bad "cryptsetup is missing: the system can't unlock its disk"; }
+
+    case $(awk -F': ' '/^vendor_id/ { print $2; exit }' /proc/cpuinfo) in
+        AuthenticAMD) installed amd-ucode && ok "amd-ucode" || warn "amd-ucode is missing (CPU fixes for your AMD CPU)" ;;
+        GenuineIntel) installed intel-ucode && ok "intel-ucode" || warn "intel-ucode is missing (CPU fixes for your Intel CPU)" ;;
+    esac
+
+    if installed networkmanager; then ok "networkmanager"
+    else warn "networkmanager is missing: no internet after the reboot, unless you set up another way"
+    fi
+
+    for p in linux-firmware dosfstools sudo kittylinux-ananicy-rules khwd kittylinux-mirrorlist kittylinux-keyring \
+             zram-generator snapper plymouth ufw; do
+        installed "$p" || warn "$p is missing"
+    done
+    if installed nano || installed vim || installed neovim || installed vi; then ok "A text editor"
+    else warn "No text editor (nano, vim, neovim): you'll need one in chapter 6"
+    fi
+    if installed limine; then ok "limine"
+    elif ! installed efibootmgr; then warn "No bootloader package: limine (and efibootmgr), or efibootmgr for systemd-boot"
+    fi
+    for p in limine-mkinitcpio-hook limine-snapper-sync; do
+        installed "$p" && warn "$p writes the Limine menu for you: that's the guided installer's way, not the advanced install"
+    done
+}
+
+# ---------------------------------------------------------------- 5. fstab
+
+check_fstab() {
+    section "fstab" 5
+    need_root_mounted || return
+    local fstab=$ROOT/etc/fstab
+    if [[ ! -s $fstab ]] || [[ -z $(content "$fstab") ]]; then
+        bad "$fstab is missing or has no entries"
+        return
+    fi
+    if grep -v '^[[:space:]]*#' "$fstab" | grep -q 'subvolid='; then
+        bad "fstab uses subvolid=: after a snapshot rollback, @ gets a new id and won't be found"
+        hint "Use subvol=/@ (by name) only."
+    fi
+
+    # Every line, as "what where type options pass"
+    local -A f_what f_type f_opts f_pass
+    local what where type opts pass lineno=0
+    while read -r what where type opts _ pass; do
+        lineno=$((lineno + 1))
+        [[ -z $what || $what == \#* ]] && continue
+        if [[ -z $opts ]]; then
+            bad "fstab line $lineno has fewer than 4 fields: $what $where $type"
+            continue
+        fi
+        where=${where%/}; where=${where:-/}
+        f_what[$where]=$what f_type[$where]=$type f_opts[$where]=$opts f_pass[$where]=${pass:-0}
+    done <"$fstab"
+
+    # Compare with every block-device mount under $ROOT (not the ones arch-chroot adds)
+    local target rel src fstype fsroot uuid dev seen=()
+    while read -r target src fstype fsroot uuid; do
+        [[ $src == /dev/* ]] || continue
+        rel=${target#"$ROOT"}; rel=${rel:-/}
+        seen+=("$rel")
+        if [[ -z ${f_what[$rel]:-} ]]; then
+            bad "No fstab line for $rel (mounted from $src)"
+            continue
+        fi
+        what=${f_what[$rel]}
+        case $what in
+            UUID=*) dev=$(blkid -U "${what#UUID=}" 2>/dev/null) ;;
+            LABEL=*) dev=$(blkid -L "${what#LABEL=}" 2>/dev/null); warn "$rel is mounted by label; a UUID is safer" ;;
+            PARTUUID=*) dev=$(blkid -t "$what" -o device 2>/dev/null | head -n1) ;;
+            /dev/*) dev=$what; warn "$rel is mounted by device name ($what): names can change, use UUID=" ;;
+            *) dev="" ;;
+        esac
+        if [[ -z $dev ]]; then
+            bad "$rel: '$what' doesn't match any file system"
+            hint "Check the UUID with: blkid -s UUID -o value $src"
+            continue
+        fi
+        if [[ $(lsblk -rndo UUID "$dev" 2>/dev/null) != "$uuid" ]]; then
+            bad "$rel: fstab says $what, but the file system mounted there has UUID=$uuid"
+            continue
+        fi
+        if [[ ${f_type[$rel]} != "$fstype" ]]; then
+            bad "$rel: fstab says type ${f_type[$rel]}, but it's $fstype"
+            continue
+        fi
+        if [[ $fstype == btrfs ]]; then
+            opts=,${f_opts[$rel]},
+            if [[ $opts != *,subvol=${fsroot},* && $opts != *,subvol=${fsroot#/},* ]]; then
+                bad "$rel: the options need subvol=$fsroot (it's that subvolume that's mounted there)"
+                continue
+            fi
+            [[ $opts == *,compress=zstd* ]] || warn "$rel: no compress=zstd:3 in the options"
+            [[ ${f_pass[$rel]} == 0 ]] || warn "$rel: Btrfs isn't checked at start-up, so its last field (pass) should be 0"
+        fi
+        ok "$rel"
+    done < <(findmnt -rn -R -o TARGET,SOURCE,FSTYPE,FSROOT,UUID "$ROOT" 2>/dev/null)
+
+    for rel in "${!f_what[@]}"; do
+        [[ ${f_type[$rel]} == swap ]] && continue
+        has "$rel" "${seen[@]}" || warn "fstab mounts $rel, which isn't mounted under $ROOT now: check that line"
+    done
+}
+
+# ---------------------------------------------------------------- 6. system
+
+check_system() {
+    section "System" 6
+    need_root_mounted || return
+    local conf=$ROOT/etc/pacman.conf
+    if grep -q '^[^#]*file:///opt/kittylinux' "$conf" 2>/dev/null; then
+        bad "The new system's pacman.conf uses the ISO's /opt/kittylinux/repo: every update would fail"
+        hint "Copy /usr/share/kittylinux/installer/pacman.conf to $conf again (chapter 6)."
+    elif ! grep -q '^\[multilib\]' "$conf" 2>/dev/null; then
+        warn "The new system's pacman.conf isn't KittyLinux's (no [multilib], which Steam needs)"
+    else
+        ok "pacman.conf"
+    fi
+    local kl core
+    kl=$(grep -n '^\[kittylinux\]' "$conf" 2>/dev/null | head -n1 | cut -d: -f1)
+    core=$(grep -n '^\[core\]' "$conf" 2>/dev/null | head -n1 | cut -d: -f1)
+    if [[ -z $kl ]]; then
+        warn "No [kittylinux] section: KittyLinux's own packages won't get updates"
+    elif [[ -n $core ]] && (( kl > core )); then
+        warn "[kittylinux] comes after [core]: it must come first to win over Arch's packages of the same name"
+    elif sed -n "$kl,\$p" "$conf" | sed -n '2,/^\[/p' | grep -q '^Include[[:space:]]*=[[:space:]]*/etc/pacman.d/kittylinux-mirrorlist'; then
+        ok "[kittylinux] online repository"
+    else
+        warn "The [kittylinux] section doesn't include /etc/pacman.d/kittylinux-mirrorlist"
+    fi
+    if installed kittylinux-keyring && [[ -d $ROOT/etc/pacman.d/gnupg ]]; then
+        local fpr
+        fpr=$(cut -d: -f1 "$ROOT/usr/share/pacman/keyrings/kittylinux-trusted" 2>/dev/null | head -n1)
+        if [[ -n $fpr ]] && ! gpg --homedir "$ROOT/etc/pacman.d/gnupg" --batch --lock-never --no-auto-check-trustdb \
+                --no-permission-warning --list-keys "$fpr" >/dev/null 2>&1; then
+            warn "The KittyLinux key isn't in the new system's keyring: run pacman-key --populate kittylinux (in the chroot)"
+        fi
+    fi
+
+    local link
+    if [[ -L $ROOT/etc/localtime ]]; then
+        link=$(readlink "$ROOT/etc/localtime")
+        [[ $link == /* ]] || link=/etc/$link
+        if [[ $link == /usr/share/zoneinfo/* && -f $ROOT$link ]]; then ok "Time zone: ${link#/usr/share/zoneinfo/}"
+        else bad "/etc/localtime points to $link, which isn't a time zone file"
+        fi
+    else
+        bad "/etc/localtime isn't a link to a time zone"
+    fi
+    [[ -f $ROOT/etc/adjtime ]] || warn "/etc/adjtime is missing: run hwclock --systohc"
+
+    local lang gen archive=$ROOT/usr/lib/locale/locale-archive norm
+    lang=$(sed -n 's/^LANG=//p' "$ROOT/etc/locale.conf" 2>/dev/null | tr -d '"' | head -n1)
+    if [[ -z $lang ]]; then
+        bad "/etc/locale.conf has no LANG= line"
+    else
+        gen=$(grep -E "^${lang//./\\.}[[:space:]]" "$ROOT/etc/locale.gen" 2>/dev/null)
+        norm=$(echo "$lang" | sed 's/UTF-8/utf8/I')
+        if [[ -z $gen ]]; then
+            bad "LANG=$lang, but $lang isn't uncommented in /etc/locale.gen"
+        elif ! localedef --list-archive "$archive" 2>/dev/null | grep -qix "$norm"; then
+            bad "LANG=$lang isn't generated yet: run locale-gen"
+        else
+            ok "Language: $lang"
+        fi
+        localedef --list-archive "$archive" 2>/dev/null | grep -qix en_US.utf8 \
+            || warn "en_US.UTF-8 isn't generated: some programs expect it"
+    fi
+
+    local keymap
+    keymap=$(sed -n 's/^KEYMAP=//p' "$ROOT/etc/vconsole.conf" 2>/dev/null | tr -d '"' | head -n1)
+    if [[ -z $keymap ]]; then
+        bad "/etc/vconsole.conf has no KEYMAP= line"
+    elif [[ -z $(find "$ROOT/usr/share/kbd/keymaps" -name "$keymap.map*" -print -quit 2>/dev/null) ]]; then
+        bad "Keyboard layout '$keymap' doesn't exist (see localectl list-keymaps)"
+    else
+        ok "Keyboard: $keymap"
+    fi
+
+    local host
+    host=$(content "$ROOT/etc/hostname" | head -n1 | tr -d '[:space:]')
+    if [[ -z $host ]]; then
+        bad "/etc/hostname is missing or empty"
+    elif [[ ! $host =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+        warn "Host name '$host': use lowercase letters, digits and - only"
+    else
+        ok "Host name: $host"
+    fi
+    local hosts=$ROOT/etc/hosts
+    content "$hosts" | grep -qE '^127\.0\.0\.1[[:space:]].*\blocalhost\b' || warn "/etc/hosts has no 127.0.0.1 localhost line"
+    content "$hosts" | grep -qE '^::1[[:space:]].*\blocalhost\b' || warn "/etc/hosts has no ::1 localhost line"
+    if [[ -n $host ]]; then
+        if content "$hosts" | grep -qE "^127\.0\.1\.1[[:space:]].*[[:space:]]${host}([[:space:]]|$)"; then ok "/etc/hosts"
+        else warn "/etc/hosts has no 127.0.1.1 line for $host"
+        fi
+    fi
+}
+
+# ---------------------------------------------------------------- 7. initramfs
+
+# HOOKS as mkinitcpio sees them: mkinitcpio.conf, then the drop-ins in order
+read_hooks() {
+    (
+        HOOKS=()
+        # shellcheck disable=SC1090,SC1091
+        [[ -f $ROOT/etc/mkinitcpio.conf ]] && source "$ROOT/etc/mkinitcpio.conf"
+        for f in "$ROOT"/etc/mkinitcpio.conf.d/*.conf; do
+            # shellcheck disable=SC1090
+            [[ -f $f ]] && source "$f"
+        done
+        echo "${HOOKS[*]}"
+    ) 2>/dev/null
+}
+
+check_initramfs() {
+    section "Initramfs" 7
+    need_root_mounted || return
+    [[ -f $ROOT/etc/mkinitcpio.conf.d/kittylinux.conf ]] \
+        || warn "No /etc/mkinitcpio.conf.d/kittylinux.conf: the handbook puts the hooks there"
+    local -a hooks
+    read -ra hooks <<<"$(read_hooks)"
+    if (( ${#hooks[@]} == 0 )); then
+        bad "No HOOKS are set"
+        return
+    fi
+    echo "  HOOKS=(${hooks[*]})"
+
+    local h i missing=0
+    local -A pos
+    for i in "${!hooks[@]}"; do
+        h=${hooks[$i]}
+        pos[$h]=$i
+        if [[ ! -f $ROOT/usr/lib/initcpio/install/$h && ! -f $ROOT/etc/initcpio/install/$h ]]; then
+            bad "Hook '$h' doesn't exist (a typo, or its package isn't installed)"
+            missing=1
+        fi
+    done
+    before() {
+        [[ -n ${pos[$1]:-} && -n ${pos[$2]:-} ]] || return 1
+        local a=${pos[$1]} b=${pos[$2]}
+        (( a < b ))
+    }
+
+    if [[ -n ${pos[systemd]:-} && -n ${pos[udev]:-} ]]; then
+        bad "Both systemd and udev: pick one (KittyLinux uses systemd)"
+    elif [[ -z ${pos[systemd]:-} ]]; then
+        warn "No systemd hook: KittyLinux uses the systemd-based initramfs"
+    fi
+    [[ ${hooks[0]} == base ]] || warn "base should be the first hook"
+    for h in block filesystems; do [[ -n ${pos[$h]:-} ]] || bad "The $h hook is missing: the disk won't be found"; done
+    before block filesystems || { [[ -n ${pos[block]:-} && -n ${pos[filesystems]:-} ]] && bad "block must come before filesystems"; }
+    if (( ENCRYPTED )); then
+        local enc=sd-encrypt
+        [[ -n ${pos[systemd]:-} ]] || enc=encrypt
+        if [[ -z ${pos[$enc]:-} ]]; then
+            bad "The disk is encrypted, but the $enc hook is missing: nothing will ask for the passphrase"
+        else
+            before block "$enc" || bad "$enc must come after block (it needs the disk drivers)"
+            before keyboard "$enc" || bad "$enc must come after keyboard, or you can't type the passphrase"
+            before "$enc" filesystems || bad "$enc must come before filesystems"
+            ok "$enc unlocks the disk"
+        fi
+    elif [[ -n ${pos[sd-encrypt]:-} ]]; then
+        warn "sd-encrypt is there, but the disk isn't encrypted (harmless)"
+    fi
+    for h in autodetect microcode modconf kms keyboard; do
+        [[ -n ${pos[$h]:-} ]] || warn "The $h hook is missing (kitty-handbook 7 says what it does)"
+    done
+    if [[ -n ${pos[systemd]:-} && -z ${pos[sd-vconsole]:-} ]]; then
+        warn "No sd-vconsole: the start-up uses the US keyboard layout"
+    fi
+    if [[ -n ${pos[plymouth]:-} ]]; then
+        if grep -q '^Theme=kittylinux' "$ROOT/etc/plymouth/plymouthd.conf" 2>/dev/null; then ok "Splash theme: kittylinux"
+        else warn "The splash theme isn't kittylinux: plymouth-set-default-theme kittylinux"
+        fi
+    fi
+    (( missing )) || ok "Every hook exists"
+
+    local k img newest
+    newest=$(find "$ROOT/etc/mkinitcpio.conf" "$ROOT/etc/mkinitcpio.conf.d" "$ROOT/etc/vconsole.conf" -type f \
+        -printf '%T@\n' 2>/dev/null | sort -n | tail -n1)
+    for k in "${KERNELS[@]}"; do
+        installed "$k" || continue
+        img=$ROOT/boot/initramfs-$k.img
+        [[ -f $ROOT/boot/vmlinuz-$k ]] || bad "/boot/vmlinuz-$k is missing (was /boot mounted when you installed $k?)"
+        if [[ ! -f $img ]]; then
+            bad "/boot/initramfs-$k.img is missing: run mkinitcpio -P"
+        elif [[ -n $newest ]] && (( ${newest%.*} > $(stat -c %Y "$img") )); then
+            warn "initramfs-$k.img is older than your settings: run mkinitcpio -P again"
+        else
+            ok "/boot/initramfs-$k.img"
+        fi
+    done
+}
+
+# ---------------------------------------------------------------- 8. users
+
+check_users() {
+    section "Users" 8
+    need_root_mounted || return
+    local shadow=$ROOT/etc/shadow passwd=$ROOT/etc/passwd pw
+    pw=$(awk -F: '$1 == "root" { print $2 }' "$shadow" 2>/dev/null)
+    case $pw in
+        "") bad "root has no password: anyone can log in as root. Run passwd" ;;
+        '!'*|'*'*) warn "root's password is locked: fine, as long as your account can use sudo" ;;
+        *) ok "root has a password" ;;
+    esac
+
+    local name uid home shell wheel_users=0 users=0
+    local wheel
+    wheel=$(awk -F: '$1 == "wheel" { print $4 }' "$ROOT/etc/group" 2>/dev/null)
+    while IFS=: read -r name _ uid _ _ home shell; do
+        (( uid >= 1000 && uid < 60000 )) || continue
+        users=$((users + 1))
+        pw=$(awk -F: -v u="$name" '$1 == u { print $2 }' "$shadow")
+        if [[ -z $pw || $pw == '!'* || $pw == '*'* ]]; then bad "$name has no password: run passwd $name"
+        else ok "$name has a password"
+        fi
+        if [[ ! -d $ROOT$home ]]; then bad "$name's home $home doesn't exist (useradd -m makes it)"
+        elif [[ $(stat -c %u "$ROOT$home") != "$uid" ]]; then bad "$name doesn't own $home"
+        fi
+        if [[ ! -x $ROOT$shell ]]; then bad "$name's shell $shell isn't installed"
+        elif ! grep -qx "$shell" "$ROOT/etc/shells" 2>/dev/null; then warn "$name's shell $shell isn't in /etc/shells"
+        fi
+        if [[ ,$wheel, == *,"$name",* ]]; then
+            wheel_users=$((wheel_users + 1))
+            ok "$name is in the wheel group"
+        else
+            warn "$name isn't in the wheel group, so can't use sudo"
+        fi
+    done <"$passwd"
+    (( users > 0 )) || bad "There's no user account, only root (useradd, chapter 8)"
+    (( users == 0 || wheel_users > 0 )) || bad "No account is in the wheel group: nobody can use sudo"
+
+    local f rule=0 base
+    for f in "$ROOT/etc/sudoers" "$ROOT"/etc/sudoers.d/*; do
+        [[ -f $f ]] || continue
+        base=${f##*/}
+        if [[ $f == */sudoers.d/* && ( $base == *.* || $base == *~ ) ]]; then
+            warn "sudo ignores $base: names in /etc/sudoers.d can't contain a dot or end in ~"
+            continue
+        fi
+        [[ $(stat -c %a "$f") == 440 ]] || warn "${f#"$ROOT"} should have mode 440 (it has $(stat -c %a "$f"))"
+        if command -v visudo >/dev/null && ! visudo -cqf "$f" >/dev/null 2>&1; then
+            bad "${f#"$ROOT"} has a syntax error: check it with visudo -c"
+        fi
+        grep -qE '^[[:space:]]*%wheel[[:space:]]+ALL[[:space:]]*=[[:space:]]*\(ALL(:ALL)?\)[[:space:]]+(NOPASSWD:[[:space:]]*)?ALL[[:space:]]*$' "$f" \
+            && rule=1
+    done
+    if (( rule )); then ok "sudo: the wheel group may run everything"
+    else bad "No sudo rule for the wheel group (EDITOR=nano visudo -f /etc/sudoers.d/10-kittylinux-wheel)"
+    fi
+}
+
+# ---------------------------------------------------------------- 9. services
+
+enabled() { [[ $(systemctl --root="$ROOT" is-enabled "$1" 2>/dev/null) == enabled ]]; }
+
+check_services() {
+    section "Snapshots and services" 9
+    need_root_mounted || return
+    if installed snapper; then
+        local cfg=$ROOT/etc/snapper/configs/root
+        if [[ ! -f $cfg ]]; then
+            bad "There's no snapper config for / (snapper create-config, chapter 9)"
+        else
+            ok "snapper config for /"
+            grep -q '^TIMELINE_CREATE="no"' "$cfg" || warn "TIMELINE_CREATE isn't \"no\": snapper takes hourly snapshots"
+            grep -q '^NUMBER_LIMIT="10"' "$cfg" || warn "NUMBER_LIMIT isn't \"10\""
+        fi
+        if btrfs subvolume list "$ROOT" 2>/dev/null | grep -qE ' path @/\.snapshots$'; then
+            bad "snapper's own .snapshots subvolume is still inside @: delete it (chapter 9)"
+        fi
+        if [[ $(mnt FSROOT /.snapshots) != /@snapshots ]]; then
+            bad "$ROOT/.snapshots isn't the @snapshots subvolume (mount /.snapshots, chapter 9)"
+        else
+            [[ $(stat -c %a "$ROOT/.snapshots") == 750 ]] || warn "/.snapshots should have mode 750"
+        fi
+    fi
+
+    if enabled NetworkManager.service; then ok "NetworkManager is enabled"
+    elif enabled systemd-networkd.service; then ok "systemd-networkd is enabled"
+    else bad "NetworkManager isn't enabled: no internet after the reboot"
+    fi
+    local s
+    for s in systemd-timesyncd.service fstrim.timer; do
+        enabled "$s" && ok "$s is enabled" || warn "$s isn't enabled"
+    done
+    installed ananicy-cpp && { enabled ananicy-cpp.service && ok "ananicy-cpp is enabled" || warn "ananicy-cpp isn't enabled"; }
+    installed pacman-contrib && { enabled paccache.timer && ok "paccache.timer is enabled" || warn "paccache.timer isn't enabled"; }
+    if installed ufw; then
+        if ! enabled ufw.service; then warn "ufw isn't enabled: no firewall"
+        elif ! grep -q '^ENABLED=yes' "$ROOT/etc/ufw/ufw.conf" 2>/dev/null; then warn "ufw is enabled, but ENABLED=yes isn't set in /etc/ufw/ufw.conf"
+        else ok "Firewall (ufw)"
+        fi
+    fi
+
+    local target dm="" dm_on=""
+    target=$(readlink "$ROOT/etc/systemd/system/default.target" 2>/dev/null)
+    target=${target##*/}
+    for s in sddm gdm lightdm; do
+        installed "$s" || continue
+        dm=$s
+        enabled "$s.service" && dm_on=$s
+    done
+    if [[ -n $dm && -z $dm_on ]]; then
+        bad "$dm (the login screen) is installed but not enabled"
+    elif [[ -n $dm_on ]]; then
+        ok "Login screen: $dm_on"
+    fi
+    case $target in
+        graphical.target) [[ -n $dm_on ]] && ok "Starts to graphical.target" || warn "graphical.target, but no login screen is enabled" ;;
+        multi-user.target) [[ -n $dm_on ]] && warn "multi-user.target: the login screen won't start" || ok "Starts to multi-user.target (text login)" ;;
+        "") warn "No default target set (systemctl set-default)" ;;
+        *) warn "Default target: $target" ;;
+    esac
+}
+
+# ---------------------------------------------------------------- 10. boot
+
+# check_cmdline "where" "cmdline"
+check_cmdline() {
+    local where=$1 cmd=" $2 " v
+    if (( ENCRYPTED )); then
+        v=$(grep -o ' rd\.luks\.name=[^ ]*' <<<"$cmd" | head -n1); v=${v# rd.luks.name=}
+        if [[ -z $v ]]; then
+            bad "$where: no rd.luks.name=<LUKS UUID>=$MAPPER_NAME, so nothing unlocks the disk"
+        elif [[ ${v%%=*} != "$LUKS_UUID" ]]; then
+            bad "$where: rd.luks.name has UUID ${v%%=*}, but the LUKS partition's is $LUKS_UUID"
+        elif [[ ${v#*=} != "$MAPPER_NAME" ]]; then
+            bad "$where: rd.luks.name names it '${v#*=}', but root is /dev/mapper/$MAPPER_NAME"
+        fi
+        [[ $cmd == *" root=/dev/mapper/$MAPPER_NAME "* ]] || bad "$where: needs root=/dev/mapper/$MAPPER_NAME"
+    else
+        v=$(grep -o ' root=[^ ]*' <<<"$cmd" | head -n1); v=${v# root=}
+        if [[ -z $v ]]; then bad "$where: no root= option"
+        elif [[ $v == UUID=* && ${v#UUID=} != "$ROOT_UUID" ]]; then bad "$where: root=$v, but your Btrfs file system has UUID=$ROOT_UUID"
+        elif [[ $v != UUID=* ]]; then warn "$where: root=$v; root=UUID=$ROOT_UUID is safer"
+        fi
+    fi
+    [[ $cmd == *" rootflags=subvol=@ "* || $cmd == *" rootflags=subvol=/@ "* ]] \
+        || bad "$where: needs rootflags=subvol=@, or the kernel mounts the top of the Btrfs instead of @"
+    [[ $cmd == *" rw "* ]] || warn "$where: no rw"
+}
+
+# boot_file "where" "path on the ESP"
+boot_file() {
+    if [[ -f $ROOT/boot/${2#/} ]]; then return 0; fi
+    bad "$1: /boot/${2#/} doesn't exist (ls $ROOT/boot shows what's there)"
+    return 1
+}
+
+nvram_entry() { # nvram_entry "EFI program path, case-insensitive, with backslashes"
+    local partuuid
+    partuuid=$(lsblk -rndo PARTUUID "$ESP_SRC" 2>/dev/null)
+    efibootmgr -v 2>/dev/null | grep -i -- "$partuuid" | grep -qiF -- "$1"
+}
+
+check_limine() {
+    local conf=$1 efi=$ROOT/boot/EFI/limine/BOOTX64.EFI fallback=$ROOT/boot/EFI/BOOT/BOOTX64.EFI
+    if [[ -f $efi ]]; then ok "Limine's EFI program: /boot/EFI/limine/BOOTX64.EFI"
+    elif [[ -f $fallback ]]; then warn "Limine is only at the fallback path /boot/EFI/BOOT/BOOTX64.EFI"
+    else bad "Limine's EFI program isn't on the ESP (copy /usr/share/limine/BOOTX64.EFI)"
+    fi
+    if [[ -f $efi ]] && ! cmp -s "$efi" "$ROOT/usr/share/limine/BOOTX64.EFI"; then
+        warn "/boot/EFI/limine/BOOTX64.EFI differs from the installed limine package's"
+    fi
+    if nvram_entry '\EFI\limine\BOOTX64.EFI'; then ok "Boot entry for \\EFI\\limine\\BOOTX64.EFI"
+    elif [[ -f $fallback ]]; then warn "No boot entry (efibootmgr): the computer has to find the fallback path itself"
+    else bad "No boot entry and no fallback: the firmware won't find Limine (efibootmgr --create, chapter 10)"
+    fi
+    if grep -lqs '^[[:space:]]*Target[[:space:]]*=[[:space:]]*limine[[:space:]]*$' "$ROOT"/etc/pacman.d/hooks/*.hook; then
+        ok "A pacman hook updates Limine on the ESP"
+    else
+        warn "No pacman hook for limine: updates won't reach the copy on the ESP"
+    fi
+
+    echo "  Config: ${conf#"$ROOT"}"
+    # Entries as "name<TAB>key<TAB>value"
+    local entries
+    entries=$(awk '
+        /^[[:space:]]*#/ { next }
+        /^[[:space:]]*\// { name = $0; sub(/^[[:space:]]*\/+/, "", name); print name "\t" "-" "\t" "-"; next }
+        name != "" && /:/ {
+            key = $0; sub(/:.*/, "", key); gsub(/[[:space:]]/, "", key)
+            val = $0; sub(/^[^:]*:[[:space:]]*/, "", val); sub(/[[:space:]]+$/, "", val)
+            print name "\t" key "\t" val
+        }' "$conf")
+    local -A proto
+    local name key val linux=0 first=""
+    while IFS=$'\t' read -r name key val; do
+        [[ -z $first ]] && first=$name
+        [[ $key == protocol ]] && proto[$name]=$val
+    done <<<"$entries"
+    for name in "${!proto[@]}"; do [[ ${proto[$name]} == linux ]] && linux=$((linux + 1)); done
+    if (( linux == 0 )); then
+        bad "limine.conf has no entry with protocol: linux"
+        return
+    fi
+    if [[ -n $first && -z ${proto[$first]:-} ]] && ! grep -q '^[[:space:]]*default_entry:' "$conf"; then
+        warn "The first entry, '$first', has no protocol (a folder?) and there's no default_entry: Limine will wait at the menu"
+    fi
+    local cmdline path module
+    for name in "${!proto[@]}"; do
+        [[ ${proto[$name]} == linux ]] || continue
+        path="" module="" cmdline=""
+        while IFS=$'\t' read -r _ key val; do
+            case $key in
+                path|kernel_path) path=$val ;;
+                module_path) module=$val ;;
+                cmdline|kernel_cmdline) cmdline=$val ;;
+            esac
+        done < <(awk -F'\t' -v n="$name" '$1 == n' <<<"$entries")
+        local good=1
+        if [[ -z $path ]]; then bad "Entry '$name': no path: line (the kernel)"; good=0
+        elif [[ $path != "boot():/"* ]]; then warn "Entry '$name': path doesn't start with boot():/"
+        else boot_file "Entry '$name'" "${path#"boot():"}" || good=0
+        fi
+        if [[ -z $module ]]; then bad "Entry '$name': no module_path: line (the initramfs)"; good=0
+        elif [[ $module == "boot():/"* ]]; then boot_file "Entry '$name'" "${module#"boot():"}" || good=0
+        fi
+        if [[ -z $cmdline ]]; then bad "Entry '$name': no cmdline: line"; good=0
+        else check_cmdline "Entry '$name'" "$cmdline"
+        fi
+        (( good )) && ok "Entry '$name': kernel and initramfs exist"
+    done
+}
+
+check_systemd_boot() {
+    local efi=$ROOT/boot/EFI/systemd/systemd-bootx64.efi
+    [[ -f $efi ]] && ok "systemd-boot is on the ESP" || bad "systemd-boot isn't on the ESP (bootctl install)"
+    nvram_entry '\EFI\systemd\systemd-bootx64.efi' && ok "Boot entry for systemd-boot" \
+        || warn "No boot entry for systemd-boot (bootctl install makes one)"
+    enabled systemd-boot-update.service || warn "systemd-boot-update.service isn't enabled"
+    local loader=$ROOT/boot/loader/loader.conf
+    if [[ -f $loader ]]; then
+        content "$loader" | grep -qE '^editor[[:space:]]+(no|0|false)' \
+            || warn "loader.conf: without 'editor no', anyone can edit the command line at the menu"
+    else
+        warn "/boot/loader/loader.conf is missing"
+    fi
+    local f n=0 key val linux options good
+    local -a initrd
+    for f in "$ROOT"/boot/loader/entries/*.conf; do
+        [[ -f $f ]] || continue
+        n=$((n + 1)) linux="" options="" good=1
+        initrd=()
+        while read -r key val; do
+            case $key in
+                linux) linux=$val ;;
+                initrd) initrd+=("$val") ;;
+                options) options+=" $val" ;;
+            esac
+        done < <(content "$f")
+        local where="Entry ${f##*/}"
+        if [[ -z $linux ]]; then bad "$where: no linux line"; good=0
+        else boot_file "$where" "$linux" || good=0
+        fi
+        if (( ${#initrd[@]} == 0 )); then bad "$where: no initrd line"; good=0
+        else for val in "${initrd[@]}"; do boot_file "$where" "$val" || good=0; done
+        fi
+        if [[ -z $options ]]; then bad "$where: no options line (the kernel command line)"; good=0
+        else check_cmdline "$where" "$options"
+        fi
+        (( good )) && ok "$where: kernel and initramfs exist"
+    done
+    (( n > 0 )) || bad "No entries in /boot/loader/entries/"
+}
+
+check_boot() {
+    section "Bootloader" 10
+    need_root_mounted || return
+    if [[ -z $ESP_SRC ]]; then
+        bad "$ROOT/boot isn't mounted: mount the EFI system partition first"
+        return
+    fi
+    local conf="" found=0
+    for conf in "$ROOT/boot/EFI/limine/limine.conf" "$ROOT/boot/limine.conf" "$ROOT/boot/limine/limine.conf"; do
+        [[ -f $conf ]] && { echo "  Limine"; check_limine "$conf"; found=1; break; }
+    done
+    if [[ -f $ROOT/boot/limine.cfg ]] && (( ! found )); then
+        bad "/boot/limine.cfg is Limine's old format: Limine reads limine.conf"
+    fi
+    if [[ -f $ROOT/boot/EFI/systemd/systemd-bootx64.efi || -d $ROOT/boot/loader/entries ]]; then
+        (( found )) && warn "Both Limine and systemd-boot are set up: the first boot entry wins"
+        echo "  systemd-boot"
+        check_systemd_boot
+        found=1
+    fi
+    if [[ -f $ROOT/boot/grub/grub.cfg ]]; then
+        warn "GRUB is set up: the advanced install doesn't cover it, so only the root UUID is checked"
+        grep -q "$ROOT_UUID" "$ROOT/boot/grub/grub.cfg" || bad "grub.cfg doesn't mention your root UUID $ROOT_UUID"
+        found=1
+    fi
+    (( found )) || bad "No bootloader on the ESP: neither limine.conf nor systemd-boot (chapter 10)"
+}
+
+# ---------------------------------------------------------------- main
+
+main() {
+    local stage="" disk=""
+    while (( $# )); do
+        case $1 in
+            --extreme) EXTREME=1 ;;
+            --root) ROOT=${2:?--root needs a folder}; ROOT=${ROOT%/}; shift ;;
+            -h|--help) usage; exit 0 ;;
+            --version) echo "kitty-check $VERSION"; exit 0 ;;
+            -*) usage >&2; exit 2 ;;
+            *) if [[ -z $stage ]]; then stage=$1; else disk=$1; fi ;;
+        esac
+        shift
+    done
+    [[ -n $stage ]] || { usage >&2; exit 2; }
+    [[ $stage == all ]] || has "$stage" "${STAGES[@]}" || { echo "kitty-check: unknown stage '$stage'" >&2; usage >&2; exit 2; }
+    [[ $EUID -eq 0 ]] || { echo "kitty-check: run it as root" >&2; exit 2; }
+    [[ $ROOT != "" && $ROOT != / ]] || { echo "kitty-check: run it on the live system, with the new system under /mnt" >&2; exit 2; }
+
+    detect
+    if [[ $stage == all ]]; then
+        for stage in "${STAGES[@]}"; do run_stage "$stage"; done
+    elif [[ $stage == disk ]]; then
+        run_stage disk "$disk"
+    else
+        run_stage "$stage"
+    fi
+
+    echo
+    if (( FAILS )); then
+        if (( EXTREME )); then printf '%sNot there yet.%s Good luck.\n' "$RED" "$OFF"
+        else printf '%s%d problem(s)%s, %d warning(s). Fix the [FAIL] lines and check again.\n' "$RED" "$FAILS" "$OFF" "$WARNS"
+        fi
+        exit 1
+    elif (( EXTREME )); then
+        printf '%sPASS.%s\n' "$GREEN" "$OFF"
+        return 0
+    elif (( WARNS )); then
+        printf '%sNo problems%s, %d warning(s): read them, they may be fine.\n' "$GREEN" "$OFF" "$WARNS"
+    else
+        printf '%sAll good.%s\n' "$GREEN" "$OFF"
+    fi
+    printf 'Next: %skitty-handbook%s\n' "$BLUE" "$OFF"
+}
+
+main "$@"
