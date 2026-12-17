@@ -81,6 +81,12 @@ makepkg -s
 
 ## Update to a new Linux version
 
+The **Kernel check** workflow looks at kernel.org every Wednesday and opens an issue when there's
+something to do: a newer release in linux-kitty's series (bug and security fixes: update soon), a new
+stable series, or linux-kitty's series reaching its end of life. The issue says whether Arch's
+configuration and the BORE patch for that version are out yet. To check right away: **Actions** →
+**Kernel check** → **Run workflow**, or `ci/check-kernel.sh` on your computer.
+
 1. Pick the version from [kernel.org](https://www.kernel.org) (the "stable" line).
 2. Get Arch's configuration for that version: `config.x86_64` from
    [Arch's linux package](https://gitlab.archlinux.org/archlinux/packaging/packages/linux). Save it as

@@ -16,6 +16,8 @@ Notable changes to KittyLinux. Newest first.
 ### Added
 
 - [The KittyLinux kernel](docs/kernel.md) page on the website.
+- A weekly **Kernel check** (`ci/check-kernel.sh`) that opens an issue when kernel.org has a newer
+  Linux for `linux-kitty`.
 
 ### Changed
 
