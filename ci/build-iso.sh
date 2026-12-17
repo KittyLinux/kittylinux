@@ -15,7 +15,8 @@ command -v mkarchiso >/dev/null || { echo "Install archiso first: sudo pacman -S
     || { echo "Run with sudo from your normal user (the packages are built as that user)." >&2; exit 1; }
 
 # One ISO build at a time: two would share ./work and ./work-profile
-mkdir -p out
+# out/ belongs to the user: build-packages.sh and fetch-published.sh run as them and write into it
+mkdir -p out && chown "$SUDO_USER": out
 exec 9>out/.build-iso.lock
 flock -n 9 || { echo "Another ISO build is running. Wait for it to finish." >&2; exit 1; }
 
