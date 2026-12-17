@@ -71,7 +71,7 @@ The NVIDIA driver is rebuilt for each kernel. If that failed, the desktop can't 
 **Ctrl+Alt+F2**, log in, and run:
 
 ```
-sudo pacman -S --needed nvidia-open-dkms $(pacman -Qq | grep -E '^linux(-zen|-lts)?-headers$')
+sudo pacman -S --needed nvidia-open-dkms $(pacman -Qq | grep -E '^linux(-kitty|-zen|-lts)?-headers$')
 sudo dkms autoinstall
 sudo mkinitcpio -P
 sudo reboot
@@ -99,10 +99,11 @@ ls /var/cache/pacman/pkg/ | grep mesa
 sudo pacman -U /var/cache/pacman/pkg/mesa-1:25.3.1-1-x86_64.pkg.tar.zst
 ```
 
-### From the boot menu (GRUB)
+### From the boot menu (Limine or GRUB)
 
-With GRUB, the boot menu has a **snapshots** submenu. Pick the snapshot from before the update. It
-starts read-only: check that everything works, then make it permanent with the steps below.
+With Limine or GRUB, the boot menu has a **Snapshots** submenu. Pick the snapshot from before the
+update. With GRUB it starts read-only; with Limine, changes are kept in memory and gone after a
+restart. Either way: check that everything works, then make it permanent with the steps below.
 
 ### Roll the whole system back
 
@@ -142,7 +143,7 @@ sudo umount /mnt
 ```
 
 The kernel files live on the EFI partition, not in the snapshot. If the update changed the kernel,
-run `sudo pacman -S linux-zen` (your kernel) after rolling back, so the kernel matches its modules.
+run `sudo pacman -S linux-kitty` (your kernel) after rolling back, so the kernel matches its modules.
 
 ## Repair from the live USB
 
@@ -164,7 +165,7 @@ Now you're inside KittyLinux and can fix it. Common repairs:
 
 ```
 pacman -Syu                     # finish an interrupted update
-pacman -S linux-zen             # reinstall the kernel (and rebuild the initramfs)
+pacman -S linux-kitty           # reinstall the kernel (and rebuild the initramfs)
 mkinitcpio -P                   # rebuild the initramfs
 passwd alex                     # reset a forgotten password
 ```

@@ -27,7 +27,8 @@ The installer formats KittyLinux's partition as **Btrfs**, with zstd compression
 | `@swap` | `/swap` | Only with a swap file. Snapshots can't contain swap files. |
 
 On UEFI computers, the EFI partition is mounted at `/boot` and holds the bootloader **and** the
-kernels. That's why it's 1 GiB, and why "Install alongside" needs at least 300 MiB there.
+kernels. That's why it's 1 GiB (4 GiB with Limine, which also keeps the kernels of the snapshots in its
+boot menu), and why "Install alongside" needs at least 300 MiB there.
 
 ## Snapshots
 
@@ -38,7 +39,9 @@ before every update. See them with:
 sudo snapper list
 ```
 
-[Troubleshooting](troubleshooting.md#undo-a-bad-update) explains how to go back to one.
+With Limine and GRUB, the boot menu has a **Snapshots** submenu that updates by itself
+(`limine-snapper-sync` or `grub-btrfs`). [Troubleshooting](troubleshooting.md#undo-a-bad-update)
+explains how to go back to one.
 
 ## Memory and swap
 
@@ -88,7 +91,8 @@ Each disk type gets the best I/O scheduler (`/usr/lib/udev/rules.d/60-kittylinux
   and lower latency, and background jobs (compilers, indexers, updaters) less. The rules are a fork of
   CachyOS's ananicy-rules.
 - **ntsync** is loaded at start-up. Wine and Proton use it to run Windows games' threads faster.
-- The `linux-zen` kernel (the default) is tuned for desktop responsiveness.
+- The [`linux-kitty`](kernel.md) kernel (the default) has the BORE scheduler, which keeps games and the
+  desktop responsive while something heavy runs in the background.
 - `scx-scheds` is installed, so you can try the sched-ext CPU schedulers. They're off by default.
 
 ## System behaviour

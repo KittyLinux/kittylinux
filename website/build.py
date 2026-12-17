@@ -39,6 +39,7 @@ DOCS = [("README.md", "docs.html", "Overview"),
         ("gaming.md", "docs-gaming.html", "Gaming"),
         ("tools.md", "docs-tools.html", "KittyLinux tools"),
         ("system.md", "docs-system.html", "How it's set up"),
+        ("kernel.md", "docs-kernel.html", "The kernel"),
         ("repository.md", "docs-repository.html", "Package repository"),
         ("troubleshooting.md", "docs-troubleshooting.html", "Troubleshooting"),
         ("faq.md", "docs-faq.html", "FAQ"),
@@ -334,7 +335,7 @@ def index_page(rel, news, screen):
     news_line = (f'<a class="newsline" href="news.html#{latest["slug"]}"><b>News</b> {html.escape(latest["title"])}'
                  f' <span>{latest["date"]:%d %b %Y}</span></a>') if latest else ""
     features = [
-        ("⚡", "Fast out of the box", "The Zen kernel, compressed swap in RAM, process tuning and the newest graphics drivers. No tweaking needed."),
+        ("⚡", "Fast out of the box", "KittyLinux's own kernel with the BORE scheduler, compressed swap in RAM, process tuning and the newest graphics drivers. No tweaking needed."),
         ("🎮", "Ready for games", "One click installs Steam, Heroic, Lutris, Wine, Gamescope, MangoHud and GameMode. Roblox works through Sober and Vinegar."),
         ("🔒", "Secure and private", "Firewall on from the first boot, optional full-disk encryption, and no telemetry, accounts or ads."),
         ("📸", "Undo a bad update", "Btrfs with Snapper: <code>kitty-update</code> takes a snapshot before every update."),

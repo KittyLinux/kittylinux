@@ -45,8 +45,8 @@ KittyLinux is in **phase 3** of its [roadmap](../README.md#roadmap). That means:
 - Packages come from Arch Linux, plus KittyLinux's own packages, which the ISO carries.
 - KittyLinux's own packages update online from the signed `[kittylinux]` repository (phase 3). Systems
   installed from the first two ISOs need to [add it once](repository.md#add-it-to-an-older-install).
-- KittyLinux's own kernel (`linux-kitty`) and its Proton and Wine forks come later (phase 4). Until
-  then you get Arch's `linux-zen`, `linux` or `linux-lts`.
+- KittyLinux's own kernel, [`linux-kitty`](kernel.md), is the default from the 2026.12.17 ISO (phase 4).
+  Its Proton and Wine forks come later.
 
 Need help? Ask in [GitHub Discussions](https://github.com/KittyLinux/kittylinux/discussions).
 Found a bug? [Open an issue](https://github.com/KittyLinux/kittylinux/issues).

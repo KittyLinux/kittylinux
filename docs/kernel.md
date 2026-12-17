@@ -40,7 +40,10 @@ sudo pacman -S linux-kitty linux-kitty-headers
 
 Then add it to your bootloader:
 
-- **Limine:** open `/boot/limine.conf` (`sudo nano /boot/limine.conf`), copy the whole `/KittyLinux`
+- **Limine, installed from 2026.12.17 or later:** nothing to do. `limine-mkinitcpio-hook` adds every
+  installed kernel to the KittyLinux folder of the boot menu by itself. Pick it there when you start
+  the computer.
+- **Limine, older installs:** open `/boot/limine.conf` (`sudo nano /boot/limine.conf`), copy the whole `/KittyLinux`
   entry, and in the copy change the name and the two file names:
 
   ```
@@ -87,6 +90,6 @@ makepkg -s
 4. In the PKGBUILD, set `pkgver` and `pkgrel=1`.
 5. Update the checksums: `cd packages/linux-kitty && updpkgsums`. Compare the kernel's checksum with
    `sha256sums.asc` on kernel.org.
-6. Commit and push. Within an hour the publish workflow builds and publishes it.
+6. Commit and push. The publish workflow then builds, signs and publishes it (about 2 hours).
 
 Only change `pkgrel` (not `pkgver`) to rebuild the same Linux version with other settings.

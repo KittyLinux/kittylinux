@@ -183,7 +183,7 @@ suite_creator() {
     step "Suite: content creation"
     install_pkgs obs-studio kdenlive gimp krita blender audacity inkscape handbrake ffmpeg \
         v4l2loopback-dkms v4l2loopback-utils
-    if ! pacman -Qq | grep -qE '^linux(-zen|-lts|-hardened)?-headers$'; then
+    if ! pacman -Qq | grep -qE '^linux(-kitty|-zen|-lts|-hardened)?-headers$'; then
         note "v4l2loopback (OBS virtual camera) needs your kernel's -headers package to build."
     fi
 }

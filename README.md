@@ -14,15 +14,17 @@ package base. Our mascot is a kitty hugging Tux.
 
 ## What it is
 
-### Works today (phase 1)
+### Works today
 
-- **Fast setup:** the `linux-zen` kernel by default (or `linux` / `linux-lts`), compressed swap in
-  RAM (zram), `ananicy-cpp` and a tuned `makepkg.conf`.
+- **Fast setup:** KittyLinux's own `linux-kitty` kernel by default, with the BORE scheduler (or
+  `linux-zen` / `linux` / `linux-lts`), compressed swap in RAM (zram), `ananicy-cpp` and a tuned
+  `makepkg.conf`.
 - **Ready for games:** `kitty-suite -gaming` installs Steam, Wine, Heroic, Lutris, Gamescope,
   MangoHud and GameMode. Roblox works through Sober and Vinegar from Flathub.
 - **Automatic drivers:** `khwd -a` detects your graphics card and installs AMD, Intel or NVIDIA
   drivers (nouveau for older NVIDIA cards).
-- **Snapshots:** Btrfs with Snapper. `kitty-update` takes a snapshot before each update.
+- **Snapshots:** Btrfs with Snapper. `kitty-update` takes a snapshot before each update, and you can
+  start an older snapshot from the Limine or GRUB boot menu.
 - **Secure and private:** firewall on from the first boot, optional full-disk encryption (LUKS2),
   no telemetry.
 - **Easy start:** a keyboard-driven installer with a waiting screen, and a graphical Welcome app on
@@ -30,16 +32,14 @@ package base. Our mascot is a kitty hugging Tux.
 - **Your desktop:** KDE Plasma (recommended), GNOME, Xfce, Hyprland, Sway, i3, or a server with
   no desktop.
 
-Phase 2 uses **plain Arch Linux packages plus KittyLinux's own packages** ([packages/](packages/README.md)):
-branding, settings, process rules, `khwd` and the `kitty-*` tools. The ISO carries them; an online
-KittyLinux repository for updates comes in phase 3.
+KittyLinux uses **plain Arch Linux packages plus KittyLinux's own packages** ([packages/](packages/README.md)):
+the `linux-kitty` kernel, branding, settings, process rules, `khwd` and the `kitty-*` tools. They come
+signed from the online [KittyLinux repository](docs/repository.md), and the ISO carries them too.
 
 ### Planned
 
-- KittyLinux's own `linux-kitty` kernel (BORE scheduler, sched-ext) and Proton-Kitty
-- KittyLinux package repositories, including x86-64-v3 / v4 / Zen 4 optimised builds
-- Booting into an older snapshot from the Limine menu, to roll back
-- GPG-signed ISOs and packages
+- Proton-Kitty and Wine-Kitty
+- Optimised x86-64-v3 / v4 / Zen 4 package repositories
 - More tools: KittyTune, KittyGame, KittySnap and more (see the [tools roadmap](docs/ROADMAP.md));
   [KittyUSB](https://github.com/KittyLinux/kitty-usb), the USB writer for any Linux, is out
 
@@ -73,7 +73,7 @@ Other built-in commands:
 | 1 | Prototype ISO with the installer and KittyLinux tools, using plain Arch packages | Done (first ISO released) |
 | 2 | Small package forks (settings, branding, hardware detection, gaming meta-packages) | Done: 10 packages, installed from the ISO |
 | 3 | Hosting on GitHub: signed package repo and ISO releases | Done: signed [package repo](https://github.com/KittyLinux/kittylinux-repo) and signed ISOs (from 2026.12.16) |
-| 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | In progress: `linux-kitty` building |
+| 4 | Heavy forks: `linux-kitty`, `proton-kitty`, `wine-kitty` | In progress: [`linux-kitty`](docs/kernel.md) is the default from 2026.12.17; Proton and Wine next |
 | 5 | Automated nightly builds and VM install tests | Planned |
 | 6 | Optimised v3 / v4 / Zen 4 package repos | Planned |
 | 7 | Public release: website, wiki, monthly ISOs | Planned |
@@ -107,10 +107,9 @@ in a VM, see [tests/profiles/plasma.conf](tests/profiles/plasma.conf).
 `build-iso.sh` first builds KittyLinux's packages (`ci/build-packages.sh`, run as your user) and
 puts them on the ISO. You can also build only the packages: see [packages/README.md](packages/README.md).
 
-**Differences from the spec so far:** Arch's `linux-zen`, `linux` and `linux-lts` kernels stand in for
-`linux-kitty`; `khwd` is KittyLinux's own shell script instead of a fork of `chwd`; Heroic and
-Vesktop come from Flathub; `paru` is built from the AUR. Limine has no snapshot boot entries yet
-(that needs `limine-snapper-sync`).
+**Differences from the spec so far:** `khwd` is KittyLinux's own shell script instead of a fork of
+`chwd`; Heroic and Vesktop come from Flathub; `paru` is built from the AUR; the live ISO itself starts
+Arch's `linux` kernel (installed systems get `linux-kitty`).
 
 ## Downloads
 

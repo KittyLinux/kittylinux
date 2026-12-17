@@ -145,7 +145,9 @@ Say **Yes** to lock KittyLinux with a passphrase (LUKS2). You'll type it each ti
 
 ### Kernel
 
-- **linux-zen (default):** tuned for desktop use and gaming.
+- **linux-kitty (default):** KittyLinux's own kernel, with the BORE scheduler for smooth games and
+  desktops. See [the KittyLinux kernel](kernel.md).
+- **linux-zen:** Arch's kernel tuned for desktop use and gaming.
 - **linux:** Arch's standard kernel.
 - **linux-lts:** long-term support. Updated less often; a good fallback for problem hardware.
 
@@ -153,8 +155,9 @@ Say **Yes** to lock KittyLinux with a passphrase (LUKS2). You'll type it each ti
 
 Only asked in UEFI mode. In BIOS mode, KittyLinux always uses GRUB.
 
-- **Limine (recommended):** fast, with the KittyLinux wallpaper. Adds a Windows entry when it
-  finds Windows on the same EFI partition.
+- **Limine (recommended):** fast, with the KittyLinux wallpaper. Its **Snapshots** submenu lets you
+  start an older snapshot. Adds a Windows entry when it finds Windows on the same EFI partition. With
+  *Erase disk*, Limine gets a 4 GiB EFI partition, so there's room for the snapshots' kernels.
 - **systemd-boot:** simple and minimal.
 - **GRUB:** finds other systems on any disk, and can start older snapshots from its menu.
 

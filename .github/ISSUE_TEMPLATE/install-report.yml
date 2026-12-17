@@ -70,7 +70,7 @@ body:
     id: software
     attributes:
       label: Bootloader, desktop and kernel
-      placeholder: "Limine, KDE Plasma, linux-zen"
+      placeholder: "Limine, KDE Plasma, linux-kitty"
   - type: textarea
     id: what
     attributes:

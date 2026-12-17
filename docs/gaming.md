@@ -1,6 +1,6 @@
 # Gaming on KittyLinux
 
-KittyLinux is set up for games from the start: the `linux-zen` kernel, process priorities that favour
+KittyLinux is set up for games from the start: its own [`linux-kitty`](kernel.md) kernel with the BORE scheduler, process priorities that favour
 games (`ananicy-cpp`), `ntsync` for faster Windows games, and zram so games don't stutter when memory
 gets full.
 

@@ -13,6 +13,22 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+### Added
+
+- [The KittyLinux kernel](docs/kernel.md) page on the website.
+
+### Changed
+
+- The docs, the website, the installer's tips and the Welcome app (kittylinux-tools 0.2.0-4)
+  describe `linux-kitty` as the default kernel, and Limine's Snapshots submenu.
+- The [advanced install](docs/advanced-install.md) follows the installer again: `linux-kitty`, the
+  KittyLinux signing key, the online `[kittylinux]` repository, a 4 GiB EFI partition and Limine
+  with snapshot entries.
+
+### Fixed
+
+- `kitty-suite -creator` recognises `linux-kitty-headers` when it checks for kernel headers.
+
 ## [2026.12.17] - 2026-12-17
 
 Phase 4 starts: KittyLinux's own kernel, snapshot boot entries for Limine, and the advanced and

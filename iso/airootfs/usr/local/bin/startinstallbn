@@ -1182,7 +1182,7 @@ set_progress() {
 TIPS=(
 "privacy|Privacy first|KittyLinux itself collects nothing: no telemetry, no account and no ads. Your files stay on your computer."
 "secure|Locked down|The ufw firewall is on from the first boot. Nothing from outside can connect to your computer unless you allow it."
-"perf|Tuned for speed|The Zen kernel by default, compressed swap in RAM (zram) and the newest graphics drivers. No tweaking needed."
+"perf|Tuned for speed|KittyLinux's own kernel (BORE scheduler) by default, compressed swap in RAM (zram) and the newest graphics drivers. No tweaking needed."
 "update|Safe updates|kitty-update updates everything at once. It reads the news first and takes a snapshot, so a bad update can be undone."
 "secure|Snapshots|Your system uses Btrfs with Snapper, so you can get back files and settings from before an update."
 "apps|Your apps|After your first login, the Welcome app installs apps for you: minimal, gaming or full. LibreOffice and Firefox are ready already."

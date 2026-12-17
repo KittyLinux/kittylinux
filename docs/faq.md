@@ -65,8 +65,8 @@ Yes, for example `sudo pacman -S linux-lts linux-lts-headers`. Then add it to yo
 - **GRUB:** `sudo grub-mkconfig -o /boot/grub/grub.cfg`
 - **systemd-boot:** copy `/boot/loader/entries/kittylinux.conf`, and change the `vmlinuz-` and
   `initramfs-` names in the copy.
-- **Limine:** copy the `/KittyLinux` block in `/boot/limine.conf` with a new name, and change the
-  file names.
+- **Limine:** installs since 2026.12.17 add it by themselves. Older ones: copy the `/KittyLinux`
+  block in `/boot/limine.conf` with a new name, and change the file names.
 
 ## Where does the name come from?
 

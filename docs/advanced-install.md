@@ -30,11 +30,11 @@ The main path below makes this setup, which is the installer's default:
 | Choice | Main path | Other options in this guide |
 |---|---|---|
 | Firmware | UEFI | BIOS (legacy) |
-| Disk | Whole disk erased: 1 GiB EFI partition + the rest for KittyLinux | |
+| Disk | Whole disk erased: 4 GiB EFI partition + the rest for KittyLinux | 1 GiB EFI partition without Limine |
 | Encryption | None | LUKS2 |
 | File system | Btrfs with subvolumes, zstd compression | |
 | Swap | zram | zram + swap file (for hibernation) |
-| Kernel | `linux-zen` | `linux`, `linux-lts` |
+| Kernel | `linux-kitty` | `linux-zen`, `linux`, `linux-lts` |
 | Bootloader | Limine | systemd-boot, GRUB |
 | Desktop | KDE Plasma | GNOME, Xfce, Hyprland, Sway, i3, SSH server |
 
@@ -96,13 +96,14 @@ export ROOT=/dev/nvme0n1p2
 ```
 wipefs -af $DISK
 sgdisk --zap-all $DISK
-sgdisk -n1:0:+1G -t1:ef00 -c1:EFI -n2:0:0 -t2:8300 -c2:KittyLinux $DISK
+sgdisk -n1:0:+4G -t1:ef00 -c1:EFI -n2:0:0 -t2:8300 -c2:KittyLinux $DISK
 partprobe $DISK
 lsblk $DISK
 ```
 
-You now have a 1 GiB EFI system partition (the bootloader and kernels go there) and a partition for
-KittyLinux that fills the rest.
+You now have a 4 GiB EFI system partition (the bootloader and kernels go there) and a partition for
+KittyLinux that fills the rest. Limine needs the room: its boot menu keeps a copy of the kernel for
+each snapshot. With systemd-boot or GRUB, `+1G` is enough.
 
 > **Option, BIOS:** make a 1 MiB "BIOS boot" partition for GRUB, a 1 GiB `/boot` partition and the
 > root partition, then use partition 2 as `/boot` and 3 as root:
@@ -202,7 +203,12 @@ reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorli
 cp /usr/share/kittylinux/installer/pacman.conf /etc/pacman.conf
 sed -i '/^\[core\]/i [kittylinux]\nSigLevel = Optional TrustAll\nServer = file:///opt/kittylinux/repo\n' /etc/pacman.conf
 pacman -Sy archlinux-keyring
+pacman -S kittylinux-keyring
+pacman-key --populate kittylinux
 ```
+
+The last two lines add the KittyLinux signing key to the live system: the kernel and the Limine tools
+on the ISO are signed with it, and pacman refuses them without it.
 
 The `sed` line adds this section above `[core]`:
 
@@ -222,9 +228,58 @@ KittyLinux's settings in `pacman.conf`: 10 downloads at once, colours, the Pac-M
 `multilib` repository (32-bit libraries that Steam and Wine need), and `NoExtract` lines so Arch's
 `os-release` never replaces KittyLinux's.
 
-The `[kittylinux]` section is only for installing from the ISO. The new system doesn't get it (step 8),
-because the ISO's folder doesn't exist there. Packages from it aren't signed yet; signing comes with
-the online repository in phase 3.
+The `[kittylinux]` section above is only for installing from the ISO, because the ISO's folder doesn't
+exist in the new system. In step 8, the new system gets the online KittyLinux repository instead.
+
+### Boot settings
+
+Work out the kernel command line now, which tells the kernel where KittyLinux is. The bootloader
+needs it in step 16, and Limine already in step 8:
+
+```
+export CMDLINE="root=UUID=$(blkid -s UUID -o value $DEV) rootflags=subvol=@ rw quiet splash"
+echo $CMDLINE
+```
+
+> **Option, encryption:** use this instead:
+>
+> ```
+> export CMDLINE="rd.luks.name=$LUKS_UUID=cryptroot root=/dev/mapper/cryptroot rootflags=subvol=@ rw quiet splash"
+> ```
+
+> **Option, swap file:** add where the swap file is, for hibernation:
+>
+> ```
+> export CMDLINE="$CMDLINE resume=UUID=$(blkid -s UUID -o value $DEV) resume_offset=$RESUME_OFFSET"
+> ```
+>
+> With encryption, use `resume=/dev/mapper/cryptroot` instead of `resume=UUID=...`.
+
+**Limine (main path):** `limine-mkinitcpio-hook` writes the boot menu entries as soon as pacstrap
+installs the kernel, so give it its settings first:
+
+```
+mkdir -p /mnt/etc/default
+systemd-machine-id-setup --root=/mnt
+cat > /mnt/etc/default/limine <<EOF
+TARGET_OS_NAME="KittyLinux"
+ESP_PATH="/boot"
+KERNEL_CMDLINE[default]=$CMDLINE
+EOF
+cp /usr/share/kittylinux/boot-wallpaper.png /mnt/boot/wallpaper.png
+cat > /mnt/boot/limine.conf <<'EOF'
+timeout: 3
+default_entry: 2
+wallpaper: boot():/wallpaper.png
+wallpaper_style: centered
+backdrop: 1A1A1A
+interface_branding: KittyLinux
+EOF
+```
+
+The tool keeps this header and adds its entries below it, inside a `/KittyLinux` folder. The folder
+is entry 1 and can't be started, so `default_entry: 2` (the kernel) is needed, or Limine waits at the
+menu on every start.
 
 ## 8. Install the packages
 
@@ -232,13 +287,14 @@ This is the installer's package list for the main path. It downloads about 2 to 
 
 ```
 pacstrap -K /mnt \
-  base linux-firmware linux-zen linux-zen-headers amd-ucode \
+  base linux-firmware linux-kitty linux-kitty-headers amd-ucode \
   btrfs-progs dosfstools ntfs-3g networkmanager sudo nano neovim man-db \
   pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
   fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils \
   dialog curl snapper lsb-release fish \
   kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools \
-  limine efibootmgr btrfs-assistant \
+  kittylinux-mirrorlist kittylinux-keyring \
+  limine efibootmgr btrfs-assistant limine-mkinitcpio-hook limine-snapper-sync \
   plasma-desktop kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm \
   pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber \
   firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us \
@@ -248,10 +304,10 @@ pacstrap -K /mnt \
 Change it to fit your computer:
 
 - **CPU microcode:** `amd-ucode` for AMD, `intel-ucode` for Intel.
-- **Kernel:** replace both `linux-zen` and `linux-zen-headers`, for example with `linux-lts` and
-  `linux-lts-headers`. You can install more than one kernel.
+- **Kernel:** replace both `linux-kitty` and `linux-kitty-headers`, for example with `linux-zen` and
+  `linux-zen-headers`. You can install more than one kernel.
 - **Encryption:** add `cryptsetup`.
-- **Bootloader:** for systemd-boot, replace `limine efibootmgr btrfs-assistant` with `efibootmgr`. For
+- **Bootloader:** for systemd-boot, replace the `limine ... limine-snapper-sync` line with `efibootmgr`. For
   GRUB, use `grub os-prober grub-btrfs inotify-tools efibootmgr` (leave out `efibootmgr` in BIOS mode).
 - **Desktop:** replace the `plasma-desktop ... flatpak-kcm` line:
 
@@ -274,15 +330,17 @@ If pacstrap stops with `target not found`, that package isn't in the repositorie
 from the list and run the command again. The installer does the same thing automatically.
 
 Then write the list of file systems to mount at start-up, and give the new system the pacman settings
-(without the `[kittylinux]` section):
+with the online KittyLinux repository, so `kitty-update` keeps KittyLinux's own packages up to date:
 
 ```
 genfstab -U /mnt >> /mnt/etc/fstab
 sed -i 's/subvolid=[0-9]*,//; s/,subvolid=[0-9]*//' /mnt/etc/fstab
 cp /usr/share/kittylinux/installer/pacman.conf /mnt/etc/pacman.conf
+sed -i '0,/^\[core\]/s##[kittylinux]\nInclude = /etc/pacman.d/kittylinux-mirrorlist\n\n[core]#' /mnt/etc/pacman.conf
+arch-chroot /mnt pacman-key --populate kittylinux
 ```
 
-The `sed` line removes the subvolume ID numbers that `genfstab` writes, so subvolumes are mounted by
+The first `sed` line removes the subvolume ID numbers that `genfstab` writes, so subvolumes are mounted by
 name only. Otherwise, after rolling back to a snapshot (which gets a new ID), the system wouldn't start.
 
 > **Option, swap file:** `echo "/swap/swapfile none swap defaults 0 0" >> /mnt/etc/fstab`
@@ -365,11 +423,15 @@ systemd-based one, with the Plymouth boot splash:
 
 ```
 cat > /etc/mkinitcpio.conf.d/kittylinux.conf <<'EOF'
-HOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck)
+HOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block filesystems sd-btrfs-overlayfs fsck)
 EOF
 plymouth-set-default-theme kittylinux
-mkinitcpio -P
+/usr/bin/mkinitcpio -P
 ```
+
+`sd-btrfs-overlayfs` lets you start a snapshot from the Limine menu (it keeps changes in memory). Leave
+it out with systemd-boot or GRUB. `/usr/bin/` runs mkinitcpio itself: Limine's tools put a
+`mkinitcpio` in front of it that also asks to update the boot menu, which step 16 does.
 
 > **Option, encryption:** add `sd-encrypt` between `block` and `filesystems`, so the start-up asks for
 > your passphrase.
@@ -436,28 +498,8 @@ Use your desktop's login screen:
 
 ## 16. Bootloader
 
-First work out the kernel command line, which tells the kernel where KittyLinux is:
-
-```
-export CMDLINE="root=UUID=$(blkid -s UUID -o value $DEV) rootflags=subvol=@ rw quiet splash"
-echo $CMDLINE
-```
-
-> **Option, encryption:** use this instead:
->
-> ```
-> export CMDLINE="rd.luks.name=$LUKS_UUID=cryptroot root=/dev/mapper/cryptroot rootflags=subvol=@ rw quiet splash"
-> ```
-
-> **Option, swap file:** add where the swap file is, for hibernation:
->
-> ```
-> export CMDLINE="$CMDLINE resume=UUID=$(blkid -s UUID -o value $DEV) resume_offset=$RESUME_OFFSET"
-> ```
->
-> With encryption, use `resume=/dev/mapper/cryptroot` instead of `resume=UUID=...`.
-
-Then set up **one** bootloader. Replace `linux-zen` in the file names if you chose another kernel.
+Check that the kernel command line from step 7 is still set (`echo $CMDLINE`). Then set up **one**
+bootloader. Replace `linux-kitty` in the file names if you chose another kernel.
 
 ### Limine (main path)
 
@@ -466,22 +508,16 @@ mkdir -p /boot/EFI/limine /boot/EFI/BOOT
 cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/
 cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/
 efibootmgr --create --disk $DISK --part 1 --label KittyLinux --loader '\EFI\limine\BOOTX64.EFI' --unicode
-cp /usr/share/kittylinux/boot-wallpaper.png /boot/wallpaper.png
-
-cat > /boot/limine.conf <<EOF
-timeout: 3
-wallpaper: boot():/wallpaper.png
-wallpaper_style: centered
-backdrop: 1A1A1A
-interface_branding: KittyLinux
-
-/KittyLinux
-    protocol: linux
-    path: boot():/vmlinuz-linux-zen
-    cmdline: $CMDLINE
-    module_path: boot():/initramfs-linux-zen.img
-EOF
+sed -i 's|^#\?ROOT_SNAPSHOTS_PATH=.*|ROOT_SNAPSHOTS_PATH="/@snapshots"|' /etc/limine-snapper-sync.conf
+limine-update
+systemctl enable limine-snapper-sync.service
 ```
+
+`limine-update` writes the boot entries into `/boot/limine.conf`, below the header from step 7, using
+the settings in `/etc/default/limine`. It does that again on every kernel update. The `sed` line tells
+`limine-snapper-sync` where KittyLinux keeps its snapshots (`@snapshots`); the service then adds a
+**Snapshots** submenu and keeps it current. After changing `/etc/default/limine`, run
+`sudo limine-update`.
 
 The copy in `EFI/BOOT` is a fallback for computers that forget their boot entries. Leave it out
 when you share the EFI partition with Windows. `--part 1` is the number of the EFI partition.
@@ -531,8 +567,8 @@ EOF
 
 cat > /boot/loader/entries/kittylinux.conf <<EOF
 title   KittyLinux
-linux   /vmlinuz-linux-zen
-initrd  /initramfs-linux-zen.img
+linux   /vmlinuz-linux-kitty
+initrd  /initramfs-linux-kitty.img
 options $CMDLINE
 EOF
 ```

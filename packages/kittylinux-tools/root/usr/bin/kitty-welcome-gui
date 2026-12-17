@@ -48,7 +48,7 @@ MORE_BUNDLES = [
     ("-office", "Office extras", "Thunderbird, Okular and Office-compatible fonts", "x-office-document-symbolic"),
 ]
 WHY = [
-    ("Fast", "The Zen kernel, compressed swap in RAM (zram) and the newest graphics drivers, tuned out of the box.", "media-seek-forward-symbolic"),
+    ("Fast", "KittyLinux's own kernel with the BORE scheduler, compressed swap in RAM (zram) and the newest graphics drivers, tuned out of the box.", "media-seek-forward-symbolic"),
     ("Secure", "The firewall is on from the first boot, and Btrfs snapshots let you undo a bad update.", "security-high-symbolic"),
     ("Private", "KittyLinux itself collects nothing: no telemetry, no account, no ads. It's all open source.", "view-conceal-symbolic"),
 ]
