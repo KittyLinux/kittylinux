@@ -44,8 +44,19 @@ cp -a "$REPO"/. "$PROFILE/airootfs/opt/kittylinux/repo/"
 # The KittyLinux Handbook (advanced and extreme installs: kitty-handbook, kitty-check)
 mkdir -p "$PROFILE/airootfs/usr/share/doc/kittylinux/handbook"
 cp docs/handbook/*.md "$PROFILE/airootfs/usr/share/doc/kittylinux/handbook/"
-sed -i "0,/^\[core\]/s##[kittylinux]\\nSigLevel = Optional TrustAll\\nServer = file://$REPO\\n\\n[core]#" \
+# SigLevel Never: fetch-published.sh has just checked the signed packages (linux-kitty, the Limine
+# tools) with gpgv against kittylinux.asc, and this computer's pacman keyring may not have that key.
+# The packages built above are unsigned. This pacman.conf is only used to build the ISO.
+sed -i "0,/^\[core\]/s##[kittylinux]\\nSigLevel = Never\\nServer = file://$REPO\\n\\n[core]#" \
     "$PROFILE/pacman.conf"
+# The live system starts linux-kitty. Without it (fetch-published.sh couldn't download it), fall
+# back to Arch's linux kernel, so the ISO still builds.
+if ! compgen -G "$REPO/linux-kitty-[0-9]*.pkg.tar.zst" >/dev/null; then
+    echo "WARNING: no linux-kitty in $REPO: the live system starts Arch's linux kernel instead" >&2
+    sed -i 's/^linux-kitty$/linux/' "$PROFILE/packages.x86_64"
+    sed -i 's|vmlinuz-linux-kitty|vmlinuz-linux|; s|initramfs-linux-kitty\.img|initramfs-linux.img|' \
+        "$PROFILE"/efiboot/loader/entries/*.conf "$PROFILE"/syslinux/*.cfg
+fi
 
 # Work folder on disk, not /tmp: /tmp is RAM on Arch and the build needs several GB
 WORK=${WORK:-$PWD/work}
