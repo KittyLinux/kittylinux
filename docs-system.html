@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How KittyLinux is set up · KittyLinux</title>
+<meta name="description" content="This page explains what KittyLinux changes compared to a plain Arch Linux install, and why. Everything here is in a package you can read, or written by the installer.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="How KittyLinux is set up · KittyLinux">
+<meta property="og:description" content="This page explains what KittyLinux changes compared to a plain Arch Linux install, and why. Everything here is in a package you can read, or written by the installer.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-system.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html" aria-current=page>How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>How KittyLinux is set up</h1>
+<p>This page explains what KittyLinux changes compared to a plain Arch Linux install, and why. Everything here is in a package you can read, or written by the installer.</p>
+<h2 id="base">Base<a class="anchor" href="#base" aria-label="Link to this section">#</a></h2>
+<p>KittyLinux <strong>is</strong> Arch Linux underneath: the same packages, the same <code>pacman</code>, the same <a href="https://wiki.archlinux.org">Arch wiki</a> for almost every question. KittyLinux adds:</p>
+<ul><li>its own packages (branding, settings, tools, driver detection),</li><li>an installer that makes good choices for you,</li><li>settings tuned for desktops and games.</li></ul>
+<h2 id="disk-layout">Disk layout<a class="anchor" href="#disk-layout" aria-label="Link to this section">#</a></h2>
+<p>The installer formats KittyLinux's partition as <strong>Btrfs</strong>, with zstd compression (<code>compress=zstd:3</code>) and <code>noatime</code>, split into subvolumes:</p>
+<div class="table"><table><thead><tr><th>Subvolume</th><th>Mounted at</th><th>Why it's separate</th></tr></thead><tbody><tr><td><code>@</code></td><td><code>/</code></td><td>The system. This is what snapshots save and restore.</td></tr><tr><td><code>@home</code></td><td><code>/home</code></td><td>Your files. Rolling back the system never touches them.</td></tr><tr><td><code>@snapshots</code></td><td><code>/.snapshots</code></td><td>Snapshots of <code>/</code>. Outside <code>@</code>, so they survive a rollback.</td></tr><tr><td><code>@var_log</code></td><td><code>/var/log</code></td><td>Logs are kept after a rollback, so you can see what went wrong.</td></tr><tr><td><code>@var_cache_pkg</code></td><td><code>/var/cache/pacman/pkg</code></td><td>Downloaded packages don't bloat snapshots.</td></tr><tr><td><code>@swap</code></td><td><code>/swap</code></td><td>Only with a swap file. Snapshots can't contain swap files.</td></tr></tbody></table></div>
+<p>On UEFI computers, the EFI partition is mounted at <code>/boot</code> and holds the bootloader <strong>and</strong> the kernels. That's why it's 1 GiB (4 GiB with Limine, which also keeps the kernels of the snapshots in its boot menu), and why "Install alongside" needs at least 300 MiB there.</p>
+<h2 id="snapshots">Snapshots<a class="anchor" href="#snapshots" aria-label="Link to this section">#</a></h2>
+<p><strong>Snapper</strong> keeps snapshots of <code>/</code>: the newest 10, with no hourly snapshots. <code>kitty-update</code> takes one before every update. See them with:</p>
+<pre><code>sudo snapper list</code></pre>
+<p>With Limine and GRUB, the boot menu has a <strong>Snapshots</strong> submenu that updates by itself (<code>limine-snapper-sync</code> or <code>grub-btrfs</code>). <a href="docs-troubleshooting.html#undo-a-bad-update">Troubleshooting</a> explains how to go back to one.</p>
+<h2 id="memory-and-swap">Memory and swap<a class="anchor" href="#memory-and-swap" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>zram:</strong> compressed swap in memory, half your RAM up to 8 GiB, with zstd. Memory pages that haven't been used for a while are compressed instead of written to disk, which is much faster. (<code>/usr/lib/systemd/zram-generator.conf</code>)</li><li>Because zram is fast, Linux is told to use it readily (<code>vm.swappiness = 150</code> once zram is on, <code>vm.page-cluster = 0</code>), and zswap is turned off so the two don't compress the same memory twice.</li><li><strong>Transparent huge pages</strong> are set to <code>defer+madvise</code>: programs that ask for them get them, without the stutters that <code>always</code> can cause.</li></ul>
+<h2 id="kernel-settings">Kernel settings<a class="anchor" href="#kernel-settings" aria-label="Link to this section">#</a></h2>
+<p>From <code>kittylinux-settings</code> (<code>/usr/lib/sysctl.d/70-kittylinux-settings.conf</code>):</p>
+<div class="table"><table><thead><tr><th>Setting</th><th>Value</th><th>Why</th></tr></thead><tbody><tr><td><code>vm.swappiness</code></td><td>100 (150 with zram)</td><td>Prefer compressing idle memory to dropping file caches</td></tr><tr><td><code>vm.page-cluster</code></td><td>0</td><td>Read one swapped page at a time; right for zram</td></tr><tr><td><code>vm.vfs_cache_pressure</code></td><td>50</td><td>Keep file and folder information cached longer</td></tr><tr><td><code>vm.dirty_background_ratio</code> / <code>vm.dirty_ratio</code></td><td>5 / 10</td><td>Write changed data to disk sooner, in smaller pieces, to avoid long freezes during big copies</td></tr><tr><td><code>kernel.nmi_watchdog</code></td><td>0</td><td>Saves a little power and CPU time</td></tr><tr><td><code>kernel.split_lock_mitigate</code></td><td>0</td><td>Some games run much slower with split-lock mitigation</td></tr><tr><td><code>kernel.printk</code></td><td>3 3 3 3</td><td>Fewer kernel messages over the boot splash</td></tr></tbody></table></div>
+<h2 id="sound">Sound<a class="anchor" href="#sound" aria-label="Link to this section">#</a></h2>
+<p>All sound goes through <strong>PipeWire</strong> with WirePlumber: normal apps, PulseAudio apps (<code>pipewire-pulse</code>), ALSA apps and JACK apps for music production (<code>pipewire-jack</code>). The installer installs all of them, so pacman never picks the older <code>jack2</code> or <code>pulseaudio</code>, which would conflict.</p>
+<h2 id="disks">Disks<a class="anchor" href="#disks" aria-label="Link to this section">#</a></h2>
+<p>Each disk type gets the best I/O scheduler (<code>/usr/lib/udev/rules.d/60-kittylinux-ioschedulers.rules</code>):</p>
+<div class="table"><table><thead><tr><th>Disk</th><th>Scheduler</th></tr></thead><tbody><tr><td>NVMe SSD</td><td><code>none</code> (the drive sorts requests itself)</td></tr><tr><td>SATA SSD, SD card</td><td><code>mq-deadline</code></td></tr><tr><td>Hard disk</td><td><code>bfq</code> (keeps the desktop responsive while the disk is busy)</td></tr></tbody></table></div>
+<p><code>fstrim.timer</code> trims SSDs weekly.</p>
+<h2 id="games-and-responsiveness">Games and responsiveness<a class="anchor" href="#games-and-responsiveness" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>ananicy-cpp</strong> with <strong>kittylinux-ananicy-rules</strong>: gives games, the desktop and audio more CPU time and lower latency, and background jobs (compilers, indexers, updaters) less. The rules are a fork of CachyOS's ananicy-rules.</li><li><strong>ntsync</strong> is loaded at start-up. Wine and Proton use it to run Windows games' threads faster.</li><li>The <a href="docs-kernel.html"><code>linux-kitty</code></a> kernel (the default) has the BORE scheduler, which keeps games and the desktop responsive while something heavy runs in the background.</li><li><code>scx-scheds</code> is installed, so you can try the sched-ext CPU schedulers. They're off by default.</li></ul>
+<h2 id="system-behaviour">System behaviour<a class="anchor" href="#system-behaviour" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Shutdown:</strong> programs get 15 seconds to stop, instead of 90, so shutdown never hangs for minutes.</li><li><strong>Logs:</strong> the system journal is limited to 200 MB.</li><li><strong>Firewall:</strong> <code>ufw</code> is on, blocking incoming connections.</li><li><strong>Package cache:</strong> <code>paccache.timer</code> keeps the newest 3 versions of each downloaded package.</li><li><strong>Building packages:</strong> <code>/etc/makepkg.conf.d/kittylinux.conf</code> builds AUR packages for your exact CPU (<code>-march=native -O3</code>), with all CPU cores, <code>ccache</code> and fast zstd compression.</li></ul>
+<h2 id="look">Look<a class="anchor" href="#look" aria-label="Link to this section">#</a></h2>
+<p>From <code>kittylinux-branding</code>:</p>
+<ul><li><code>os-release</code> and <code>lsb-release</code> say KittyLinux. Arch updates can't overwrite them: pacman skips those files (<code>NoExtract</code>), and a pacman hook puts KittyLinux's back whenever the packages that own them update.</li><li>The KittyLinux logo and icons, the <strong>Plymouth</strong> boot splash, and the wallpaper on the desktop, lock screen and login screen (Plasma, GNOME, Xfce).</li><li>Colours for the <strong>kitty</strong> terminal, and the <strong>fastfetch</strong> layout with the KittyLinux cat.</li></ul>
+<h2 id="kittylinux-packages">KittyLinux packages<a class="anchor" href="#kittylinux-packages" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Package</th><th>Installed by default</th></tr></thead><tbody><tr><td><code>kittylinux-branding</code></td><td>Yes</td></tr><tr><td><code>kittylinux-settings</code></td><td>Yes</td></tr><tr><td><code>kittylinux-ananicy-rules</code></td><td>Yes</td></tr><tr><td><code>khwd</code></td><td>Yes</td></tr><tr><td><code>kittylinux-tools</code></td><td>Yes</td></tr><tr><td><code>kittylinux-firefox-defaults</code></td><td>With a desktop</td></tr><tr><td><code>kittylinux-mirrorlist</code>, <code>kittylinux-keyring</code></td><td>Yes, with an ISO that carries the signing key</td></tr><tr><td><code>kittylinux-gaming-meta</code>, <code>kittylinux-gaming-apps</code></td><td>No: <code>sudo pacman -S</code> them from the <a href="docs-repository.html">repository</a></td></tr></tbody></table></div>
+<p>See <a href="https://github.com/KittyLinux/kittylinux/blob/main/packages/README.md">packages/README.md</a> for details.</p>
+<h2 id="undo-a-kittylinux-setting">Undo a KittyLinux setting<a class="anchor" href="#undo-a-kittylinux-setting" aria-label="Link to this section">#</a></h2>
+<p>KittyLinux puts its settings in <code>/usr/lib</code>, so you can override any of them in <code>/etc</code> without editing KittyLinux's files. For example, to use a smaller zram device:</p>
+<pre><code>sudo mkdir -p /etc/systemd
+printf &#x27;[zram0]\nzram-size = ram / 4\ncompression-algorithm = zstd\n&#x27; | sudo tee /etc/systemd/zram-generator.conf</code></pre>
+<p>A file in <code>/etc/sysctl.d/</code> with a name that sorts after <code>70-</code> overrides the kernel settings, for example <code>/etc/sysctl.d/99-mine.conf</code> with <code>vm.vfs_cache_pressure = 100</code>. Restart afterwards.</p>
+<p><code>vm.swappiness</code> is the exception: when zram starts, a udev rule sets it to 150. To change it, copy <code>/usr/lib/udev/rules.d/30-kittylinux-zram.rules</code> to <code>/etc/udev/rules.d/</code> (same name) and edit the copy.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/system.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

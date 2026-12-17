@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download · KittyLinux</title>
+<meta name="description" content="Download KittyLinux, check the file, and install it.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="Download · KittyLinux">
+<meta property="og:description" content="Download KittyLinux, check the file, and install it.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/download.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html" aria-current=page>Download</a><a href="docs.html">Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+
+<h1>Download KittyLinux</h1>
+<p class="lead">Free, forever. One ISO for installing on any 64-bit PC, or trying in a virtual machine.</p>
+
+<div class="release">
+  <div>
+    <h2>KittyLinux 2026.12.17</h2>
+    <p class="meta">Released 2026-12-17 · 1.5 GB · x86-64 (64-bit PC) · <a href="https://github.com/KittyLinux/kittylinux/releases/tag/iso-2026.12.17">release notes</a></p>
+  </div>
+  <div class="cta"><a class="btn primary" href="https://github.com/KittyLinux/kittylinux/releases/download/iso-2026.12.17/kittylinux-2026.12.17-x86_64.iso">Download KittyLinux 2026.12.17</a><span class="hint">1.5 GB · x86-64 · <a href="download.html">verify &amp; install</a></span></div>
+  <ul class="files">
+    <li><a href="https://github.com/KittyLinux/kittylinux/releases/download/iso-2026.12.17/kittylinux-2026.12.17-x86_64.iso">kittylinux-2026.12.17-x86_64.iso</a></li>
+    <li><a href="https://github.com/KittyLinux/kittylinux/releases/download/iso-2026.12.17/kittylinux-2026.12.17-x86_64.iso.sha256">kittylinux-2026.12.17-x86_64.iso.sha256</a> (checksum)</li>
+    <li><a href="https://github.com/KittyLinux/kittylinux/releases/download/iso-2026.12.17/kittylinux-2026.12.17-x86_64.iso.sig">kittylinux-2026.12.17-x86_64.iso.sig</a> (GPG signature)</li>
+  </ul>
+  <p class="label">SHA-256</p><pre class="hash">41bb0f3362439ed8e66ededc13eafc4fdff8f14791f49db5f346891d03773e29</pre>
+</div>
+
+<section class="notice"><strong>Prototype.</strong> Tested in VirtualBox, not yet on much real hardware.
+Try a virtual machine first, and back up your files before installing on a computer, especially with
+<em>Install alongside</em>.</section>
+
+<section>
+<h2>What you need</h2>
+<ul>
+  <li>A 64-bit PC (x86-64). UEFI is best; older BIOS PCs work too.</li>
+  <li>At least 4 GB of RAM (8 GB or more for gaming) and 40 GB of disk space.</li>
+  <li>An internet connection during the install.</li>
+  <li>A USB stick of 4 GB or more (its contents will be erased), or a virtual machine.</li>
+</ul>
+</section>
+
+<section>
+<h2>1. Check your download</h2>
+<p>Put the ISO and its <code>.sha256</code> file in the same folder, then run:</p>
+<pre><code>sha256sum -c kittylinux-2026.12.17-x86_64.iso.sha256</code></pre>
+<p>It should print <code>kittylinux-2026.12.17-x86_64.iso: OK</code>. If it doesn't, download it again.
+GPG-signed releases are coming; until then, only download KittyLinux from this site or our
+<a href="https://github.com/KittyLinux/kittylinux/releases">GitHub Releases page</a>.</p>
+</section>
+
+<section>
+<h2>2. Make a USB stick</h2>
+<ul>
+  <li><b>Any system:</b> <a href="https://www.ventoy.net">Ventoy</a> (copy the ISO onto the stick) or
+      <a href="https://etcher.balena.io">balenaEtcher</a>.</li>
+  <li><b>Linux, in a terminal:</b> find your stick with <code>lsblk</code>, then (replace <code>sdX</code>,
+      and be sure: this erases that disk)
+<pre><code>sudo dd if=kittylinux-2026.12.17-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync</code></pre></li>
+  <li><b>Coming soon:</b> KittyUSB, our own USB maker for any Linux.</li>
+</ul>
+</section>
+
+<section>
+<h2>Or try it in VirtualBox</h2>
+<ol>
+  <li>Create a new VM: type Linux, Arch Linux (64-bit), 4 GB of RAM or more, a 40 GB disk.</li>
+  <li>In <b>Settings → System</b>, turn on <b>Enable EFI</b>.</li>
+  <li>In <b>Settings → Storage</b>, put the KittyLinux ISO in the optical drive, then start the VM.</li>
+</ol>
+</section>
+
+<section>
+<h2>3. Install</h2>
+<ol>
+  <li>Boot from the USB stick (often <kbd>F12</kbd>, <kbd>F8</kbd> or <kbd>Esc</kbd> at power-on) and choose
+      <b>KittyLinux live/install</b>.</li>
+  <li>Type <code>startinstallbn</code> and press <kbd>Enter</kbd>.</li>
+  <li>Choose: erase the disk, install alongside Windows or another system, or partition by hand. Then
+      encryption, your user, the kernel, the bootloader and the desktop.</li>
+  <li>Check the summary, type <code>YES</code>, and wait for the cat to finish running.</li>
+  <li>Reboot, remove the USB stick, and log in. The Welcome app takes it from there.</li>
+</ol>
+<p>Every question the installer asks is explained in the <a href="docs-install.html">install guide</a>.
+Want to type each command yourself? Follow the <a href="docs-advanced-install.html">advanced (manual) install</a>.</p>
+<p>Stuck? See <a href="docs-troubleshooting.html">Troubleshooting</a>, ask in <a href="https://github.com/KittyLinux/kittylinux/discussions">Discussions</a> or <a href="https://github.com/KittyLinux/kittylinux/issues">report a bug</a>
+(the installer can save its log to a USB stick).</p>
+</section>
+
+<section>
+<h2>Build it yourself</h2>
+<p>On Arch Linux or a relative: install <code>archiso</code>, then</p>
+<pre><code>git clone https://github.com/KittyLinux/kittylinux.git &amp;&amp; cd kittylinux
+sudo ./ci/build-iso.sh</code></pre>
+<p>The ISO lands in <code>out/</code>. See <a href="docs-building.html">Building KittyLinux</a>.</p>
+</section>
+
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ · KittyLinux</title>
+<meta name="description" content="Not yet, unless you&#x27;re comfortable fixing things. KittyLinux is new and mostly tested in virtual machines. Try it in a virtual machine or on a spare computer or disk first, and keep backups.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="FAQ · KittyLinux">
+<meta property="og:description" content="Not yet, unless you&#x27;re comfortable fixing things. KittyLinux is new and mostly tested in virtual machines. Try it in a virtual machine or on a spare computer or disk first, and keep backups.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-faq.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html" aria-current=page>FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>FAQ</h1>
+<h2 id="is-kittylinux-ready-for-my-main-computer">Is KittyLinux ready for my main computer?<a class="anchor" href="#is-kittylinux-ready-for-my-main-computer" aria-label="Link to this section">#</a></h2>
+<p>Not yet, unless you're comfortable fixing things. KittyLinux is new and mostly tested in virtual machines. Try it in a virtual machine or on a spare computer or disk first, and keep backups.</p>
+<h2 id="how-is-kittylinux-different-from-arch-linux">How is KittyLinux different from Arch Linux?<a class="anchor" href="#how-is-kittylinux-different-from-arch-linux" aria-label="Link to this section">#</a></h2>
+<p>It's Arch Linux with a friendly installer, settings tuned for desktops and gaming, a boot splash and theme, and tools for updates, news, apps and drivers. Arch's packages, <code>pacman</code>, the AUR and the <a href="https://wiki.archlinux.org">Arch wiki</a> all work as usual. See <a href="docs-system.html">How KittyLinux is set up</a>.</p>
+<h2 id="how-is-it-different-from-cachyos">How is it different from CachyOS?<a class="anchor" href="#how-is-it-different-from-cachyos" aria-label="Link to this section">#</a></h2>
+<p>KittyLinux borrows good ideas from CachyOS (and credits them, like its process rules), but it's a separate project: its own installer, tools, branding and packages, and plain Arch packages instead of CachyOS's rebuilt ones. KittyLinux isn't affiliated with CachyOS.</p>
+<h2 id="do-i-have-to-use-the-terminal">Do I have to use the terminal?<a class="anchor" href="#do-i-have-to-use-the-terminal" aria-label="Link to this section">#</a></h2>
+<p>For installing, yes: the installer runs in a text screen, but you only pick from menus. After that, the Welcome app, Discover (Plasma) or GNOME Software, and the system settings cover most things. Some fixes are still easiest in a terminal, and the docs show the commands.</p>
+<h2 id="how-do-i-update">How do I update?<a class="anchor" href="#how-do-i-update" aria-label="Link to this section">#</a></h2>
+<p>Run <code>kitty-update</code> about once a week. See <a href="docs-after-install.html#update-the-system">After installing</a>.</p>
+<h2 id="why-dont-kittylinuxs-own-packages-update">Why don't KittyLinux's own packages update?<a class="anchor" href="#why-dont-kittylinuxs-own-packages-update" aria-label="Link to this section">#</a></h2>
+<p>They update through the online <code>[kittylinux]</code> repository. Systems installed from the 2026.12.15 or 2026.12.16 ISO don't have it configured yet: <a href="docs-repository.html#add-it-to-an-older-install">Using the KittyLinux repository</a> shows how to add it. Arch's packages (everything else) always update normally.</p>
+<h2 id="can-i-install-kittylinux-next-to-windows">Can I install KittyLinux next to Windows?<a class="anchor" href="#can-i-install-kittylinux-next-to-windows" aria-label="Link to this section">#</a></h2>
+<p>Yes. See <a href="docs-install.html#dual-boot-with-windows">Dual boot with Windows</a>.</p>
+<h2 id="can-i-use-it-without-a-desktop-as-a-server">Can I use it without a desktop, as a server?<a class="anchor" href="#can-i-use-it-without-a-desktop-as-a-server" aria-label="Link to this section">#</a></h2>
+<p>Yes. Pick <strong>SSH Server</strong> as the desktop. You get a text-only system with SSH turned on and allowed through the firewall.</p>
+<h2 id="which-desktop-should-i-pick">Which desktop should I pick?<a class="anchor" href="#which-desktop-should-i-pick" aria-label="Link to this section">#</a></h2>
+<p><strong>KDE Plasma</strong> if you're not sure: it's the most tested on KittyLinux, and the most familiar if you're coming from Windows. <strong>GNOME</strong> is simpler and works more like a phone or a Mac. Hyprland, Sway and i3 are for people who want to set everything up themselves.</p>
+<h2 id="does-my-game-work">Does my game work?<a class="anchor" href="#does-my-game-work" aria-label="Link to this section">#</a></h2>
+<p>Look it up on <a href="https://www.protondb.com">ProtonDB</a>. Games with anti-cheat only work if their makers allow Linux: see <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet?</a> and <a href="docs-gaming.html">Gaming</a>.</p>
+<h2 id="does-it-work-with-nvidia">Does it work with NVIDIA?<a class="anchor" href="#does-it-work-with-nvidia" aria-label="Link to this section">#</a></h2>
+<p>Yes. <code>khwd</code> installs NVIDIA's driver for GTX 16xx, RTX 20xx and newer, and the open nouveau driver for older cards.</p>
+<h2 id="can-i-install-another-kernel">Can I install another kernel?<a class="anchor" href="#can-i-install-another-kernel" aria-label="Link to this section">#</a></h2>
+<p>Yes, for example <code>sudo pacman -S linux-lts linux-lts-headers</code>. Then add it to your boot menu:</p>
+<ul><li><strong>GRUB:</strong> <code>sudo grub-mkconfig -o /boot/grub/grub.cfg</code></li><li><strong>systemd-boot:</strong> copy <code>/boot/loader/entries/kittylinux.conf</code>, and change the <code>vmlinuz-</code> and <code>initramfs-</code> names in the copy.</li><li><strong>Limine:</strong> installs since 2026.12.17 add it by themselves. Older ones: copy the <code>/KittyLinux</code> block in <code>/boot/limine.conf</code> with a new name, and change the file names.</li></ul>
+<h2 id="where-does-the-name-come-from">Where does the name come from?<a class="anchor" href="#where-does-the-name-come-from" aria-label="Link to this section">#</a></h2>
+<p>The logo: a kitten hugging Tux, the Linux penguin.</p>
+<h2 id="is-it-free">Is it free?<a class="anchor" href="#is-it-free" aria-label="Link to this section">#</a></h2>
+<p>Yes. KittyLinux is free software under the <a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>, and its artwork is CC BY-SA 4.0.</p>
+<h2 id="how-can-i-help">How can I help?<a class="anchor" href="#how-can-i-help" aria-label="Link to this section">#</a></h2>
+<p>Test it and report bugs, improve these docs, or send code. See <a href="https://github.com/KittyLinux/kittylinux/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/faq.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

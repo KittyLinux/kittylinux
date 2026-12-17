@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News · KittyLinux</title>
+<meta name="description" content="KittyLinux news and announcements.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="News · KittyLinux">
+<meta property="og:description" content="KittyLinux news and announcements.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/news.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html">Docs</a><a href="news.html" aria-current=page>News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+
+<h1>News</h1>
+<p class="lead">Releases and important changes. On KittyLinux, <code>kitty-news</code> shows these in the terminal, and
+<code>kitty-update</code> checks them before updating. Subscribe with <a href="news.xml">RSS</a>.</p>
+
+<article class="news" id="2026-12-16-new-home">
+  <p class="meta"><time datetime="2026-12-16">16 December 2026</time>
+    </p>
+  <h2><a href="#2026-12-16-new-home">New home: the KittyLinux organization and website</a></h2>
+  <p>KittyLinux now lives in its own GitHub organization: <a href="https://github.com/KittyLinux">github.com/KittyLinux</a>. Old links to <code>auser101/kittylinux</code> keep working. This website is new too, and its news feed is what <code>kitty-news</code> shows on your system.</p>
+<p>Want to help? Testing on real hardware is the most useful thing right now: see <a href="https://github.com/KittyLinux/kittylinux/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+</article>
+<article class="news" id="2026-12-16-package-repository">
+  <p class="meta"><time datetime="2026-12-16">16 December 2026</time>
+    <span class="tag manual">Manual action needed</span></p>
+  <h2><a href="#2026-12-16-package-repository">KittyLinux has its own package repository</a></h2>
+  <p>KittyLinux's own packages (branding, settings, tools, <code>khwd</code>) now update online, like everything else, from the signed <code>[kittylinux]</code> repository.</p>
+<p><strong>If you installed from the 2026.12.15 or 2026.12.16 ISO</strong>, your system doesn't know about it yet. Add it once, with the four steps in <a href="https://kittylinux.github.io/kittylinux/docs-repository.html#add-it-to-an-older-install">Using the KittyLinux repository</a>. It takes two minutes. After that, <code>kitty-update</code> keeps KittyLinux's packages up to date.</p>
+<p>Every package is signed with the <strong>KittyLinux Release Key</strong>. Check that its fingerprint is exactly:</p>
+<pre><code>672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5</code></pre>
+<p>Installs from newer ISOs are set up automatically.</p>
+</article>
+<article class="news" id="2026-12-15-first-iso">
+  <p class="meta"><time datetime="2026-12-15">15 December 2026</time>
+    </p>
+  <h2><a href="#2026-12-15-first-iso">KittyLinux 2026.12.15: the first ISO</a></h2>
+  <p>The first KittyLinux ISO is out! It's a prototype: it installs plain Arch Linux packages, with KittyLinux's installer, tools and look on top. It's tested in VirtualBox; try it in a virtual machine before a real computer.</p>
+<ul><li><strong>Installer <code>startinstallbn</code>:</strong> erase a disk, install alongside another system or partition by hand, with optional encryption, Btrfs snapshots and seven desktops to choose from.</li><li><strong>Welcome app</strong> on first login, with one-click app bundles for gaming, office and more.</li><li><strong>Tools:</strong> <code>kitty-update</code>, <code>kitty-news</code>, <code>kitty-suite</code> and <code>kitty-hwd</code> for graphics drivers.</li><li>Firefox, LibreOffice, the fish shell and the firewall come ready to use.</li></ul>
+<p>Get it from the <a href="https://kittylinux.github.io/kittylinux/download.html">download page</a>. Found a bug? <a href="https://github.com/KittyLinux/kittylinux/issues">Tell us</a>.</p>
+</article>
+
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

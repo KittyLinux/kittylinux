@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advanced install (manual) · KittyLinux</title>
+<meta name="description" content="This guide installs KittyLinux by hand, one command at a time. You end up with the same system the installer (startinstallbn) makes, because these are the steps it runs. Follow it when you want to und">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="Advanced install (manual) · KittyLinux">
+<meta property="og:description" content="This guide installs KittyLinux by hand, one command at a time. You end up with the same system the installer (startinstallbn) makes, because these are the steps it runs. Follow it when you want to und">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-advanced-install.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html" aria-current=page>Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Advanced install (manual)</h1>
+<p>This guide installs KittyLinux by hand, one command at a time. You end up with the same system the installer (<code>startinstallbn</code>) makes, because these are the steps it runs. Follow it when you want to understand every step, change something the installer doesn't offer, or build an unusual setup.</p>
+<p>If you just want KittyLinux on your computer, use the normal <a href="docs-install.html">installer</a> instead. It checks your answers, and you can't mistype a disk name. Want it harder? The <a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/handbook/README.md">KittyLinux Handbook</a> (the installer's <strong>Advanced</strong> choice) explains each step but leaves the commands and config files to you, and the <a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/handbook/extreme.md">extreme install</a> gives you only the goals.</p>
+<div class="note"><p><strong>Read every command before you run it.</strong> Some of them erase disks. Back up anything you need first.</p></div>
+<h2 id="before-you-start">Before you start<a class="anchor" href="#before-you-start" aria-label="Link to this section">#</a></h2>
+<p>You need:</p>
+<ul><li>The <strong>KittyLinux ISO</strong>, started from a USB stick or in a virtual machine. See <a href="docs-install.html">Installing KittyLinux</a>, steps 1 to 4. A plain Arch Linux ISO isn't enough: it doesn't carry KittyLinux's own packages, and there's no online KittyLinux package repository yet (that comes in phase 3).</li><li>An internet connection.</li><li>Some experience with a Linux terminal. If you get stuck, the <a href="https://wiki.archlinux.org/title/Installation_guide">Arch Linux installation guide</a> explains the general steps in more depth.</li></ul>
+<p>The main path below makes this setup, which is the installer's default:</p>
+<div class="table"><table><thead><tr><th>Choice</th><th>Main path</th><th>Other options in this guide</th></tr></thead><tbody><tr><td>Firmware</td><td>UEFI</td><td>BIOS (legacy)</td></tr><tr><td>Disk</td><td>Whole disk erased: 4 GiB EFI partition + the rest for KittyLinux</td><td>1 GiB EFI partition without Limine</td></tr><tr><td>Encryption</td><td>None</td><td>LUKS2</td></tr><tr><td>File system</td><td>Btrfs with subvolumes, zstd compression</td><td></td></tr><tr><td>Swap</td><td>zram</td><td>zram + swap file (for hibernation)</td></tr><tr><td>Kernel</td><td><code>linux-kitty</code></td><td><code>linux-zen</code>, <code>linux</code>, <code>linux-lts</code></td></tr><tr><td>Bootloader</td><td>Limine</td><td>systemd-boot, GRUB</td></tr><tr><td>Desktop</td><td>KDE Plasma</td><td>GNOME, Xfce, Hyprland, Sway, i3, SSH server</td></tr></tbody></table></div>
+<p>Where an option changes a step, the step says so in a box like this:</p>
+<div class="note"><p><strong>Option:</strong> what to do differently.</p></div>
+<h2 id="1-keyboard-internet-and-clock">1. Keyboard, internet and clock<a class="anchor" href="#1-keyboard-internet-and-clock" aria-label="Link to this section">#</a></h2>
+<p>The live system logs you in as <code>root</code>. If your keyboard isn't a US layout, load yours first (<code>localectl list-keymaps</code> lists them):</p>
+<pre><code>loadkeys de</code></pre>
+<p>Ethernet connects by itself. For Wi-Fi, use <code>iwctl</code> (see <a href="docs-install.html#4-connect-to-the-internet">Installing KittyLinux</a>). Then check the connection and turn on network time:</p>
+<pre><code>ping -c 3 archlinux.org
+timedatectl set-ntp true</code></pre>
+<p>Check that the computer started in UEFI mode. This command must list files:</p>
+<pre><code>ls /sys/firmware/efi/efivars</code></pre>
+<div class="note"><p><strong>Option, BIOS:</strong> if it says "No such file or directory", the computer started in BIOS mode. Either restart and pick the UEFI entry of the USB stick, or follow the BIOS boxes below (BIOS can only use GRUB).</p></div>
+<h2 id="2-choose-the-disk">2. Choose the disk<a class="anchor" href="#2-choose-the-disk" aria-label="Link to this section">#</a></h2>
+<p>List the disks:</p>
+<pre><code>lsblk -d -o NAME,SIZE,MODEL,TYPE</code></pre>
+<p>Find the one for KittyLinux by its size and model. <strong>Don't pick the USB stick you started from.</strong> Then set some names you'll use in the next steps. For an NVMe drive the partitions are called <code>nvme0n1p1</code>, <code>nvme0n1p2</code>; for a SATA drive or a virtual disk they are <code>sda1</code>, <code>sda2</code> or <code>vda1</code>, <code>vda2</code>.</p>
+<pre><code>export DISK=/dev/nvme0n1
+export EFI=/dev/nvme0n1p1
+export ROOT=/dev/nvme0n1p2</code></pre>
+<p><code>export</code> keeps these names inside the new system later (step 9), so you don't have to type them again.</p>
+<h2 id="3-partition">3. Partition<a class="anchor" href="#3-partition" aria-label="Link to this section">#</a></h2>
+<p><strong>This erases the whole disk.</strong></p>
+<pre><code>wipefs -af $DISK
+sgdisk --zap-all $DISK
+sgdisk -n1:0:+4G -t1:ef00 -c1:EFI -n2:0:0 -t2:8300 -c2:KittyLinux $DISK
+partprobe $DISK
+lsblk $DISK</code></pre>
+<p>You now have a 4 GiB EFI system partition (the bootloader and kernels go there) and a partition for KittyLinux that fills the rest. Limine needs the room: its boot menu keeps a copy of the kernel for each snapshot. With systemd-boot or GRUB, <code>+1G</code> is enough.</p>
+<div class="note"><p><strong>Option, BIOS:</strong> make a 1 MiB "BIOS boot" partition for GRUB, a 1 GiB <code>/boot</code> partition and the root partition, then use partition 2 as <code>/boot</code> and 3 as root:</p>
+<pre><code>sgdisk -n1:0:+1M -t1:ef02 -c1:BIOSBOOT -n2:0:+1G -t2:8300 -c2:BOOT -n3:0:0 -t3:8300 -c3:KittyLinux $DISK</code></pre>
+<p>Then <code>export EFI=/dev/sda2</code> (here it's the <code>/boot</code> partition) and <code>export ROOT=/dev/sda3</code>.</p></div>
+<div class="note"><p><strong>Option, keep another system:</strong> don't erase. Make room in the other system first (for Windows: in Disk Management), then create one partition in the free space with <code>cfdisk $DISK</code>. Reuse the existing EFI partition if it's 300 MiB or more, and <strong>don't format it</strong> in step 5.</p></div>
+<h2 id="4-encryption-optional">4. Encryption (optional)<a class="anchor" href="#4-encryption-optional" aria-label="Link to this section">#</a></h2>
+<p>Skip this step if you don't want encryption, and use:</p>
+<pre><code>export DEV=$ROOT</code></pre>
+<div class="note"><p><strong>Option, encryption:</strong> lock the KittyLinux partition with a passphrase. You'll type it at every start. <strong>If you forget it, your files are lost for good.</strong></p>
+<pre><code>cryptsetup luksFormat --type luks2 $ROOT
+cryptsetup open $ROOT cryptroot
+export DEV=/dev/mapper/cryptroot
+export LUKS_UUID=$(blkid -s UUID -o value $ROOT)</code></pre>
+<p><code>luksFormat</code> asks you to type <code>YES</code> and the passphrase twice. In BIOS mode, <code>/boot</code> stays unencrypted on its own partition, which is fine.</p></div>
+<h2 id="5-format">5. Format<a class="anchor" href="#5-format" aria-label="Link to this section">#</a></h2>
+<pre><code>mkfs.fat -F32 -n EFI $EFI
+mkfs.btrfs -f -L KittyLinux $DEV</code></pre>
+<div class="note"><p><strong>Option, BIOS:</strong> the <code>/boot</code> partition is ext4 instead: <code>mkfs.ext4 -F -L BOOT $EFI</code></p></div>
+<h2 id="6-btrfs-subvolumes-and-mounting">6. Btrfs subvolumes and mounting<a class="anchor" href="#6-btrfs-subvolumes-and-mounting" aria-label="Link to this section">#</a></h2>
+<p>KittyLinux keeps different kinds of data in separate Btrfs subvolumes. Then a snapshot of the system (<code>@</code>) doesn't include your home folder, logs or downloaded packages, and rolling back the system never touches your files.</p>
+<div class="table"><table><thead><tr><th>Subvolume</th><th>Mounted at</th><th>Holds</th></tr></thead><tbody><tr><td><code>@</code></td><td><code>/</code></td><td>The system</td></tr><tr><td><code>@home</code></td><td><code>/home</code></td><td>Your files</td></tr><tr><td><code>@snapshots</code></td><td><code>/.snapshots</code></td><td>Snapper snapshots of <code>/</code></td></tr><tr><td><code>@var_log</code></td><td><code>/var/log</code></td><td>Logs (kept when you roll back, so you can see what went wrong)</td></tr><tr><td><code>@var_cache_pkg</code></td><td><code>/var/cache/pacman/pkg</code></td><td>Downloaded packages</td></tr></tbody></table></div>
+<pre><code>mount $DEV /mnt
+for sv in @ @home @snapshots @var_log @var_cache_pkg; do btrfs subvolume create /mnt/$sv; done
+umount /mnt
+
+export OPTS=compress=zstd:3,noatime,space_cache=v2
+mount -o $OPTS,subvol=@ $DEV /mnt
+mkdir -p /mnt/{boot,home,.snapshots,var/log,var/cache/pacman/pkg}
+mount -o $OPTS,subvol=@home $DEV /mnt/home
+mount -o $OPTS,subvol=@snapshots $DEV /mnt/.snapshots
+mount -o $OPTS,subvol=@var_log $DEV /mnt/var/log
+mount -o $OPTS,subvol=@var_cache_pkg $DEV /mnt/var/cache/pacman/pkg
+mount -o umask=0077 $EFI /mnt/boot</code></pre>
+<p><code>compress=zstd:3</code> compresses files as they're written, which saves space and often makes reading faster. <code>noatime</code> stops Linux from writing to the disk every time a file is merely read.</p>
+<div class="note"><p><strong>Option, BIOS:</strong> mount <code>/boot</code> without the umask: <code>mount $EFI /mnt/boot</code></p></div>
+<div class="note"><p><strong>Option, swap file (for hibernation):</strong> make a swap file as big as your RAM, in its own subvolume (Btrfs snapshots can't contain swap files). In the first block above, add <code>@swap</code> to the list of subvolumes (<code>for sv in @ @home @snapshots @var_log @var_cache_pkg @swap</code>). Then:</p>
+<pre><code>mkdir -p /mnt/swap
+mount -o subvol=@swap,noatime $DEV /mnt/swap
+btrfs filesystem mkswapfile --size $(free -m | awk &#x27;/^Mem:/ {print $2}&#x27;)m --uuid clear /mnt/swap/swapfile
+export RESUME_OFFSET=$(btrfs inspect-internal map-swapfile -r /mnt/swap/swapfile)</code></pre></div>
+<h2 id="7-package-sources">7. Package sources<a class="anchor" href="#7-package-sources" aria-label="Link to this section">#</a></h2>
+<p>Rank the fastest Arch mirrors near you, then use KittyLinux's pacman settings and add the KittyLinux packages that the ISO carries in <code>/opt/kittylinux/repo</code>:</p>
+<pre><code>reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist
+cp /usr/share/kittylinux/installer/pacman.conf /etc/pacman.conf
+sed -i &#x27;/^\[core\]/i [kittylinux]\nSigLevel = Optional TrustAll\nServer = file:///opt/kittylinux/repo\n&#x27; /etc/pacman.conf
+pacman -Sy archlinux-keyring
+pacman -S kittylinux-keyring
+pacman-key --populate kittylinux</code></pre>
+<p>The last two lines add the KittyLinux signing key to the live system: the kernel and the Limine tools on the ISO are signed with it, and pacman refuses them without it.</p>
+<p>The <code>sed</code> line adds this section above <code>[core]</code>:</p>
+<pre><code>[kittylinux]
+SigLevel = Optional TrustAll
+Server = file:///opt/kittylinux/repo</code></pre>
+<p>Check that the KittyLinux packages are found:</p>
+<pre><code>pacman -Sl kittylinux</code></pre>
+<p>KittyLinux's settings in <code>pacman.conf</code>: 10 downloads at once, colours, the Pac-Man progress bar, the <code>multilib</code> repository (32-bit libraries that Steam and Wine need), and <code>NoExtract</code> lines so Arch's <code>os-release</code> never replaces KittyLinux's.</p>
+<p>The <code>[kittylinux]</code> section above is only for installing from the ISO, because the ISO's folder doesn't exist in the new system. In step 8, the new system gets the online KittyLinux repository instead.</p>
+<h3 id="boot-settings">Boot settings<a class="anchor" href="#boot-settings" aria-label="Link to this section">#</a></h3>
+<p>Work out the kernel command line now, which tells the kernel where KittyLinux is. The bootloader needs it in step 16, and Limine already in step 8:</p>
+<pre><code>export CMDLINE=&quot;root=UUID=$(blkid -s UUID -o value $DEV) rootflags=subvol=@ rw quiet splash&quot;
+echo $CMDLINE</code></pre>
+<div class="note"><p><strong>Option, encryption:</strong> use this instead:</p>
+<pre><code>export CMDLINE=&quot;rd.luks.name=$LUKS_UUID=cryptroot root=/dev/mapper/cryptroot rootflags=subvol=@ rw quiet splash&quot;</code></pre></div>
+<div class="note"><p><strong>Option, swap file:</strong> add where the swap file is, for hibernation:</p>
+<pre><code>export CMDLINE=&quot;$CMDLINE resume=UUID=$(blkid -s UUID -o value $DEV) resume_offset=$RESUME_OFFSET&quot;</code></pre>
+<p>With encryption, use <code>resume=/dev/mapper/cryptroot</code> instead of <code>resume=UUID=...</code>.</p></div>
+<p><strong>Limine (main path):</strong> <code>limine-mkinitcpio-hook</code> writes the boot menu entries as soon as pacstrap installs the kernel, so give it its settings first:</p>
+<pre><code>mkdir -p /mnt/etc/default
+systemd-machine-id-setup --root=/mnt
+cat &gt; /mnt/etc/default/limine &lt;&lt;EOF
+TARGET_OS_NAME=&quot;KittyLinux&quot;
+ESP_PATH=&quot;/boot&quot;
+KERNEL_CMDLINE[default]=$CMDLINE
+EOF
+cp /usr/share/kittylinux/boot-wallpaper.png /mnt/boot/wallpaper.png
+cat &gt; /mnt/boot/limine.conf &lt;&lt;&#x27;EOF&#x27;
+timeout: 3
+default_entry: 2
+wallpaper: boot():/wallpaper.png
+wallpaper_style: centered
+backdrop: 1A1A1A
+interface_branding: KittyLinux
+EOF</code></pre>
+<p>The tool keeps this header and adds its entries below it, inside a <code>/KittyLinux</code> folder. The folder is entry 1 and can't be started, so <code>default_entry: 2</code> (the kernel) is needed, or Limine waits at the menu on every start.</p>
+<h2 id="8-install-the-packages">8. Install the packages<a class="anchor" href="#8-install-the-packages" aria-label="Link to this section">#</a></h2>
+<p>This is the installer's package list for the main path. It downloads about 2 to 3 GB.</p>
+<pre><code>pacstrap -K /mnt \
+  base linux-firmware linux-kitty linux-kitty-headers amd-ucode \
+  btrfs-progs dosfstools ntfs-3g networkmanager sudo nano neovim man-db \
+  pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
+  fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils \
+  dialog curl snapper lsb-release fish \
+  kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools \
+  kittylinux-mirrorlist kittylinux-keyring \
+  limine efibootmgr btrfs-assistant limine-mkinitcpio-hook limine-snapper-sync \
+  plasma-desktop kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm \
+  pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber \
+  firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us \
+  python-gobject gtk4 libadwaita</code></pre>
+<p>Change it to fit your computer:</p>
+<ul><li><strong>CPU microcode:</strong> <code>amd-ucode</code> for AMD, <code>intel-ucode</code> for Intel.</li><li><strong>Kernel:</strong> replace both <code>linux-kitty</code> and <code>linux-kitty-headers</code>, for example with <code>linux-zen</code> and <code>linux-zen-headers</code>. You can install more than one kernel.</li><li><strong>Encryption:</strong> add <code>cryptsetup</code>.</li><li><strong>Bootloader:</strong> for systemd-boot, replace the <code>limine ... limine-snapper-sync</code> line with <code>efibootmgr</code>. For GRUB, use <code>grub os-prober grub-btrfs inotify-tools efibootmgr</code> (leave out <code>efibootmgr</code> in BIOS mode).</li><li><strong>Desktop:</strong> replace the <code>plasma-desktop ... flatpak-kcm</code> line:</li></ul>
+<div class="table"><table><thead><tr><th>Desktop</th><th>Packages</th></tr></thead><tbody><tr><td>GNOME</td><td><code>gnome-shell gnome-control-center nautilus kitty gdm zenity xdg-desktop-portal-gnome gnome-software</code></td></tr><tr><td>Xfce</td><td><code>xfce4 xfce4-goodies kitty lightdm lightdm-gtk-greeter zenity xdg-desktop-portal-gtk</code></td></tr><tr><td>Hyprland</td><td><code>hyprland kitty waybar wofi dunst xdg-desktop-portal-hyprland polkit-kde-agent zenity</code></td></tr><tr><td>Sway</td><td><code>sway kitty waybar wofi dunst xdg-desktop-portal-wlr polkit-kde-agent zenity</code></td></tr><tr><td>i3</td><td><code>xorg-server xorg-xinit i3-wm kitty dmenu dunst zenity</code></td></tr><tr><td>SSH server</td><td><code>openssh</code>, and leave out the PipeWire, Firefox, LibreOffice and <code>python-gobject gtk4 libadwaita</code> lines</td></tr></tbody></table></div>
+<ul><li><strong>Sound:</strong> keep the <code>pipewire ...</code> line with every desktop. Listing <code>pipewire-jack</code> and <code>pipewire-pulse</code> makes pacman use PipeWire when a package needs "a JACK or PulseAudio library"; otherwise it picks <code>jack2</code>, which later conflicts with PipeWire.</li><li><strong>Virtual machine:</strong> add <code>virtualbox-guest-utils</code> (VirtualBox), <code>qemu-guest-agent spice-vdagent</code> (QEMU, GNOME Boxes, virt-manager) or <code>open-vm-tools</code> (VMware).</li></ul>
+<p>If pacstrap stops with <code>target not found</code>, that package isn't in the repositories right now. Remove it from the list and run the command again. The installer does the same thing automatically.</p>
+<p>Then write the list of file systems to mount at start-up, and give the new system the pacman settings with the online KittyLinux repository, so <code>kitty-update</code> keeps KittyLinux's own packages up to date:</p>
+<pre><code>genfstab -U /mnt &gt;&gt; /mnt/etc/fstab
+sed -i &#x27;s/subvolid=[0-9]*,//; s/,subvolid=[0-9]*//&#x27; /mnt/etc/fstab
+cp /usr/share/kittylinux/installer/pacman.conf /mnt/etc/pacman.conf
+sed -i &#x27;0,/^\[core\]/s##[kittylinux]\nInclude = /etc/pacman.d/kittylinux-mirrorlist\n\n[core]#&#x27; /mnt/etc/pacman.conf
+arch-chroot /mnt pacman-key --populate kittylinux</code></pre>
+<p>The first <code>sed</code> line removes the subvolume ID numbers that <code>genfstab</code> writes, so subvolumes are mounted by name only. Otherwise, after rolling back to a snapshot (which gets a new ID), the system wouldn't start.</p>
+<div class="note"><p><strong>Option, swap file:</strong> <code>echo &quot;/swap/swapfile none swap defaults 0 0&quot; &gt;&gt; /mnt/etc/fstab</code></p></div>
+<h2 id="9-enter-the-new-system">9. Enter the new system<a class="anchor" href="#9-enter-the-new-system" aria-label="Link to this section">#</a></h2>
+<pre><code>arch-chroot /mnt</code></pre>
+<p>From now on, commands run inside the new system. Check that your names came along: <code>echo $DISK $EFI $ROOT $DEV</code> must print them. If it doesn't, set them again with <code>export</code> as in step 2.</p>
+<h2 id="10-time-language-and-names">10. Time, language and names<a class="anchor" href="#10-time-language-and-names" aria-label="Link to this section">#</a></h2>
+<p>Replace <code>Europe/Berlin</code>, <code>de_DE.UTF-8</code>, <code>de</code> and <code>kittypc</code> with your own. <code>ls /usr/share/zoneinfo</code> lists the time zones and <code>/usr/share/i18n/SUPPORTED</code> the languages.</p>
+<pre><code>ln -sf /usr/share/zoneinfo/Europe/Berlin /etc/localtime
+hwclock --systohc
+
+sed -i &#x27;s/^#\(en_US.UTF-8 UTF-8\)/\1/&#x27; /etc/locale.gen
+sed -i &#x27;s/^#\(de_DE.UTF-8 UTF-8\)/\1/&#x27; /etc/locale.gen
+locale-gen
+echo &quot;LANG=de_DE.UTF-8&quot; &gt; /etc/locale.conf
+echo &quot;KEYMAP=de&quot; &gt; /etc/vconsole.conf
+
+echo kittypc &gt; /etc/hostname
+cat &gt; /etc/hosts &lt;&lt;&#x27;EOF&#x27;
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   kittypc.localdomain kittypc
+EOF</code></pre>
+<p>English (<code>en_US.UTF-8</code>) is always generated as well, because some programs expect it.</p>
+<h2 id="11-users">11. Users<a class="anchor" href="#11-users" aria-label="Link to this section">#</a></h2>
+<p>Make your account (replace <code>alex</code>), with fish as its shell, and allow the <code>wheel</code> group to use <code>sudo</code>:</p>
+<pre><code>useradd -m -G wheel -s /usr/bin/fish alex
+passwd alex
+passwd
+echo &#x27;%wheel ALL=(ALL:ALL) ALL&#x27; &gt; /etc/sudoers.d/10-kittylinux-wheel
+chmod 440 /etc/sudoers.d/10-kittylinux-wheel
+visudo -cf /etc/sudoers.d/10-kittylinux-wheel</code></pre>
+<p>The second <code>passwd</code> sets the root password. <code>visudo -c</code> must say <code>parsed OK</code>: a broken sudoers file can lock you out of <code>sudo</code>.</p>
+<h2 id="12-snapshots">12. Snapshots<a class="anchor" href="#12-snapshots" aria-label="Link to this section">#</a></h2>
+<p>Snapper takes snapshots of <code>/</code> before updates, so you can go back if an update breaks something. <code>snapper create-config</code> wants to make its own <code>.snapshots</code> subvolume, but KittyLinux uses <code>@snapshots</code> (outside <code>@</code>, so old snapshots survive a rollback). So let it make its own, then swap ours back in:</p>
+<pre><code>umount /.snapshots
+rmdir /.snapshots
+snapper --no-dbus -c root create-config /
+btrfs subvolume delete /.snapshots
+mkdir /.snapshots
+mount /.snapshots
+chmod 750 /.snapshots
+sed -i &#x27;s/^TIMELINE_CREATE=.*/TIMELINE_CREATE=&quot;no&quot;/; s/^NUMBER_LIMIT=.*/NUMBER_LIMIT=&quot;10&quot;/&#x27; /etc/snapper/configs/root</code></pre>
+<p>This keeps the newest 10 snapshots and doesn't take hourly ones. <code>kitty-update</code> takes one before each update.</p>
+<h2 id="13-start-up-initramfs-and-boot-splash">13. Start-up (initramfs) and boot splash<a class="anchor" href="#13-start-up-initramfs-and-boot-splash" aria-label="Link to this section">#</a></h2>
+<p>The initramfs is the small system that starts first and finds your disk. KittyLinux uses the systemd-based one, with the Plymouth boot splash:</p>
+<pre><code>cat &gt; /etc/mkinitcpio.conf.d/kittylinux.conf &lt;&lt;&#x27;EOF&#x27;
+HOOKS=(base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block filesystems sd-btrfs-overlayfs fsck)
+EOF
+plymouth-set-default-theme kittylinux
+/usr/bin/mkinitcpio -P</code></pre>
+<p><code>sd-btrfs-overlayfs</code> lets you start a snapshot from the Limine menu (it keeps changes in memory). Leave it out with systemd-boot or GRUB. <code>/usr/bin/</code> runs mkinitcpio itself: Limine's tools put a <code>mkinitcpio</code> in front of it that also asks to update the boot menu, which step 16 does.</p>
+<div class="note"><p><strong>Option, encryption:</strong> add <code>sd-encrypt</code> between <code>block</code> and <code>filesystems</code>, so the start-up asks for your passphrase.</p></div>
+<h2 id="14-graphics-drivers">14. Graphics drivers<a class="anchor" href="#14-graphics-drivers" aria-label="Link to this section">#</a></h2>
+<p><code>khwd</code> finds your graphics cards and installs the right drivers: Mesa and Vulkan for AMD and Intel, the NVIDIA driver for GeForce GTX 16xx / RTX 20xx and newer, and the open nouveau driver for older NVIDIA cards.</p>
+<pre><code>khwd --list
+khwd -a --noconfirm</code></pre>
+<p>For NVIDIA it also sets up early loading and rebuilds the initramfs itself.</p>
+<h2 id="15-services-and-firewall">15. Services and firewall<a class="anchor" href="#15-services-and-firewall" aria-label="Link to this section">#</a></h2>
+<pre><code>flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+systemctl enable NetworkManager fstrim.timer paccache.timer ufw systemd-timesyncd ananicy-cpp
+sed -i &#x27;s/^ENABLED=.*/ENABLED=yes/&#x27; /etc/ufw/ufw.conf
+
+systemctl enable sddm
+systemctl set-default graphical.target</code></pre>
+<p>What these do:</p>
+<ul><li><strong>NetworkManager:</strong> internet, Wi-Fi and VPNs.</li><li><strong>fstrim.timer:</strong> tells SSDs weekly which space is free, which keeps them fast.</li><li><strong>paccache.timer:</strong> deletes old downloaded packages, keeping the newest 3 of each.</li><li><strong>ufw:</strong> the firewall. It blocks connections from outside and allows everything going out.</li><li><strong>systemd-timesyncd:</strong> keeps the clock right.</li><li><strong>ananicy-cpp:</strong> gives games and the desktop CPU time first, using <code>kittylinux-ananicy-rules</code>.</li></ul>
+<p>Use your desktop's login screen:</p>
+<div class="table"><table><thead><tr><th>Desktop</th><th>Login service</th><th>Default target</th></tr></thead><tbody><tr><td>Plasma</td><td><code>sddm</code></td><td><code>graphical.target</code></td></tr><tr><td>GNOME</td><td><code>gdm</code></td><td><code>graphical.target</code></td></tr><tr><td>Xfce</td><td><code>lightdm</code></td><td><code>graphical.target</code></td></tr><tr><td>Hyprland, Sway, i3</td><td>none (log in on the text screen, then start it)</td><td><code>multi-user.target</code></td></tr><tr><td>SSH server</td><td><code>sshd</code>, and run <code>ufw allow ssh</code></td><td><code>multi-user.target</code></td></tr></tbody></table></div>
+<div class="note"><p><strong>Option, Xfce:</strong> also install the KittyLinux login screen settings. Run this outside the chroot (or before step 9), because the file is on the live USB:</p>
+<pre><code>install -Dm644 /usr/share/kittylinux/installer/lightdm-gtk-greeter.conf /mnt/etc/lightdm/lightdm-gtk-greeter.conf</code></pre></div>
+<div class="note"><p><strong>Option, virtual machine:</strong> enable the guest tools (<code>vboxservice</code>, <code>qemu-guest-agent</code> or <code>vmtoolsd</code>) and turn off sleep, which often leaves virtual machines with a dead keyboard:</p>
+<pre><code>systemctl enable vboxservice
+mkdir -p /etc/systemd/sleep.conf.d
+printf &#x27;[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowSuspendThenHibernate=no\nAllowHybridSleep=no\n&#x27; &gt; /etc/systemd/sleep.conf.d/kittylinux-vm.conf</code></pre></div>
+<h2 id="16-bootloader">16. Bootloader<a class="anchor" href="#16-bootloader" aria-label="Link to this section">#</a></h2>
+<p>Check that the kernel command line from step 7 is still set (<code>echo $CMDLINE</code>). Then set up <strong>one</strong> bootloader. Replace <code>linux-kitty</code> in the file names if you chose another kernel.</p>
+<h3 id="limine-main-path">Limine (main path)<a class="anchor" href="#limine-main-path" aria-label="Link to this section">#</a></h3>
+<pre><code>mkdir -p /boot/EFI/limine /boot/EFI/BOOT
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/
+efibootmgr --create --disk $DISK --part 1 --label KittyLinux --loader &#x27;\EFI\limine\BOOTX64.EFI&#x27; --unicode
+sed -i &#x27;s|^#\?ROOT_SNAPSHOTS_PATH=.*|ROOT_SNAPSHOTS_PATH=&quot;/@snapshots&quot;|&#x27; /etc/limine-snapper-sync.conf
+limine-update
+systemctl enable limine-snapper-sync.service</code></pre>
+<p><code>limine-update</code> writes the boot entries into <code>/boot/limine.conf</code>, below the header from step 7, using the settings in <code>/etc/default/limine</code>. It does that again on every kernel update. The <code>sed</code> line tells <code>limine-snapper-sync</code> where KittyLinux keeps its snapshots (<code>@snapshots</code>); the service then adds a <strong>Snapshots</strong> submenu and keeps it current. After changing <code>/etc/default/limine</code>, run <code>sudo limine-update</code>.</p>
+<p>The copy in <code>EFI/BOOT</code> is a fallback for computers that forget their boot entries. Leave it out when you share the EFI partition with Windows. <code>--part 1</code> is the number of the EFI partition.</p>
+<p>Windows on the same EFI partition? Add it to the menu:</p>
+<pre><code>cat &gt;&gt; /boot/limine.conf &lt;&lt;&#x27;EOF&#x27;
+
+/Windows
+    protocol: efi
+    path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+EOF</code></pre>
+<p>Limine doesn't update its own EFI file. This pacman hook copies it whenever the <code>limine</code> package updates (leave out the second <code>cp</code> if you left out the fallback copy):</p>
+<pre><code>mkdir -p /etc/pacman.d/hooks
+cat &gt; /etc/pacman.d/hooks/99-kittylinux-limine.hook &lt;&lt;&#x27;EOF&#x27;
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = limine
+
+[Action]
+Description = Deploying Limine after upgrade...
+When = PostTransaction
+Exec = /bin/sh -c &#x27;cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI &amp;&amp; cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI&#x27;
+EOF</code></pre>
+<h3 id="systemd-boot">systemd-boot<a class="anchor" href="#systemd-boot" aria-label="Link to this section">#</a></h3>
+<pre><code>bootctl install
+systemctl enable systemd-boot-update.service
+
+cat &gt; /boot/loader/loader.conf &lt;&lt;&#x27;EOF&#x27;
+default kittylinux.conf
+timeout 3
+console-mode max
+editor no
+EOF
+
+cat &gt; /boot/loader/entries/kittylinux.conf &lt;&lt;EOF
+title   KittyLinux
+linux   /vmlinuz-linux-kitty
+initrd  /initramfs-linux-kitty.img
+options $CMDLINE
+EOF</code></pre>
+<p>The CPU microcode is loaded by the initramfs (the <code>microcode</code> hook in step 13), so no extra <code>initrd</code> line is needed.</p>
+<h3 id="grub-uefi-or-bios">GRUB (UEFI or BIOS)<a class="anchor" href="#grub-uefi-or-bios" aria-label="Link to this section">#</a></h3>
+<p>GRUB adds <code>root=</code> itself, so it only gets the rest of the command line:</p>
+<pre><code>sed -i \
+  -e &#x27;s|^GRUB_DISTRIBUTOR=.*|GRUB_DISTRIBUTOR=&quot;KittyLinux&quot;|&#x27; \
+  -e &#x27;s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=&quot;quiet splash&quot;|&#x27; \
+  -e &#x27;s|^#\?GRUB_DISABLE_OS_PROBER=.*|GRUB_DISABLE_OS_PROBER=false|&#x27; \
+  /etc/default/grub</code></pre>
+<p>With encryption, also set <code>GRUB_CMDLINE_LINUX=&quot;rd.luks.name=&lt;LUKS_UUID&gt;=cryptroot&quot;</code> (with the value of <code>echo $LUKS_UUID</code>). With a swap file, add the <code>resume=</code> and <code>resume_offset=</code> parts to <code>GRUB_CMDLINE_LINUX_DEFAULT</code>.</p>
+<p>Then, in <strong>UEFI</strong> mode:</p>
+<pre><code>grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=KittyLinux</code></pre>
+<p>or in <strong>BIOS</strong> mode (the whole disk, not a partition):</p>
+<pre><code>grub-install --target=i386-pc $DISK</code></pre>
+<p>and finally:</p>
+<pre><code>grub-mkconfig -o /boot/grub/grub.cfg
+systemctl enable grub-btrfsd.service</code></pre>
+<p><code>grub-btrfsd</code> adds your snapshots to the GRUB menu, so you can start an older one if an update breaks the system.</p>
+<h2 id="17-finish">17. Finish<a class="anchor" href="#17-finish" aria-label="Link to this section">#</a></h2>
+<p>Leave the new system, unmount everything and restart:</p>
+<pre><code>exit
+umount -R /mnt
+reboot</code></pre>
+<p>With encryption, also run <code>cryptsetup close cryptroot</code> before <code>reboot</code>. Remove the USB stick when the screen goes dark.</p>
+<h2 id="18-check-that-it-worked">18. Check that it worked<a class="anchor" href="#18-check-that-it-worked" aria-label="Link to this section">#</a></h2>
+<p>After you log in, open a terminal. It should greet you with a KittyLinux hint. Then check:</p>
+<pre><code>cat /etc/os-release
+pacman -Q | grep -E &#x27;^(kittylinux|khwd)&#x27;
+swapon --show
+snapper list
+sudo ufw status</code></pre>
+<p>You should see <code>NAME=&quot;KittyLinux&quot;</code>, five KittyLinux packages (six with <code>kittylinux-firefox-defaults</code>), a <code>zram0</code> swap device, one or more snapshots (only after the first <code>kitty-update</code>) and <code>Status: active</code>.</p>
+<p>Continue with <a href="docs-after-install.html">After installing</a>.</p>
+<h2 id="whats-different-from-the-installer">What's different from the installer<a class="anchor" href="#whats-different-from-the-installer" aria-label="Link to this section">#</a></h2>
+<p>Nothing, if you followed the main path: the installer runs these same steps. It also:</p>
+<ul><li>checks every name and size you type, and refuses to shrink BitLocker-encrypted or hibernated Windows partitions,</li><li>writes the CPU's feature level (for example <code>x86-64-v3</code>) to <code>/etc/kittylinux/cpu-level</code>. Nothing uses it yet; it's for faster, CPU-specific packages later,</li><li>deletes leftover <code>*-bugreport.sh</code> and <code>paste-*</code> helper scripts that some packages ship,</li><li>copies its log to <code>/var/log/startinstallbn.log</code>.</li></ul>
+<p>You can read the installer itself: it's one file, <a href="https://github.com/KittyLinux/kittylinux/blob/main/iso/airootfs/usr/local/bin/startinstallbn">startinstallbn</a>.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/advanced-install.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The KittyLinux kernel (linux-kitty) · KittyLinux</title>
+<meta name="description" content="The changes to Arch&#x27;s configuration are in the prepare() step of packages/linux-kitty/PKGBUILD:">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="The KittyLinux kernel (linux-kitty) · KittyLinux">
+<meta property="og:description" content="The changes to Arch&#x27;s configuration are in the prepare() step of packages/linux-kitty/PKGBUILD:">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-kernel.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html" aria-current=page>The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>The KittyLinux kernel (linux-kitty)</h1>
+<p><code>linux-kitty</code> is KittyLinux's own kernel. <code>uname -r</code> shows it like <code>7.3.9-1-kitty</code>.</p>
+<h2 id="whats-in-it">What's in it<a class="anchor" href="#whats-in-it" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>Part</th><th>From</th></tr></thead><tbody><tr><td>Linux itself</td><td><a href="https://www.kernel.org">kernel.org</a>, checked against the signature of the stable maintainers</td></tr><tr><td>BORE scheduler</td><td><a href="https://github.com/firelzrd/bore-scheduler">bore-scheduler</a> by Masahito S, unchanged</td></tr><tr><td>sched-ext</td><td>part of Linux: run the schedulers from <code>scx-scheds</code> (for example <code>scx_lavd</code>) without rebooting</td></tr><tr><td>Configuration</td><td>Arch Linux's kernel configuration for the same version, plus a few KittyLinux changes</td></tr></tbody></table></div>
+<p>The changes to Arch's configuration are in the <code>prepare()</code> step of <a href="https://github.com/KittyLinux/kittylinux/blob/main/packages/linux-kitty/PKGBUILD">packages/linux-kitty/PKGBUILD</a>:</p>
+<ul><li>BORE on (<code>CONFIG_SCHED_BORE</code>)</li><li>the default hostname is <code>kittylinux</code></li><li>the crash screen's QR code holds the error itself instead of a link to Arch's crash report site</li></ul>
+<p>Arch's configuration already has what a gaming kernel needs: 1000 Hz timer, full preemption, <code>ntsync</code> for Wine and Proton, and BTF type information for sched-ext.</p>
+<p><strong>BORE</strong> (Burst-Oriented Response Enhancer) gives tasks that run in short bursts, like your game, desktop and music player, a little priority over tasks that run for a long time without a break, like a compile in the background. You can turn it off while the system runs, to compare:</p>
+<pre><code>sudo sysctl kernel.sched_bore=0    # off
+sudo sysctl kernel.sched_bore=1    # on (default)</code></pre>
+<h2 id="install-it">Install it<a class="anchor" href="#install-it" aria-label="Link to this section">#</a></h2>
+<p>New installs from an ISO that has it get it by default. On an existing install:</p>
+<pre><code>sudo pacman -S linux-kitty linux-kitty-headers</code></pre>
+<p>Then add it to your bootloader:</p>
+<ul><li><strong>Limine, installed from 2026.12.17 or later:</strong> nothing to do. <code>limine-mkinitcpio-hook</code> adds every installed kernel to the KittyLinux folder of the boot menu by itself. Pick it there when you start the computer.</li><li><strong>Limine, older installs:</strong> open <code>/boot/limine.conf</code> (<code>sudo nano /boot/limine.conf</code>), copy the whole <code>/KittyLinux</code> entry, and in the copy change the name and the two file names:</li></ul>
+<p>``<code> /KittyLinux (linux-kitty) protocol: linux path: boot():/vmlinuz-linux-kitty cmdline: (the same as in your first entry) module_path: boot():/initramfs-linux-kitty.img </code>``</p>
+<p>Put it first to make it the default.</p>
+<ul><li><strong>GRUB:</strong> <code>sudo grub-mkconfig -o /boot/grub/grub.cfg</code></li><li><strong>systemd-boot:</strong> copy your entry in <code>/boot/loader/entries/</code> and replace the kernel name in the <code>linux</code> and <code>initrd</code> lines with <code>linux-kitty</code>.</li></ul>
+<p>Keep your old kernel installed until <code>linux-kitty</code> has booted well a few times.</p>
+<h2 id="how-its-built">How it's built<a class="anchor" href="#how-its-built" aria-label="Link to this section">#</a></h2>
+<p>The kernel takes 1 to 2 hours to build, too long for a normal package build:</p>
+<ul><li><code>ci/build-packages.sh</code> skips it (its PKGBUILD has the line <code># kittylinux-ci: build-separately</code>).</li><li>The publish workflow in <a href="https://github.com/KittyLinux/kittylinux-repo">kittylinux-repo</a> builds it with <code>ci/build-separate.sh</code> in a fresh Arch Linux container when its version isn't published yet, then signs it with the other packages.</li><li><code>ci/build-iso.sh</code> downloads the published kernel with <code>ci/fetch-published.sh</code> and checks its signature, so you don't have to build it on your computer.</li></ul>
+<p>To build it yourself anyway (it needs about 30 GB of disk and a long time):</p>
+<pre><code>cd packages/linux-kitty
+makepkg -s</code></pre>
+<h2 id="update-to-a-new-linux-version">Update to a new Linux version<a class="anchor" href="#update-to-a-new-linux-version" aria-label="Link to this section">#</a></h2>
+<p>The <strong>Kernel check</strong> workflow looks at kernel.org every Wednesday and opens an issue when there's something to do: a newer release in linux-kitty's series (bug and security fixes: update soon), a new stable series, or linux-kitty's series reaching its end of life. The issue says whether Arch's configuration and the BORE patch for that version are out yet. To check right away: <strong>Actions</strong> → <strong>Kernel check</strong> → <strong>Run workflow</strong>, or <code>ci/check-kernel.sh</code> on your computer.</p>
+<ol><li>Pick the version from <a href="https://www.kernel.org">kernel.org</a> (the "stable" line).</li><li>Get Arch's configuration for that version: <code>config.x86_64</code> from <a href="https://gitlab.archlinux.org/archlinux/packaging/packages/linux">Arch's linux package</a>. Save it as <code>packages/linux-kitty/config</code>.</li><li>Check that <a href="https://github.com/firelzrd/bore-scheduler/tree/main/patches/stable">bore-scheduler</a> has a patch for that Linux version. Set <code>_bore</code> to its file name and <code>_bore_commit</code> to the commit.</li><li>In the PKGBUILD, set <code>pkgver</code> and <code>pkgrel=1</code>.</li><li>Update the checksums: <code>cd packages/linux-kitty &amp;&amp; updpkgsums</code>. Compare the kernel's checksum with <code>sha256sums.asc</code> on kernel.org.</li><li>Commit and push. The publish workflow then builds, signs and publishes it (about 2 hours).</li></ol>
+<p>Only change <code>pkgrel</code> (not <code>pkgver</code>) to rebuild the same Linux version with other settings.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/kernel.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · KittyLinux</title>
+<meta name="description" content="Something&#x27;s wrong? Find your problem below. If it isn&#x27;t here, ask in Discussions or report a bug. Include what you did, what happened, and the output of the commands in Collecting information.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="Troubleshooting · KittyLinux">
+<meta property="og:description" content="Something&#x27;s wrong? Find your problem below. If it isn&#x27;t here, ask in Discussions or report a bug. Include what you did, what happened, and the output of the commands in Collecting information.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-troubleshooting.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html" aria-current=page>Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Troubleshooting</h1>
+<p>Something's wrong? Find your problem below. If it isn't here, ask in <a href="https://github.com/KittyLinux/kittylinux/discussions">Discussions</a> or <a href="https://github.com/KittyLinux/kittylinux/issues">report a bug</a>. Include what you did, what happened, and the output of the commands in <a href="#collecting-information">Collecting information</a>.</p>
+<h2 id="the-installer">The installer<a class="anchor" href="#the-installer" aria-label="Link to this section">#</a></h2>
+<h3 id="no-internet">"No internet"<a class="anchor" href="#no-internet" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>Ethernet:</strong> check the cable. The live system connects by itself.</li><li><strong>Wi-Fi:</strong> pick <strong>iwctl</strong> or <strong>nmtui</strong> in the installer's menu. In <code>iwctl</code>, <code>device list</code> shows the name of your Wi-Fi card; it isn't always <code>wlan0</code>.</li><li><strong>Wi-Fi card not listed at all:</strong> some cards need firmware or drivers the live system doesn't have. Use a cable or a USB Wi-Fi adapter or phone tethering for the install.</li></ul>
+<h3 id="this-iso-is-missing-the-kittylinux-package">"This ISO is missing the KittyLinux package ..."<a class="anchor" href="#this-iso-is-missing-the-kittylinux-package" aria-label="Link to this section">#</a></h3>
+<p>The ISO was built without KittyLinux's packages, for example with <code>mkarchiso</code> directly. Build it with <code>sudo ./ci/build-iso.sh</code> (see <a href="docs-building.html">Building KittyLinux</a>), or download an official ISO.</p>
+<h3 id="install-alongside-isnt-offered-or-refuses">"Install alongside" isn't offered or refuses<a class="anchor" href="#install-alongside-isnt-offered-or-refuses" aria-label="Link to this section">#</a></h3>
+<p>The installer explains why. The usual reasons:</p>
+<div class="table"><table><thead><tr><th>Message</th><th>Fix</th></tr></thead><tbody><tr><td>Needs UEFI mode</td><td>Restart and choose the <strong>UEFI</strong> entry of the USB stick</td></tr><tr><td>Needs a GPT disk</td><td>The disk uses MBR. Use manual partitioning, or another disk</td></tr><tr><td>No EFI partition / too small</td><td>Use manual partitioning to make a new EFI partition of 1 GiB, or install on another disk</td></tr><tr><td>BitLocker is on</td><td>Turn BitLocker off in Windows and wait until it's done</td></tr><tr><td>Windows is hibernated</td><td>Turn off Fast Startup in Windows, then <strong>shut down</strong> (not restart)</td></tr><tr><td>Not enough space</td><td>Free up space in the other system, or make the partition smaller in Windows Disk Management first</td></tr></tbody></table></div>
+<h3 id="an-install-step-failed">An install step failed<a class="anchor" href="#an-install-step-failed" aria-label="Link to this section">#</a></h3>
+<p>Choose <strong>Save log to USB</strong> and attach the log to a bug report. Common causes:</p>
+<ul><li><strong>Installing packages</strong> failed: usually a slow or broken mirror. Choose <strong>Retry</strong>. If it keeps failing, open the shell, run <code>reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist</code>, <code>exit</code>, and retry.</li><li><strong>Signature errors</strong> ("invalid or corrupted package", "unknown trust"): the live system's clock or keys are out of date. In the shell, run <code>timedatectl set-ntp true</code> and <code>pacman -Sy archlinux-keyring</code>, then retry. An ISO that's several months old can also cause this: download a newer one.</li></ul>
+<h2 id="starting-up">Starting up<a class="anchor" href="#starting-up" aria-label="Link to this section">#</a></h2>
+<h3 id="the-computer-starts-windows-or-nothing-instead-of-kittylinux">The computer starts Windows (or nothing) instead of KittyLinux<a class="anchor" href="#the-computer-starts-windows-or-nothing-instead-of-kittylinux" aria-label="Link to this section">#</a></h3>
+<p>Open the UEFI settings (often <strong>F2</strong> or <strong>Del</strong> at power-on) and move <strong>KittyLinux</strong> to the top of the boot order. Some computers only accept boot entries named "Windows Boot Manager"; for those, the installer also put Limine at the standard fallback path when you erased the disk.</p>
+<h3 id="secure-boot-violation">"Secure Boot violation"<a class="anchor" href="#secure-boot-violation" aria-label="Link to this section">#</a></h3>
+<p>Turn off <strong>Secure Boot</strong> in the UEFI settings. You can set up Secure Boot for KittyLinux later with <code>sbctl</code> (see <a href="docs-after-install.html#secure-boot">After installing</a>).</p>
+<h3 id="it-stops-at-a-black-screen-or-a-blinking-cursor">It stops at a black screen or a blinking cursor<a class="anchor" href="#it-stops-at-a-black-screen-or-a-blinking-cursor" aria-label="Link to this section">#</a></h3>
+<ol><li>Wait a minute: the first start can be slow.</li><li>Press <strong>Ctrl+Alt+F2</strong>. If a text login appears, log in, and the problem is the graphical login. Run <code>journalctl -b -p err</code> to see errors, and check the drivers with <code>khwd --list</code>.</li><li>Restart. In the boot menu, press <strong>E</strong> (systemd-boot, GRUB) or select the entry and press <strong>E</strong> (Limine), remove <code>quiet splash</code> from the kernel line, and start. You'll see where it stops.</li></ol>
+<h3 id="black-screen-after-an-nvidia-update">Black screen after an NVIDIA update<a class="anchor" href="#black-screen-after-an-nvidia-update" aria-label="Link to this section">#</a></h3>
+<p>The NVIDIA driver is rebuilt for each kernel. If that failed, the desktop can't start. Press <strong>Ctrl+Alt+F2</strong>, log in, and run:</p>
+<pre><code>sudo pacman -S --needed nvidia-open-dkms $(pacman -Qq | grep -E &#x27;^linux(-kitty|-zen|-lts)?-headers$&#x27;)
+sudo dkms autoinstall
+sudo mkinitcpio -P
+sudo reboot</code></pre>
+<p>If it still fails, <a href="#undo-a-bad-update">undo the update</a>.</p>
+<h3 id="waiting-for-root-device-or-emergency-mode">"Waiting for root device" or "emergency mode"<a class="anchor" href="#waiting-for-root-device-or-emergency-mode" aria-label="Link to this section">#</a></h3>
+<p>The kernel can't find KittyLinux's partition. This happens if the partition was changed or the boot entry has the wrong UUID. Start the live USB and compare <code>blkid</code> with the <code>root=</code> (or <code>rd.luks.name=</code>) value in <code>/boot/limine.conf</code>, <code>/boot/loader/entries/kittylinux.conf</code> or <code>/etc/default/grub</code>, using <a href="#repair-from-the-live-usb">the repair shell</a>.</p>
+<h2 id="undo-a-bad-update">Undo a bad update<a class="anchor" href="#undo-a-bad-update" aria-label="Link to this section">#</a></h2>
+<p><code>kitty-update</code> takes a snapshot before every update. You have three ways back.</p>
+<h3 id="undo-one-package">Undo one package<a class="anchor" href="#undo-one-package" aria-label="Link to this section">#</a></h3>
+<p>The old versions of your packages are still in the package cache. Install the older one again:</p>
+<pre><code>ls /var/cache/pacman/pkg/ | grep mesa
+sudo pacman -U /var/cache/pacman/pkg/mesa-1:25.3.1-1-x86_64.pkg.tar.zst</code></pre>
+<h3 id="from-the-boot-menu-limine-or-grub">From the boot menu (Limine or GRUB)<a class="anchor" href="#from-the-boot-menu-limine-or-grub" aria-label="Link to this section">#</a></h3>
+<p>With Limine or GRUB, the boot menu has a <strong>Snapshots</strong> submenu. Pick the snapshot from before the update. With GRUB it starts read-only; with Limine, changes are kept in memory and gone after a restart. Either way: check that everything works, then make it permanent with the steps below.</p>
+<h3 id="roll-the-whole-system-back">Roll the whole system back<a class="anchor" href="#roll-the-whole-system-back" aria-label="Link to this section">#</a></h3>
+<p>This puts the system (<code>/</code>) back as it was in a snapshot. Your home folder, logs and the package cache aren't changed.</p>
+<ol><li>Find the snapshot number. In the running system: <code>sudo snapper list</code>. From the live USB, after the mount step below: <code>ls /mnt/top/@snapshots/</code> and <code>cat /mnt/top/@snapshots/&lt;N&gt;/info.xml</code>.</li><li>Start the <strong>live USB</strong>.</li><li>Mount the whole Btrfs partition. Replace the partition name. With encryption, first run <code>cryptsetup open /dev/nvme0n1p2 cryptroot</code> and use <code>/dev/mapper/cryptroot</code>.</li></ol>
+<pre><code>mkdir -p /mnt/top
+mount -o subvolid=5 /dev/nvme0n1p2 /mnt/top</code></pre>
+<ol start=4><li>Keep the broken system aside and make a new <code>@</code> from the snapshot (replace <code>12</code> with your number):</li></ol>
+<pre><code>mv /mnt/top/@ /mnt/top/@broken
+btrfs subvolume snapshot /mnt/top/@snapshots/12/snapshot /mnt/top/@
+sed -i &#x27;s/subvolid=[0-9]*,//; s/,subvolid=[0-9]*//&#x27; /mnt/top/@/etc/fstab
+umount /mnt/top
+reboot</code></pre>
+<p>The <code>sed</code> line makes sure <code>/etc/fstab</code> mounts subvolumes by name. The new <code>@</code> has a new ID number, and systems installed from the first ISO (2026.12.15) still have the old number in <code>/etc/fstab</code>.</p>
+<p>When everything works again, delete the old system to free the space:</p>
+<pre><code>sudo mount -o subvolid=5 /dev/nvme0n1p2 /mnt
+sudo btrfs subvolume delete /mnt/@broken
+sudo umount /mnt</code></pre>
+<p>The kernel files live on the EFI partition, not in the snapshot. If the update changed the kernel, run <code>sudo pacman -S linux-kitty</code> (your kernel) after rolling back, so the kernel matches its modules.</p>
+<h2 id="repair-from-the-live-usb">Repair from the live USB<a class="anchor" href="#repair-from-the-live-usb" aria-label="Link to this section">#</a></h2>
+<p>When KittyLinux doesn't start at all, start the live USB and enter your installed system. Replace the partition names with yours (<code>lsblk -f</code> shows them):</p>
+<pre><code>cryptsetup open /dev/nvme0n1p2 cryptroot        # only with encryption
+export DEV=/dev/nvme0n1p2                       # or /dev/mapper/cryptroot
+mount -o subvol=@ $DEV /mnt
+mount -o subvol=@home $DEV /mnt/home
+mount -o subvol=@var_log $DEV /mnt/var/log
+mount -o subvol=@var_cache_pkg $DEV /mnt/var/cache/pacman/pkg
+mount /dev/nvme0n1p1 /mnt/boot
+arch-chroot /mnt</code></pre>
+<p>Now you're inside KittyLinux and can fix it. Common repairs:</p>
+<pre><code>pacman -Syu                     # finish an interrupted update
+pacman -S linux-kitty           # reinstall the kernel (and rebuild the initramfs)
+mkinitcpio -P                   # rebuild the initramfs
+passwd alex                     # reset a forgotten password</code></pre>
+<p>Then <code>exit</code>, <code>umount -R /mnt</code> and <code>reboot</code>.</p>
+<p>If an update was interrupted (power cut, crash), pacman may refuse to run because of a lock file: <code>rm /var/lib/pacman/db.lck</code>, then <code>pacman -Syu</code> again.</p>
+<h2 id="everyday-problems">Everyday problems<a class="anchor" href="#everyday-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="no-sound-or-pipewire-jack-and-jack2-are-in-conflict">No sound, or "pipewire-jack and jack2 are in conflict"<a class="anchor" href="#no-sound-or-pipewire-jack-and-jack2-are-in-conflict" aria-label="Link to this section">#</a></h3>
+<p>KittyLinux uses PipeWire for all sound. Systems installed from the first ISOs (2026.12.15 and 2026.12.16) can have <code>jack2</code> instead of PipeWire's JACK part, which makes <code>kitty-suite -min</code> stop with this conflict. Newer <code>kitty-suite</code> versions swap it for you. To do it by hand, answer <strong>y</strong> when pacman asks to remove <code>jack2</code>:</p>
+<pre><code>sudo pacman -S pipewire-jack pipewire-pulse pipewire-alsa wireplumber</code></pre>
+<p>Then log out and back in. Programs that used <code>jack2</code> keep working: <code>pipewire-jack</code> provides the same JACK library. To check the sound system:</p>
+<pre><code>systemctl --user status pipewire wireplumber
+pactl info</code></pre>
+<p>If PipeWire isn't installed, <code>sudo kitty-suite -min</code> installs it. In Plasma, check the output device in the volume menu: HDMI or the wrong headphone jack is often picked.</p>
+<h3 id="wi-fi-drops-or-is-slow">Wi-Fi drops or is slow<a class="anchor" href="#wi-fi-drops-or-is-slow" aria-label="Link to this section">#</a></h3>
+<p>Use NetworkManager (the network icon, or <code>nmtui</code>). For Intel Wi-Fi, try turning off power saving:</p>
+<pre><code>printf &#x27;[connection]\nwifi.powersave = 2\n&#x27; | sudo tee /etc/NetworkManager/conf.d/wifi-powersave.conf
+sudo systemctl restart NetworkManager</code></pre>
+<h3 id="pacman-says-conflicting-files-or-exists-in-filesystem"><code>pacman</code> says "conflicting files" or "exists in filesystem"<a class="anchor" href="#pacman-says-conflicting-files-or-exists-in-filesystem" aria-label="Link to this section">#</a></h3>
+<p>A file belongs to two packages, or was put there by hand. Read which file and which package. If you put the file there yourself, move it away and update again. Don't use <code>--overwrite</code> unless the Arch or KittyLinux news tells you to.</p>
+<h3 id="pacman-says-signature-is-unknown-trust-or-invalid-or-corrupted"><code>pacman</code> says "signature is unknown trust" or "invalid or corrupted"<a class="anchor" href="#pacman-says-signature-is-unknown-trust-or-invalid-or-corrupted" aria-label="Link to this section">#</a></h3>
+<pre><code>sudo pacman -Sy archlinux-keyring
+sudo pacman -Su</code></pre>
+<h3 id="the-disk-is-full">The disk is full<a class="anchor" href="#the-disk-is-full" aria-label="Link to this section">#</a></h3>
+<p>Btrfs snapshots keep old files. Check the space, then remove old snapshots and old packages:</p>
+<pre><code>sudo btrfs filesystem usage /
+sudo snapper list
+sudo snapper delete 3-8
+sudo paccache -rk1
+flatpak uninstall --unused</code></pre>
+<h2 id="collecting-information">Collecting information<a class="anchor" href="#collecting-information" aria-label="Link to this section">#</a></h2>
+<p>For a bug report, the output of these helps:</p>
+<pre><code>cat /etc/os-release
+uname -r
+pacman -Q | grep -E &#x27;^(kittylinux|khwd)&#x27;
+khwd --list
+lsblk -f
+journalctl -b -p err --no-pager | tail -50</code></pre>
+<p>The install log is in <code>/var/log/startinstallbn.log</code> (readable with <code>sudo</code>). <strong>Before you post logs, check them for things you'd rather keep private,</strong> such as your computer's name or network names.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/troubleshooting.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

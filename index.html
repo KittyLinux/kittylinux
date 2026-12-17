@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KittyLinux</title>
+<meta name="description" content="A fast, friendly Linux for gaming, built on Arch.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="KittyLinux">
+<meta property="og:description" content="A fast, friendly Linux for gaming, built on Arch.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html" aria-current=page>Home</a><a href="download.html">Download</a><a href="docs.html">Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+
+<section class="hero">
+  <img class="logo" src="assets/logo.png" alt="The KittyLinux mascot: a black kitty hugging Tux the penguin" width="391" height="440">
+  <div>
+    <h1>Linux that's <span class="kitty">fast</span>, <span class="linux">friendly</span> and ready to play.</h1>
+    <p class="lead">KittyLinux is a free operating system built on Arch Linux, tuned for performance and gaming,
+       with a simple installer and helpful tools. Our mascot is a kitty hugging Tux.</p>
+    <div class="cta"><a class="btn primary" href="https://github.com/KittyLinux/kittylinux/releases/download/iso-2026.12.17/kittylinux-2026.12.17-x86_64.iso">Download KittyLinux 2026.12.17</a><span class="hint">1.5 GB · x86-64 · <a href="download.html">verify &amp; install</a></span></div>
+    <a class="newsline" href="news.html#2026-12-16-new-home"><b>News</b> New home: the KittyLinux organization and website <span>16 Dec 2026</span></a>
+  </div>
+</section>
+
+<section class="notice">
+  <strong>Prototype.</strong> KittyLinux is in its first phase: it installs and works, and it's tested in VirtualBox,
+  but not on much real hardware yet. Try it in a virtual machine first, and back up before installing it on a computer.
+</section>
+
+<section>
+  <h2>Why KittyLinux</h2>
+  <div class="grid"><article class="card"><div class="icon" aria-hidden="true">⚡</div><h3>Fast out of the box</h3><p>KittyLinux's own kernel with the BORE scheduler, compressed swap in RAM, process tuning and the newest graphics drivers. No tweaking needed.</p></article><article class="card"><div class="icon" aria-hidden="true">🎮</div><h3>Ready for games</h3><p>One click installs Steam, Heroic, Lutris, Wine, Gamescope, MangoHud and GameMode. Roblox works through Sober and Vinegar.</p></article><article class="card"><div class="icon" aria-hidden="true">🔒</div><h3>Secure and private</h3><p>Firewall on from the first boot, optional full-disk encryption, and no telemetry, accounts or ads.</p></article><article class="card"><div class="icon" aria-hidden="true">📸</div><h3>Undo a bad update</h3><p>Btrfs with Snapper: <code>kitty-update</code> takes a snapshot before every update.</p></article><article class="card"><div class="icon" aria-hidden="true">🖥️</div><h3>Your desktop</h3><p>KDE Plasma (recommended), GNOME, Xfce, Hyprland, Sway, i3, or a server with no desktop.</p></article><article class="card"><div class="icon" aria-hidden="true">🐾</div><h3>Friendly tools</h3><p>A Welcome app, automatic graphics drivers (<code>kitty-hwd</code>), app bundles (<code>kitty-suite</code>) and news before updates (<code>kitty-news</code>).</p></article></div>
+</section>
+
+<section class="shots">
+  <h2>Take a look</h2>
+  <div class="shots-row">
+    <figure class="shot"><img src="assets/welcome-app.png" alt="The Welcome app: install app bundles, learn about KittyLinux and get help" width="720" height="820" loading="lazy">
+      <figcaption>After your first login, the Welcome app installs games and apps in one click.</figcaption></figure>
+    <figure class="shot terminal"><div class="bar"><i></i><i></i><i></i><span>startinstallbn</span></div>
+<pre>  <span style="font-weight:700">Installing </span><span style="color:rgb(255,95,175)">Kitty</span><span style="color:rgb(62,198,224)">Linux</span>
+  <span style="opacity:.6">Step 4 of 7: Installing packages</span>
+
+                                         <span style="color:rgb(255,95,175)"> ,_      /\_/\ </span>
+                                         <span style="color:rgb(255,95,175)">   &#x27;.__( ^.^ )</span>
+                                         <span style="color:rgb(255,95,175)">      \ \ / /  </span>
+  <span style="color:rgb(62,198,224)">   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .   .  </span>
+
+  <span style="color:rgb(255,95,175)">████████████████████████████</span><span style="opacity:.6">░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░</span> <span style="font-weight:700"> 46%</span>
+  Downloading: 412 of 898 MiB
+
+  <span style="color:rgb(62,198,224)">┌────────────────────────────────────────────────────────────────────┐</span>
+  <span style="color:rgb(62,198,224)">│</span> <span style="color:rgb(255,95,175)">     /\_/\     </span>  <span style="font-weight:700"></span><span style="color:rgb(245,183,49)">Tuned for speed</span>                                  <span style="color:rgb(62,198,224)"> │</span>
+  <span style="color:rgb(62,198,224)">│</span> <span style="color:rgb(255,95,175)">=== ( &gt;.&lt; )    </span>  KittyLinux&#x27;s own kernel (BORE scheduler) by      <span style="color:rgb(62,198,224)"> │</span>
+  <span style="color:rgb(62,198,224)">│</span> <span style="color:rgb(255,95,175)">==== / &gt;  &gt;~   </span>  default, compressed swap in RAM (zram) and the   <span style="color:rgb(62,198,224)"> │</span>
+  <span style="color:rgb(62,198,224)">│</span> <span style="color:rgb(255,95,175)">=== (_|  |_)   </span>  newest graphics drivers. No tweaking needed.     <span style="color:rgb(62,198,224)"> │</span>
+  <span style="color:rgb(62,198,224)">│</span> <span style="color:rgb(255,95,175)">  FAST CAT!    </span>                                                   <span style="color:rgb(62,198,224)"> │</span>
+  <span style="color:rgb(62,198,224)">└────────────────────────────────────────────────────────────────────┘</span>
+  <span style="opacity:.6">Tip 3 of 13.  Log: /tmp/startinstallbn.log  (Alt+F2: console)</span></pre><figcaption>The installer keeps you company with a running cat, a progress bar and tips.</figcaption></figure>
+  </div>
+  <figure class="shot wide"><img src="assets/wallpaper.png" alt="The KittyLinux wallpaper: the kitty and Tux on a dark background with a pink and cyan glow" width="960" height="540" loading="lazy">
+    <figcaption>The KittyLinux desktop wallpaper, also on the login and lock screens.</figcaption></figure>
+</section>
+
+<section>
+  <h2>Three steps</h2>
+  <ol class="steps">
+    <li><b>Download</b> the ISO and write it to a USB stick, or open it in a virtual machine.</li>
+    <li><b>Boot it and type <code>startinstallbn</code>.</b> Pick a disk, a desktop and a password.</li>
+    <li><b>Log in.</b> The Welcome app sets up games and apps. Keep it fresh with <code>kitty-update</code>.</li>
+  </ol>
+  <p class="center"><a class="btn" href="download.html">Download and install guide</a></p>
+</section>
+
+<section>
+  <h2>Coming next</h2>
+  <p>KittyLinux's own <code>linux-kitty</code> kernel and Proton-Kitty, package repositories with builds optimised for your CPU,
+     booting into older snapshots, signed downloads, and new tools like KittyUSB. Follow along on
+     <a href="https://github.com/KittyLinux/kittylinux">GitHub</a> or in the <a href="news.html">news</a>.</p>
+</section>
+
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

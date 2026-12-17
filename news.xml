@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>KittyLinux news</title>
+    <link>https://kittylinux.github.io/kittylinux/news.html</link>
+    <description>Releases and important changes in KittyLinux. Items tagged manual-action need you to do something before or after updating.</description>
+    <language>en</language>
+    <lastBuildDate>Wed, 16 Dec 2026 12:00:00 +0000</lastBuildDate>
+    <item>
+      <title>New home: the KittyLinux organization and website</title>
+      <link>https://kittylinux.github.io/kittylinux/news.html#2026-12-16-new-home</link>
+      <guid isPermaLink="true">https://kittylinux.github.io/kittylinux/news.html#2026-12-16-new-home</guid>
+      <pubDate>Wed, 16 Dec 2026 12:00:00 +0000</pubDate>
+      <category>project</category>
+      <description>&lt;p&gt;KittyLinux now lives in its own GitHub organization: &lt;a href=&quot;https://github.com/KittyLinux&quot;&gt;github.com/KittyLinux&lt;/a&gt;. Old links to &lt;code&gt;auser101/kittylinux&lt;/code&gt; keep working. This website is new too, and its news feed is what &lt;code&gt;kitty-news&lt;/code&gt; shows on your system.&lt;/p&gt;
+&lt;p&gt;Want to help? Testing on real hardware is the most useful thing right now: see &lt;a href=&quot;https://github.com/KittyLinux/kittylinux/blob/main/CONTRIBUTING.md&quot;&gt;CONTRIBUTING.md&lt;/a&gt;.&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>KittyLinux has its own package repository</title>
+      <link>https://kittylinux.github.io/kittylinux/news.html#2026-12-16-package-repository</link>
+      <guid isPermaLink="true">https://kittylinux.github.io/kittylinux/news.html#2026-12-16-package-repository</guid>
+      <pubDate>Wed, 16 Dec 2026 12:00:00 +0000</pubDate>
+      <category>manual-action</category>
+      <category>update</category>
+      <description>&lt;p&gt;KittyLinux&#x27;s own packages (branding, settings, tools, &lt;code&gt;khwd&lt;/code&gt;) now update online, like everything else, from the signed &lt;code&gt;[kittylinux]&lt;/code&gt; repository.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;If you installed from the 2026.12.15 or 2026.12.16 ISO&lt;/strong&gt;, your system doesn&#x27;t know about it yet. Add it once, with the four steps in &lt;a href=&quot;https://kittylinux.github.io/kittylinux/docs-repository.html#add-it-to-an-older-install&quot;&gt;Using the KittyLinux repository&lt;/a&gt;. It takes two minutes. After that, &lt;code&gt;kitty-update&lt;/code&gt; keeps KittyLinux&#x27;s packages up to date.&lt;/p&gt;
+&lt;p&gt;Every package is signed with the &lt;strong&gt;KittyLinux Release Key&lt;/strong&gt;. Check that its fingerprint is exactly:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Installs from newer ISOs are set up automatically.&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>KittyLinux 2026.12.15: the first ISO</title>
+      <link>https://kittylinux.github.io/kittylinux/news.html#2026-12-15-first-iso</link>
+      <guid isPermaLink="true">https://kittylinux.github.io/kittylinux/news.html#2026-12-15-first-iso</guid>
+      <pubDate>Tue, 15 Dec 2026 12:00:00 +0000</pubDate>
+      <category>release</category>
+      <description>&lt;p&gt;The first KittyLinux ISO is out! It&#x27;s a prototype: it installs plain Arch Linux packages, with KittyLinux&#x27;s installer, tools and look on top. It&#x27;s tested in VirtualBox; try it in a virtual machine before a real computer.&lt;/p&gt;
+&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Installer &lt;code&gt;startinstallbn&lt;/code&gt;:&lt;/strong&gt; erase a disk, install alongside another system or partition by hand, with optional encryption, Btrfs snapshots and seven desktops to choose from.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Welcome app&lt;/strong&gt; on first login, with one-click app bundles for gaming, office and more.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Tools:&lt;/strong&gt; &lt;code&gt;kitty-update&lt;/code&gt;, &lt;code&gt;kitty-news&lt;/code&gt;, &lt;code&gt;kitty-suite&lt;/code&gt; and &lt;code&gt;kitty-hwd&lt;/code&gt; for graphics drivers.&lt;/li&gt;&lt;li&gt;Firefox, LibreOffice, the fish shell and the firewall come ready to use.&lt;/li&gt;&lt;/ul&gt;
+&lt;p&gt;Get it from the &lt;a href=&quot;https://kittylinux.github.io/kittylinux/download.html&quot;&gt;download page&lt;/a&gt;. Found a bug? &lt;a href=&quot;https://github.com/KittyLinux/kittylinux/issues&quot;&gt;Tell us&lt;/a&gt;.&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing KittyLinux · KittyLinux</title>
+<meta name="description" content="This guide takes you from download to your first login. It takes about 20 to 40 minutes, most of it waiting for downloads.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="Installing KittyLinux · KittyLinux">
+<meta property="og:description" content="This guide takes you from download to your first login. It takes about 20 to 40 minutes, most of it waiting for downloads.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-install.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html" aria-current=page>Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Installing KittyLinux</h1>
+<p>This guide takes you from download to your first login. It takes about 20 to 40 minutes, most of it waiting for downloads.</p>
+<div class="note"><p><strong>KittyLinux is new.</strong> It is tested in virtual machines, but not yet on much real hardware. Try it in a virtual machine first, and back up your files before you install it on a real computer.</p></div>
+<p>Prefer to type every command yourself? See the <a href="docs-advanced-install.html">advanced (manual) install</a>.</p>
+<h2 id="what-you-need">What you need<a class="anchor" href="#what-you-need" aria-label="Link to this section">#</a></h2>
+<ul><li>A 64-bit PC (x86-64). UEFI is best; older BIOS PCs work too, with the GRUB bootloader.</li><li>4 GB of RAM or more (8 GB or more for gaming).</li><li>40 GB of free disk space or more. The installer refuses less than 20 GB.</li><li>An internet connection for the whole install. Cable (Ethernet) is easiest; Wi-Fi works too.</li><li>A USB stick of 4 GB or more. <strong>Everything on it will be erased.</strong></li></ul>
+<h2 id="1-download">1. Download<a class="anchor" href="#1-download" aria-label="Link to this section">#</a></h2>
+<p>Get the newest ISO and its <code>.sha256</code> file from the <a href="https://kittylinux.github.io/kittylinux/download.html">download page</a> or from <a href="https://github.com/KittyLinux/kittylinux/releases">GitHub Releases</a>. Only download KittyLinux from those two places.</p>
+<p>Check that the download isn't damaged. Put both files in the same folder and run:</p>
+<pre><code>sha256sum -c kittylinux-2026.12.15-x86_64.iso.sha256</code></pre>
+<p>(Use the date of the ISO you downloaded.) It must print <code>OK</code>. If it doesn't, download the ISO again.</p>
+<p>On Windows, in PowerShell, run <code>Get-FileHash kittylinux-2026.12.15-x86_64.iso</code> and compare the result with the text in the <code>.sha256</code> file.</p>
+<h2 id="2-make-a-usb-stick">2. Make a USB stick<a class="anchor" href="#2-make-a-usb-stick" aria-label="Link to this section">#</a></h2>
+<p>Pick one:</p>
+<ul><li><strong>KittyUSB</strong> (Linux): KittyLinux's own USB maker. It downloads and checks the ISO for you, and hides your computer's own disks so you can't erase the wrong one. See <a href="https://github.com/KittyLinux/kitty-usb">KittyUSB</a>.</li><li><strong>Ventoy</strong> (Windows and Linux): install Ventoy on the stick once, then copy the ISO file onto it.</li><li><strong>balenaEtcher</strong> (Windows, macOS, Linux): choose the ISO, choose the stick, flash.</li><li><strong>dd</strong> (Linux terminal): find the stick with <code>lsblk</code>, then run the command below. Replace <code>sdX</code> with your stick, and be completely sure: <code>dd</code> erases whatever disk you name, without asking.</li></ul>
+<pre><code>sudo dd if=kittylinux-2026.12.15-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync</code></pre>
+<h2 id="or-try-it-in-a-virtual-machine">Or: try it in a virtual machine<a class="anchor" href="#or-try-it-in-a-virtual-machine" aria-label="Link to this section">#</a></h2>
+<p>In VirtualBox:</p>
+<ol><li>Create a new machine: type <strong>Linux</strong>, version <strong>Arch Linux (64-bit)</strong>, 4 GB of RAM or more, 2 CPUs or more, and a 40 GB disk.</li><li>In <strong>Settings → System</strong>, turn on <strong>Enable EFI</strong>.</li><li>In <strong>Settings → Display</strong>, give it 128 MB of video memory.</li><li>In <strong>Settings → Storage</strong>, put the KittyLinux ISO in the optical drive, then start the machine.</li></ol>
+<p>The installer notices the virtual machine. It adds the guest tools (screen resizing, shared clipboard) and turns off sleep, because sleeping virtual machines often wake up with a dead keyboard and mouse.</p>
+<p>In GNOME Boxes, virt-manager or QEMU, use UEFI firmware and a VirtIO disk (it shows up as <code>/dev/vda</code>).</p>
+<h2 id="3-start-the-computer-from-the-usb-stick">3. Start the computer from the USB stick<a class="anchor" href="#3-start-the-computer-from-the-usb-stick" aria-label="Link to this section">#</a></h2>
+<ol><li>Plug in the stick and turn the computer on.</li><li>Open the boot menu. The key depends on the maker: often <strong>F12</strong>, <strong>F11</strong>, <strong>F8</strong> or <strong>Esc</strong>. On many laptops it's <strong>F12</strong>. Or pick the stick in the UEFI settings (often <strong>F2</strong> or <strong>Del</strong>).</li><li>Pick the <strong>UEFI</strong> entry for the stick if there are two.</li><li>In the KittyLinux menu, choose <strong>KittyLinux live/install</strong>.</li></ol>
+<p>If the computer refuses to start the stick, turn off <strong>Secure Boot</strong> in the UEFI settings for now.</p>
+<p>Blind or low vision? Choose <strong>KittyLinux (with screen reader)</strong>. The live system then reads the screen aloud, and the installer uses plain lines that screen readers handle well.</p>
+<h2 id="4-connect-to-the-internet">4. Connect to the internet<a class="anchor" href="#4-connect-to-the-internet" aria-label="Link to this section">#</a></h2>
+<p>Ethernet connects by itself. For Wi-Fi, the installer offers to help when it can't reach the internet. You can also do it first:</p>
+<pre><code>iwctl
+station wlan0 scan
+station wlan0 get-networks
+station wlan0 connect &quot;Your network name&quot;
+exit</code></pre>
+<p>Your Wi-Fi card might not be called <code>wlan0</code>. <code>device list</code> inside <code>iwctl</code> shows its name.</p>
+<h2 id="5-run-the-installer">5. Run the installer<a class="anchor" href="#5-run-the-installer" aria-label="Link to this section">#</a></h2>
+<p>Type this and press <strong>Enter</strong>:</p>
+<pre><code>startinstallbn</code></pre>
+<p>Use the arrow keys to move, <strong>Space</strong> to select and <strong>Enter</strong> to confirm. <strong>Nothing is written to the disk until the summary at the end</strong>, so you can quit at any time before that with <strong>Esc</strong>.</p>
+<p>First it asks <strong>how</strong> you want to install:</p>
+<div class="table"><table><thead><tr><th>Choice</th><th>What happens</th></tr></thead><tbody><tr><td><strong>Guided install</strong> (recommended)</td><td>The installer asks the questions below and does everything.</td></tr><tr><td><strong>Advanced</strong></td><td>The installer closes, and you install by hand with the <a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/handbook/README.md">KittyLinux Handbook</a>, which explains every step. <code>kitty-check</code> checks your work.</td></tr><tr><td><strong>Extreme</strong></td><td>The same, but with only a <a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/handbook/extreme.md">list of goals</a>: no explanations, and <code>kitty-check --extreme</code> only says PASS or FAIL. Good luck.</td></tr></tbody></table></div>
+<p>The rest of this page is about the guided install, which asks these questions:</p>
+<h3 id="disk">Disk<a class="anchor" href="#disk" aria-label="Link to this section">#</a></h3>
+<p>First, which drive to use. The USB stick you started from isn't listed. Then, how to use the drive:</p>
+<ul><li><strong>Erase whole disk (recommended):</strong> KittyLinux gets the whole drive. Everything on it is deleted.</li><li><strong>Install alongside Windows / another OS:</strong> the installer shrinks an existing partition (NTFS, ext4 or Btrfs) to make room, and keeps the other system. See <a href="#dual-boot-with-windows">Dual boot with Windows</a>.</li><li><strong>Manual partitioning:</strong> you make the partitions yourself in <code>cfdisk</code>. You need a root partition of 20 GB or more, and in UEFI mode an EFI system partition of 300 MB or more (1 GB is best).</li></ul>
+<h3 id="encryption">Encryption<a class="anchor" href="#encryption" aria-label="Link to this section">#</a></h3>
+<p>Say <strong>Yes</strong> to lock KittyLinux with a passphrase (LUKS2). You'll type it each time the computer starts. <strong>If you forget the passphrase, your files are gone for good.</strong> Nobody can recover them.</p>
+<h3 id="swap">Swap<a class="anchor" href="#swap" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>zram only (recommended):</strong> compressed swap in memory. Fast, and enough for almost everyone.</li><li><strong>zram + swapfile:</strong> also adds a swap file the size of your RAM. Choose this if you want to hibernate.</li></ul>
+<h3 id="your-account-and-system">Your account and system<a class="anchor" href="#your-account-and-system" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>Computer name</strong>: lowercase letters, numbers and <code>-</code>.</li><li><strong>Username and password</strong>: this account can run administrator commands with <code>sudo</code>.</li><li><strong>Root password</strong>: the administrator account's own password.</li><li><strong>Time zone</strong>, <strong>language</strong> and <strong>keyboard layout</strong>. In the long lists, type the first letters to jump.</li></ul>
+<h3 id="kernel">Kernel<a class="anchor" href="#kernel" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>linux-kitty (default):</strong> KittyLinux's own kernel, with the BORE scheduler for smooth games and desktops. See <a href="docs-kernel.html">the KittyLinux kernel</a>.</li><li><strong>linux-zen:</strong> Arch's kernel tuned for desktop use and gaming.</li><li><strong>linux:</strong> Arch's standard kernel.</li><li><strong>linux-lts:</strong> long-term support. Updated less often; a good fallback for problem hardware.</li></ul>
+<h3 id="bootloader">Bootloader<a class="anchor" href="#bootloader" aria-label="Link to this section">#</a></h3>
+<p>Only asked in UEFI mode. In BIOS mode, KittyLinux always uses GRUB.</p>
+<ul><li><strong>Limine (recommended):</strong> fast, with the KittyLinux wallpaper. Its <strong>Snapshots</strong> submenu lets you start an older snapshot. Adds a Windows entry when it finds Windows on the same EFI partition. With <em>Erase disk</em>, Limine gets a 4 GiB EFI partition, so there's room for the snapshots' kernels.</li><li><strong>systemd-boot:</strong> simple and minimal.</li><li><strong>GRUB:</strong> finds other systems on any disk, and can start older snapshots from its menu.</li></ul>
+<h3 id="desktop">Desktop<a class="anchor" href="#desktop" aria-label="Link to this section">#</a></h3>
+<p>KDE Plasma (recommended), GNOME, Xfce, Hyprland, Sway, i3, or <strong>SSH Server</strong> (no desktop; for servers you control from another computer). Every desktop gets Firefox, LibreOffice and the kitty terminal.</p>
+<h3 id="summary">Summary<a class="anchor" href="#summary" aria-label="Link to this section">#</a></h3>
+<p>The installer shows everything you picked. Check it, choose <strong>Install</strong>, then type <code>YES</code> in capitals to confirm. Now it partitions, downloads and installs. A progress screen with a running cat shows how far it is. Downloading is the longest part.</p>
+<p>When it's done, choose <strong>Reboot now</strong> and remove the USB stick when the screen goes dark.</p>
+<h3 id="if-the-install-fails">If the install fails<a class="anchor" href="#if-the-install-fails" aria-label="Link to this section">#</a></h3>
+<p>The installer stops and shows the last lines of its log (<code>/tmp/startinstallbn.log</code>). Then it offers to:</p>
+<ul><li><strong>retry the step</strong> (for example after fixing the internet connection),</li><li><strong>save the log to a USB stick</strong> (FAT or exFAT), together with your disk and hardware lists, so you can attach it to a bug report,</li><li><strong>open a shell</strong>, to look around yourself (type <code>exit</code> to come back),</li><li><strong>quit</strong>.</li></ul>
+<p>Please <a href="https://github.com/KittyLinux/kittylinux/issues">report the bug</a> with the log. The log never contains your passwords.</p>
+<h2 id="dual-boot-with-windows">Dual boot with Windows<a class="anchor" href="#dual-boot-with-windows" aria-label="Link to this section">#</a></h2>
+<p>KittyLinux can install next to Windows on the same drive. Before you start:</p>
+<ol><li><strong>Back up your files.</strong> Shrinking a partition is usually safe, but not always.</li><li><strong>Turn off BitLocker</strong> (or "Device encryption") in Windows, and wait until it says it's off. The installer refuses BitLocker-encrypted partitions.</li><li><strong>Turn off Fast Startup:</strong> Control Panel → Power Options → Choose what the power buttons do → untick <strong>Turn on fast startup</strong>. Then <strong>shut down</strong> Windows (don't restart). The installer refuses to touch a Windows partition that is hibernated.</li><li>Optional but safer: shrink the Windows partition yourself in Windows <strong>Disk Management</strong>, and leave the space empty. Then use <strong>Manual partitioning</strong> and make a partition in the free space.</li></ol>
+<p>Requirements for <strong>Install alongside</strong>: UEFI mode, a GPT disk, and an EFI partition of 300 MB or more. Windows' own EFI partition is often only 100 MB; then use manual mode to make KittyLinux its own EFI partition, or install KittyLinux on a second drive.</p>
+<p>After installing, pick Windows in the boot menu:</p>
+<ul><li><strong>Limine</strong> lists Windows when it's on the same EFI partition.</li><li><strong>GRUB</strong> lists it (it searches all disks).</li><li><strong>systemd-boot</strong> lists Windows when it's on the same EFI partition. Otherwise use your computer's boot menu key.</li></ul>
+<p>Windows and Linux disagree about the clock, so Windows may show the wrong time after you've used KittyLinux. Fix it once in KittyLinux with <code>sudo timedatectl set-local-rtc 1</code>, or (better) in Windows by setting <code>RealTimeIsUniversal</code>.</p>
+<h2 id="unattended-install">Unattended install<a class="anchor" href="#unattended-install" aria-label="Link to this section">#</a></h2>
+<p>For testing, the installer can run without questions from an answers file:</p>
+<pre><code>startinstallbn --answers plasma.conf</code></pre>
+<p>See <a href="https://github.com/KittyLinux/kittylinux/blob/main/tests/profiles/plasma.conf">tests/profiles/plasma.conf</a> for every setting. It must contain <code>CONFIRM_ERASE=yes</code>, and it erases the disk it names without asking. Only use test passwords in it.</p>
+<h2 id="next">Next<a class="anchor" href="#next" aria-label="Link to this section">#</a></h2>
+<p><a href="docs-after-install.html">After installing</a>: your first login, apps, drivers and updates.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/install.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

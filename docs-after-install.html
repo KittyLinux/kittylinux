@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After installing · KittyLinux</title>
+<meta name="description" content="You&#x27;ve rebooted into KittyLinux. Here&#x27;s what to do next.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="After installing · KittyLinux">
+<meta property="og:description" content="You&#x27;ve rebooted into KittyLinux. Here&#x27;s what to do next.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-after-install.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html" aria-current=page>After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>After installing</h1>
+<p>You've rebooted into KittyLinux. Here's what to do next.</p>
+<h2 id="first-login">First login<a class="anchor" href="#first-login" aria-label="Link to this section">#</a></h2>
+<p>Log in with the username and password you chose. On Plasma, GNOME and Xfce, the <strong>Welcome app</strong> opens by itself. It offers:</p>
+<ul><li><strong>Install apps:</strong> one-click bundles for gaming, everyday use, developing, creating and office work (the same bundles as <a href="docs-tools.html#kitty-suite"><code>kitty-suite</code></a>).</li><li><strong>Keep it fresh:</strong> update everything, or check your graphics drivers.</li><li><strong>Help and community:</strong> these docs, the forum and the source code.</li><li>A switch to show it at every login.</li></ul>
+<p>You can open it again any time from the app menu (<strong>Welcome to KittyLinux</strong>) or by running <code>kitty-welcome</code>. On Hyprland, Sway and i3, and over SSH, the terminal greets you with a hint to run <code>kitty-welcome</code> instead.</p>
+<h2 id="update-the-system">Update the system<a class="anchor" href="#update-the-system" aria-label="Link to this section">#</a></h2>
+<p>Updates come often on KittyLinux, because Arch is a rolling release: there are no big version upgrades, just small updates all the time. Update about once a week:</p>
+<pre><code>kitty-update</code></pre>
+<p>It does this, in order:</p>
+<ol><li><strong>Checks the news</strong> from KittyLinux and Arch. If an update needs you to do something by hand, it stops and tells you, instead of breaking your system.</li><li><strong>Takes a snapshot</strong> of the system, so you can go back if something goes wrong (see <a href="docs-troubleshooting.html#undo-a-bad-update">Troubleshooting</a>).</li><li><strong>Updates the packages</strong>, with <code>paru</code> (also AUR packages) if you have it, otherwise with <code>pacman</code>.</li><li><strong>Updates Flatpak apps.</strong></li><li><strong>Tells you whether to restart</strong>, for example after a kernel update.</li></ol>
+<p>Plasma's <strong>Discover</strong> and GNOME's <strong>Software</strong> can update Flatpak apps too. For system packages, <code>kitty-update</code> is safer, because it checks the news and takes a snapshot first.</p>
+<h2 id="install-apps">Install apps<a class="anchor" href="#install-apps" aria-label="Link to this section">#</a></h2>
+<p>There are three places apps come from:</p>
+<div class="table"><table><thead><tr><th>Source</th><th>How</th><th>Good for</th></tr></thead><tbody><tr><td><strong>Arch repositories</strong></td><td><code>sudo pacman -S name</code>, or <code>kitty-suite</code></td><td>Most apps, drivers and tools. Fast updates.</td></tr><tr><td><strong>Flathub</strong> (Flatpak)</td><td>Discover, GNOME Software, or <code>flatpak install flathub name</code></td><td>Desktop apps that update on their own schedule: Discord, Spotify, Heroic, Bottles.</td></tr><tr><td><strong>AUR</strong></td><td><code>paru -S name</code> (install paru with <code>sudo kitty-suite -min</code>)</td><td>Everything else. Built by volunteers, so read what you install.</td></tr></tbody></table></div>
+<p>Search them:</p>
+<pre><code>pacman -Ss firefox
+flatpak search spotify
+paru -Ss heroic</code></pre>
+<h3 id="app-bundles">App bundles<a class="anchor" href="#app-bundles" aria-label="Link to this section">#</a></h3>
+<p><code>kitty-suite</code> installs whole sets of apps at once, and it's safe to run again:</p>
+<pre><code>sudo kitty-suite            # a menu
+sudo kitty-suite -gaming    # Steam, Lutris, Heroic, Wine, Gamescope, MangoHud, ...
+sudo kitty-suite -office -creator</code></pre>
+<p>See <a href="docs-tools.html#kitty-suite">KittyLinux tools</a> for what each bundle contains.</p>
+<h2 id="graphics-drivers">Graphics drivers<a class="anchor" href="#graphics-drivers" aria-label="Link to this section">#</a></h2>
+<p>The installer already ran <code>khwd</code>, so your drivers should be in place. If you add or change a graphics card later:</p>
+<pre><code>khwd --list
+sudo khwd -a</code></pre>
+<p>Then restart. See <a href="docs-gaming.html#graphics-drivers">Gaming</a> for NVIDIA details.</p>
+<h2 id="firmware-updates">Firmware updates<a class="anchor" href="#firmware-updates" aria-label="Link to this section">#</a></h2>
+<p>Many laptops and some parts (SSDs, docks, webcams) get firmware updates through <code>fwupd</code>:</p>
+<pre><code>fwupdmgr refresh
+fwupdmgr get-updates
+fwupdmgr update</code></pre>
+<h2 id="firewall">Firewall<a class="anchor" href="#firewall" aria-label="Link to this section">#</a></h2>
+<p>The firewall (<code>ufw</code>) is on. It blocks connections from other computers and allows everything you start yourself. If you run a server, open its port:</p>
+<pre><code>sudo ufw allow 25565/tcp     # example: a Minecraft server
+sudo ufw status</code></pre>
+<h2 id="your-shell">Your shell<a class="anchor" href="#your-shell" aria-label="Link to this section">#</a></h2>
+<p>Your terminal uses <strong>fish</strong>, which suggests commands as you type (press <strong>→</strong> to accept). Your own settings go in <code>~/.config/fish/config.fish</code>. To use bash instead:</p>
+<pre><code>chsh -s /bin/bash</code></pre>
+<h2 id="secure-boot">Secure Boot<a class="anchor" href="#secure-boot" aria-label="Link to this section">#</a></h2>
+<p>KittyLinux starts with Secure Boot turned off. If you need it (some anti-cheat games ask for it), <code>sbctl</code> is installed: see the <a href="https://wiki.archlinux.org/title/Unified_Extensible_Firmware_Interface/Secure_Boot#Assisted_process_with_sbctl">Arch wiki on Secure Boot</a>. Do this only if you're comfortable in the UEFI settings: a mistake there can stop the computer from starting until you turn Secure Boot off again.</p>
+<h2 id="learn-more">Learn more<a class="anchor" href="#learn-more" aria-label="Link to this section">#</a></h2>
+<ul><li><a href="docs-gaming.html">Gaming</a></li><li><a href="docs-tools.html">KittyLinux tools</a></li><li><a href="docs-system.html">How KittyLinux is set up</a></li><li><a href="docs-troubleshooting.html">Troubleshooting</a></li></ul>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/after-install.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

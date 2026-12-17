@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaming on KittyLinux · KittyLinux</title>
+<meta name="description" content="KittyLinux is set up for games from the start: its own `linux-kitty` kernel with the BORE scheduler, process priorities that favour games (ananicy-cpp), ntsync for faster Windows games, and zram so ga">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="Gaming on KittyLinux · KittyLinux">
+<meta property="og:description" content="KittyLinux is set up for games from the start: its own `linux-kitty` kernel with the BORE scheduler, process priorities that favour games (ananicy-cpp), ntsync for faster Windows games, and zram so ga">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-gaming.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html" aria-current=page>Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Gaming on KittyLinux</h1>
+<p>KittyLinux is set up for games from the start: its own <a href="docs-kernel.html"><code>linux-kitty</code></a> kernel with the BORE scheduler, process priorities that favour games (<code>ananicy-cpp</code>), <code>ntsync</code> for faster Windows games, and zram so games don't stutter when memory gets full.</p>
+<h2 id="get-the-gaming-apps">Get the gaming apps<a class="anchor" href="#get-the-gaming-apps" aria-label="Link to this section">#</a></h2>
+<pre><code>sudo kitty-suite -gaming</code></pre>
+<p>This installs:</p>
+<div class="table"><table><thead><tr><th>App</th><th>What it's for</th></tr></thead><tbody><tr><td><strong>Steam</strong></td><td>Steam games, and Windows games through Proton</td></tr><tr><td><strong>Heroic</strong></td><td>Epic Games, GOG and Amazon games (from Flathub)</td></tr><tr><td><strong>Lutris</strong></td><td>Games from other stores, emulators, old installers</td></tr><tr><td><strong>Bottles</strong></td><td>Windows programs in separate, tidy Wine setups (from Flathub)</td></tr><tr><td><strong>ProtonPlus</strong></td><td>Installs other Proton versions, like GE-Proton (from Flathub)</td></tr><tr><td><strong>Sober</strong></td><td>Roblox (from Flathub)</td></tr><tr><td><strong>Prism Launcher</strong></td><td>Minecraft: Java Edition</td></tr><tr><td><strong>Wine, winetricks, protontricks, umu-launcher</strong></td><td>Run and fix Windows games by hand</td></tr><tr><td><strong>Gamescope</strong></td><td>A small compositor for games: scaling, frame limits, HDR</td></tr><tr><td><strong>MangoHud</strong> and <strong>GOverlay</strong></td><td>The FPS / temperature overlay, and a window to set it up</td></tr><tr><td><strong>GameMode</strong></td><td>Speeds up the CPU and more while a game runs</td></tr></tbody></table></div>
+<p>It also adds you to the <code>gamemode</code> group and runs <code>khwd</code> to check your drivers. Restart afterwards.</p>
+<p>KittyLinux also has the packages <code>kittylinux-gaming-apps</code> (the gaming apps without Flatpaks) and <code>kittylinux-gaming-meta</code> (only the libraries Windows games need). They become installable with <code>pacman</code> from the <a href="docs-repository.html">KittyLinux repository</a>: <code>sudo pacman -S kittylinux-gaming-apps</code>.</p>
+<h2 id="steam-and-proton">Steam and Proton<a class="anchor" href="#steam-and-proton" aria-label="Link to this section">#</a></h2>
+<p>Proton lets Steam run Windows games. Turn it on for every game in <strong>Steam → Settings → Compatibility → Enable Steam Play for all other titles</strong>.</p>
+<p>To check whether a game works before you buy it, look it up on <a href="https://www.protondb.com">ProtonDB</a>. If a game doesn't start, try a different Proton version: right-click the game → <strong>Properties → Compatibility</strong>, and pick another one, or <strong>GE-Proton</strong> after installing it with ProtonPlus.</p>
+<p>Useful launch options (right-click → Properties → <strong>Launch options</strong>):</p>
+<div class="table"><table><thead><tr><th>Launch option</th><th>Does</th></tr></thead><tbody><tr><td><code>mangohud %command%</code></td><td>Shows the FPS overlay</td></tr><tr><td><code>gamemoderun %command%</code></td><td>Runs the game with GameMode</td></tr><tr><td><code>gamescope -f -- %command%</code></td><td>Runs the game inside Gamescope, full screen</td></tr><tr><td><code>PROTON_ENABLE_WAYLAND=1 %command%</code></td><td>Lets newer Proton versions draw directly on Wayland</td></tr></tbody></table></div>
+<p>You can combine them: <code>gamemoderun mangohud %command%</code>.</p>
+<p>KittyLinux's own Proton build (Proton-Kitty) arrives in phase 4.</p>
+<h2 id="graphics-drivers">Graphics drivers<a class="anchor" href="#graphics-drivers" aria-label="Link to this section">#</a></h2>
+<p><code>khwd</code> picks the drivers for your graphics card:</p>
+<div class="table"><table><thead><tr><th>Card</th><th>Driver</th></tr></thead><tbody><tr><td>AMD Radeon</td><td>Mesa with RADV (Vulkan), the best Linux gaming driver</td></tr><tr><td>Intel</td><td>Mesa with ANV (Vulkan), plus video decoding</td></tr><tr><td>NVIDIA GTX 16xx, RTX 20xx and newer</td><td>NVIDIA's own driver with open kernel modules (<code>nvidia-open-dkms</code>)</td></tr><tr><td>Older NVIDIA cards</td><td>The open nouveau driver (slower; older NVIDIA drivers come later)</td></tr></tbody></table></div>
+<p>Check what it found, or install drivers again after changing cards:</p>
+<pre><code>khwd --list
+sudo khwd -a</code></pre>
+<p><strong>NVIDIA:</strong> the driver is built for each installed kernel (DKMS), so kernel updates take a little longer. If the screen stays black after an update, see <a href="docs-troubleshooting.html#black-screen-after-an-nvidia-update">Troubleshooting</a>.</p>
+<p>Check that Vulkan works:</p>
+<pre><code>vulkaninfo --summary</code></pre>
+<h2 id="anti-cheat">Anti-cheat<a class="anchor" href="#anti-cheat" aria-label="Link to this section">#</a></h2>
+<p>Many games with Easy Anti-Cheat or BattlEye work through Proton, <strong>if the game's makers allow Linux</strong>. Some don't, and those won't run on any Linux. Check <a href="https://areweanticheatyet.com">Are We Anti-Cheat Yet?</a> before you buy a game with anti-cheat.</p>
+<h2 id="roblox">Roblox<a class="anchor" href="#roblox" aria-label="Link to this section">#</a></h2>
+<p>Roblox doesn't make a Linux version. <strong>Sober</strong> (installed by <code>kitty-suite -gaming</code>) runs the Android version of Roblox, and works well for most games. Vinegar runs Roblox Studio through Wine. Neither is made by Roblox, so things can break after Roblox updates.</p>
+<h2 id="tips">Tips<a class="anchor" href="#tips" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Shader compilation stutter:</strong> let Steam process shaders before playing (<strong>Settings → Downloads → Shader Pre-caching</strong>, turn on background processing).</li><li><strong>Laptop with two GPUs:</strong> start a game on the fast GPU with <code>DRI_PRIME=1 %command%</code> (AMD), or with <code>prime-run %command%</code> after <code>sudo pacman -S nvidia-prime</code> (NVIDIA).</li><li><strong>Controllers:</strong> Xbox and PlayStation controllers work out of the box over USB and Bluetooth. Steam Input handles the rest.</li></ul>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/gaming.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

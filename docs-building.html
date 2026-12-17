@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building KittyLinux · KittyLinux</title>
+<meta name="description" content="You can build KittyLinux&#x27;s packages and ISO yourself. This is how the official ISO is made.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="Building KittyLinux · KittyLinux">
+<meta property="og:description" content="You can build KittyLinux&#x27;s packages and ISO yourself. This is how the official ISO is made.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-building.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html" aria-current=page>Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Building KittyLinux</h1>
+<p>You can build KittyLinux's packages and ISO yourself. This is how the official ISO is made.</p>
+<h2 id="what-you-need">What you need<a class="anchor" href="#what-you-need" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Arch Linux</strong> or a close relative (EndeavourOS, CachyOS, Manjaro may work), x86-64.</li><li>About <strong>10 GB</strong> of free disk space and a good internet connection.</li><li>These packages:</li></ul>
+<pre><code>sudo pacman -S --needed archiso git base-devel</code></pre>
+<h2 id="get-the-source">Get the source<a class="anchor" href="#get-the-source" aria-label="Link to this section">#</a></h2>
+<pre><code>git clone https://github.com/KittyLinux/kittylinux.git
+cd kittylinux</code></pre>
+<div class="table"><table><thead><tr><th>Folder</th><th>What's in it</th></tr></thead><tbody><tr><td><code>iso/</code></td><td>The live ISO: package list, boot menus, files in <code>airootfs/</code></td></tr><tr><td><code>iso/airootfs/usr/local/bin/startinstallbn</code></td><td>The installer</td></tr><tr><td><code>packages/</code></td><td>KittyLinux's own packages (<a href="https://github.com/KittyLinux/kittylinux/blob/main/packages/README.md">details</a>)</td></tr><tr><td><code>ci/</code></td><td>Build scripts</td></tr><tr><td><code>branding/</code></td><td>The logo and the script that makes every image from it</td></tr><tr><td><code>website/</code>, <code>news/</code></td><td>The website and its news</td></tr><tr><td><code>tests/</code></td><td>Answers files for unattended test installs</td></tr><tr><td><code>docs/</code></td><td>These docs and the <a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">specification</a></td></tr></tbody></table></div>
+<h2 id="build-the-packages-only">Build the packages only<a class="anchor" href="#build-the-packages-only" aria-label="Link to this section">#</a></h2>
+<pre><code>./ci/build-packages.sh</code></pre>
+<p>Run it as your normal user, <strong>not</strong> with <code>sudo</code>. It builds every package in <code>packages/</code> into <code>out/repo/</code>, makes a pacman repository there (<code>kittylinux.db</code>), and runs the <strong>name sweep</strong>, which checks that no package mentions CachyOS outside the credits.</p>
+<p>The packages are built from a neutral folder (<code>/tmp/kittylinux-packages</code>) with fixed settings (<code>ci/makepkg.conf</code>), so they record nothing about your computer: not your username, your folders or your installed packages.</p>
+<p>To publish a package, raise its <code>pkgrel</code> and push: the workflow in <a href="https://github.com/KittyLinux/kittylinux-repo">kittylinux-repo</a> builds, signs and publishes new versions within an hour (see <a href="docs-signing.html">Signing</a>).</p>
+<p>To try a package on your own system:</p>
+<pre><code>sudo pacman -U out/repo/kittylinux-tools-*.pkg.tar.zst</code></pre>
+<h2 id="build-the-iso">Build the ISO<a class="anchor" href="#build-the-iso" aria-label="Link to this section">#</a></h2>
+<pre><code>sudo ./ci/build-iso.sh</code></pre>
+<p>This:</p>
+<ol><li>builds the packages as your user (step above),</li><li>copies the ISO profile and adds the packages as a local repository, so the live system gets <code>kittylinux-branding</code> and the installer can install the rest from <code>/opt/kittylinux/repo</code>,</li><li>runs <code>mkarchiso</code>, which downloads the live system's packages and builds the image.</li></ol>
+<p>It takes 10 to 30 minutes. The ISO lands in <code>out/</code>, named after today's date, like <code>out/kittylinux-2026.12.16-x86_64.iso</code>. Building again on the same day replaces it.</p>
+<p>The build uses <code>work/</code> and <code>work-profile/</code> in the source folder (not <code>/tmp</code>, which is in memory on Arch) and deletes them when it's done.</p>
+<h3 id="common-build-errors">Common build errors<a class="anchor" href="#common-build-errors" aria-label="Link to this section">#</a></h3>
+<div class="table"><table><thead><tr><th>Error</th><th>Fix</th></tr></thead><tbody><tr><td><code>Run with sudo from your normal user</code></td><td>Run <code>sudo ./ci/build-iso.sh</code> from your own account, not from a root shell</td></tr><tr><td><code>exists in filesystem</code></td><td>A file is both in <code>iso/airootfs</code> and in <code>kittylinux-branding</code>. The build now checks this first and names the files: delete them from <code>iso/airootfs</code></td></tr><tr><td><code>target not found: ...</code></td><td>A package in <code>iso/packages.x86_64</code> was renamed or removed in Arch. Remove or rename it</td></tr><tr><td><code>Name sweep failed</code></td><td>A package mentions a name it shouldn't. The message names the file</td></tr><tr><td>Warnings about missing database files, <code>libfakeroot internal error</code></td><td>Harmless</td></tr></tbody></table></div>
+<h2 id="test-in-a-virtual-machine">Test in a virtual machine<a class="anchor" href="#test-in-a-virtual-machine" aria-label="Link to this section">#</a></h2>
+<p>Testing in a virtual machine is the safest way to try a change. Two ways:</p>
+<p><strong>By hand:</strong> boot the ISO in VirtualBox, GNOME Boxes or virt-manager (with UEFI), and run <code>startinstallbn</code>.</p>
+<p><strong>Unattended:</strong> the installer can run with no questions from an answers file, which makes repeated tests quick:</p>
+<pre><code>startinstallbn --answers /path/to/plasma.conf</code></pre>
+<p><a href="https://github.com/KittyLinux/kittylinux/blob/main/tests/profiles/plasma.conf">tests/profiles/plasma.conf</a> installs Plasma with Limine onto <code>/dev/vda</code>. Copy it to a USB stick or a shared folder, or type it in the live system with <code>nano</code>. Change <code>DISK</code>, <code>DESKTOP</code>, <code>BOOTLOADER</code> and the rest to test other choices. It must contain <code>CONFIRM_ERASE=yes</code> and erases <code>DISK</code> without asking, so only use it in virtual machines.</p>
+<p>After the install, check the list in <a href="docs-advanced-install.html#18-check-that-it-worked">Advanced install, step 18</a>.</p>
+<p><strong>Fully automatic:</strong> <a href="https://github.com/KittyLinux/kittylinux/blob/main/tests/vm-install.py">tests/vm-install.py</a> does all of it in QEMU. It boots the ISO, installs from a profile, boots the installed disk and checks that it works: a login prompt, Btrfs root, KittyLinux's packages and no failed services. No root needed, but it needs <code>qemu-system-x86_64</code>, <code>edk2-ovmf</code>, <code>bsdtar</code> and <code>/dev/kvm</code>, and about 3 GB of free RAM.</p>
+<pre><code>tests/vm-install.py --iso out/kittylinux-*.iso                                   # Plasma, UEFI, Limine
+tests/vm-install.py --iso out/kittylinux-*.iso --profile tests/profiles/server.conf             # quickest
+tests/vm-install.py --iso out/kittylinux-*.iso --profile tests/profiles/encrypted.conf --firmware bios</code></pre>
+<div class="table"><table><thead><tr><th>Profile</th><th>Tests</th></tr></thead><tbody><tr><td><code>plasma.conf</code></td><td>KDE Plasma, Limine with snapshot entries, the default kernel (<code>linux-kitty</code>), zram</td></tr><tr><td><code>server.conf</code></td><td>No desktop, systemd-boot, <code>linux</code> (the quickest: least to download)</td></tr><tr><td><code>encrypted.conf</code></td><td>LUKS2 encryption, a swapfile, GRUB, <code>linux-lts</code>, no desktop</td></tr></tbody></table></div>
+<p><code>--firmware bios</code> tests legacy BIOS (always with GRUB). <code>--installer iso/airootfs/usr/local/bin/startinstallbn</code> tests your changed installer without rebuilding the ISO, as long as the ISO carries the packages it expects. <code>-v</code> prints the VM's console, <code>--show</code> opens its screen. The logs (<code>install.log</code>, <code>boot.log</code> and <code>startinstallbn.log</code>) stay in the work folder it prints.</p>
+<p>On GitHub, the <a href="https://github.com/KittyLinux/kittylinux/actions/workflows/vm-install.yml">VM install test</a> workflow runs the <code>server</code> (UEFI), <code>encrypted</code> (BIOS) and <code>plasma</code> (UEFI) tests on the newest ISO release: when an ISO is released, every Monday, and when you start it by hand under <strong>Actions</strong>. The logs are kept as artifacts of the run.</p>
+<h2 id="test-on-a-real-computer">Test on a real computer<a class="anchor" href="#test-on-a-real-computer" aria-label="Link to this section">#</a></h2>
+<p>Virtual machines don't catch everything: firmware, graphics cards, Wi-Fi and disks differ. After installing on a real computer, please <a href="https://github.com/KittyLinux/kittylinux/issues/new?template=install-report.yml">send an install report</a>, whether it worked or not. It's how <a href="https://github.com/KittyLinux/kittylinux/issues/2">installer reliability</a> gets tested.</p>
+<h2 id="change-something">Change something<a class="anchor" href="#change-something" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>You want to change</th><th>Edit</th><th>Then</th></tr></thead><tbody><tr><td>What KittyLinux installs on new systems</td><td><code>base_packages</code> and <code>desktop_packages</code> in the installer</td><td>Build the ISO</td></tr><tr><td>A setting or file on installed systems</td><td>The package in <code>packages/</code> (raise its <code>pkgrel</code>)</td><td><code>./ci/build-packages.sh</code></td></tr><tr><td>The logo or wallpapers</td><td><code>branding/logo-source.jpg</code>, then run <code>python3 branding/export.py</code></td><td>Build the packages</td></tr><tr><td>The live system</td><td><code>iso/packages.x86_64</code>, <code>iso/airootfs/</code></td><td>Build the ISO</td></tr><tr><td>The website</td><td><code>website/build.py</code>, <code>news/</code>, <code>docs/</code></td><td><code>python3 website/build.py --out _site</code></td></tr></tbody></table></div>
+<p>Before you send a change, read <a href="https://github.com/KittyLinux/kittylinux/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. GitHub checks every change with ShellCheck, builds every package in a clean Arch container, and runs the name sweep.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/building.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>

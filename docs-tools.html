@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KittyLinux tools · KittyLinux</title>
+<meta name="description" content="KittyLinux adds a few small command-line tools. They all come with the kittylinux-tools and khwd packages, and they all answer --help and --version.">
+<meta name="theme-color" content="#1a1a1a">
+<meta property="og:title" content="KittyLinux tools · KittyLinux">
+<meta property="og:description" content="KittyLinux adds a few small command-line tools. They all come with the kittylinux-tools and khwd packages, and they all answer --help and --version.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-tools.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <nav><a href="index.html">Home</a><a href="download.html">Download</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a href="credits.html">Credits</a><a href="https://github.com/KittyLinux/kittylinux">Source</a></nav>
+</header>
+<main>
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-tools.html" aria-current=page>KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>KittyLinux tools</h1>
+<p>KittyLinux adds a few small command-line tools. They all come with the <code>kittylinux-tools</code> and <code>khwd</code> packages, and they all answer <code>--help</code> and <code>--version</code>.</p>
+<div class="table"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td><a href="#kitty-update"><code>kitty-update</code></a></td><td>Updates everything safely</td></tr><tr><td><a href="#kitty-news"><code>kitty-news</code></a></td><td>Shows KittyLinux and Arch news</td></tr><tr><td><a href="#kitty-suite"><code>kitty-suite</code></a></td><td>Installs bundles of apps</td></tr><tr><td><a href="#kitty-welcome"><code>kitty-welcome</code></a></td><td>The Welcome app</td></tr><tr><td><a href="#khwd"><code>khwd</code></a></td><td>Installs graphics drivers</td></tr><tr><td><code>neofetch</code></td><td>Shows system information (runs <code>fastfetch</code>)</td></tr></tbody></table></div>
+<h2 id="kitty-update">kitty-update<a class="anchor" href="#kitty-update" aria-label="Link to this section">#</a></h2>
+<pre><code>kitty-update [--yes]</code></pre>
+<p>Updates the whole system in a safe order:</p>
+<ol><li><strong>News:</strong> runs <code>kitty-news --has-manual</code>. If an unread KittyLinux or Arch news item says an update needs manual action, <code>kitty-update</code> shows it and stops. Read it, do what it says, then run <code>kitty-news --mark-read</code> and update again.</li><li><strong>Snapshot:</strong> takes a Snapper snapshot named "kitty-update pre", if Snapper is set up.</li><li><strong>Packages:</strong> <code>paru -Syu</code> if <code>paru</code> is installed (also updates AUR packages), otherwise <code>pacman -Syu</code>. KittyLinux's own packages are never replaced with AUR packages of the same name.</li><li><strong>Flatpaks:</strong> <code>flatpak update</code>.</li><li><strong>Summary:</strong> what was updated, and whether you need to restart (after a kernel update).</li></ol>
+<p>Run it as your normal user; it asks for your password when it needs it.</p>
+<div class="table"><table><thead><tr><th>Option</th><th></th></tr></thead><tbody><tr><td><code>-y</code>, <code>--yes</code></td><td>Don't ask questions. Still stops for news that needs manual action.</td></tr></tbody></table></div>
+<h2 id="kitty-news">kitty-news<a class="anchor" href="#kitty-news" aria-label="Link to this section">#</a></h2>
+<pre><code>kitty-news [--unread | --has-manual | --mark-read]</code></pre>
+<p>Reads the <a href="https://kittylinux.github.io/kittylinux/news.xml">KittyLinux news feed</a> and <a href="https://archlinux.org/news/">Arch Linux news</a>, and remembers what you've read.</p>
+<div class="table"><table><thead><tr><th>Option</th><th></th></tr></thead><tbody><tr><td>(none)</td><td>Show the newest 10 items and mark them read</td></tr><tr><td><code>--unread</code></td><td>Show only items you haven't read</td></tr><tr><td><code>--has-manual</code></td><td>Exit with 0 if an unread item needs manual action (used by <code>kitty-update</code>)</td></tr><tr><td><code>--mark-read</code></td><td>Mark everything as read</td></tr></tbody></table></div>
+<p>To read a different feed, for testing: <code>KITTY_NEWS_FEED=https://example.org/feed.xml kitty-news</code>.</p>
+<h2 id="kitty-suite">kitty-suite<a class="anchor" href="#kitty-suite" aria-label="Link to this section">#</a></h2>
+<pre><code>sudo kitty-suite [BUNDLE]...</code></pre>
+<p>Installs bundles of apps. With no option, it shows a menu. You can name several bundles at once, like <code>sudo kitty-suite -gaming -office</code>. It skips what you already have, so it's safe to run again.</p>
+<div class="table"><table><thead><tr><th>Bundle</th><th>Installs</th></tr></thead><tbody><tr><td><code>-min</code></td><td>Command-line tools (btop, eza, fd, ripgrep, fzf, zoxide, 7zip, ...), PipeWire audio, Flatpak with Flathub, <code>paru</code> for the AUR, graphics drivers</td></tr><tr><td><code>-gaming</code></td><td>Steam, Lutris, Gamescope, MangoHud, GOverlay, GameMode, Wine, winetricks, protontricks, umu-launcher, Prism Launcher; from Flathub: Heroic, Bottles, ProtonPlus, Sober, Vinegar. See <a href="docs-gaming.html">Gaming</a>.</td></tr><tr><td><code>-full</code></td><td><code>-min</code> and <code>-gaming</code>, plus OBS, Thunar, Nerd Fonts, Noto fonts (also Chinese, Japanese, Korean and emoji), Btrfs Assistant and Vesktop (Discord)</td></tr><tr><td><code>-dev</code></td><td>Compilers (GCC, Clang), CMake, Python, Rust (rustup), Node.js, Go, Podman, Distrobox, VS Code (Code - OSS), GitHub CLI; asks whether to add Docker</td></tr><tr><td><code>-creator</code></td><td>OBS, Kdenlive, GIMP, Krita, Blender, Audacity, Inkscape, HandBrake, FFmpeg, OBS virtual camera</td></tr><tr><td><code>-office</code></td><td>LibreOffice, Thunderbird, Okular, fonts that match Microsoft Office's</td></tr><tr><td><code>-eac</code></td><td>Information about Easy Anti-Cheat. The setup tool isn't available yet.</td></tr></tbody></table></div>
+<p>Run it with <code>sudo</code> from your own account: it builds <code>paru</code> as you, not as root.</p>
+<h2 id="kitty-welcome">kitty-welcome<a class="anchor" href="#kitty-welcome" aria-label="Link to this section">#</a></h2>
+<pre><code>kitty-welcome [--first-boot]</code></pre>
+<p>Opens the Welcome app (see <a href="docs-after-install.html#first-login">After installing</a>). Without a desktop, it shows a text menu instead. With <code>--first-boot</code> it only opens if it hasn't run before; that's how it starts at your first login.</p>
+<p>It remembers that it ran in <code>~/.config/kittylinux/welcome-done</code>. Delete that file to see it at your next login again, or turn on <strong>Show this window at every login</strong> in the app. It logs to <code>~/.cache/kittylinux/welcome.log</code>.</p>
+<h2 id="khwd">khwd<a class="anchor" href="#khwd" aria-label="Link to this section">#</a></h2>
+<pre><code>khwd --list
+sudo khwd -a [--noconfirm]</code></pre>
+<p>Finds your graphics cards and installs their drivers. <code>kitty-hwd</code> is the same tool under its older name.</p>
+<div class="table"><table><thead><tr><th>Option</th><th></th></tr></thead><tbody><tr><td><code>--list</code></td><td>Show the graphics cards found and the driver packages for them</td></tr><tr><td><code>-a</code>, <code>--auto</code></td><td>Install those packages (needs root)</td></tr><tr><td><code>--noconfirm</code></td><td>Don't ask before installing (with <code>-a</code>)</td></tr></tbody></table></div>
+<p>It always installs Mesa and the Vulkan loader (64- and 32-bit), and then per card:</p>
+<div class="table"><table><thead><tr><th>Card</th><th>Packages</th></tr></thead><tbody><tr><td>AMD</td><td><code>vulkan-radeon lib32-vulkan-radeon</code></td></tr><tr><td>Intel</td><td><code>vulkan-intel lib32-vulkan-intel intel-media-driver</code></td></tr><tr><td>NVIDIA GTX 16xx / RTX 20xx and newer</td><td><code>nvidia-open-dkms nvidia-utils lib32-nvidia-utils nvidia-settings</code> and your kernels' headers</td></tr><tr><td>Older NVIDIA</td><td><code>vulkan-nouveau lib32-vulkan-nouveau</code></td></tr></tbody></table></div>
+<p>For NVIDIA it also turns on kernel modesetting (<code>/etc/modprobe.d/kittylinux-nvidia.conf</code>), loads the driver early so the boot splash works (<code>/etc/mkinitcpio.conf.d/kittylinux-nvidia.conf</code>), and rebuilds the initramfs.</p>
+<h2 id="coming-later">Coming later<a class="anchor" href="#coming-later" aria-label="Link to this section">#</a></h2>
+<p>KittyUSB is available separately (<a href="https://github.com/KittyLinux/kitty-usb">kitty-usb</a>). KittyUpdate, KittyHWD, KittyTune, KittyKernel, KittyGame, KittySnap, KittyRepair and KittyInfo are planned: see the <a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/ROADMAP.md">tools roadmap</a> for the order and an issue for each.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/tools.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
+  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
+     · <a href="https://github.com/KittyLinux/kittylinux/discussions">Help</a> · <a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
+</footer>
+</body>
+</html>
