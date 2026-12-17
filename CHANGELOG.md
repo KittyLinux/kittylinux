@@ -13,6 +13,11 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+## [2026.12.17] - 2026-12-17
+
+Phase 4 starts: KittyLinux's own kernel, snapshot boot entries for Limine, and the advanced and
+extreme installs by hand.
+
 ### Added
 
 - Two ways to install by hand, chosen on `startinstallbn`'s first screen (the guided install stays
@@ -26,13 +31,6 @@ Notable changes to KittyLinux. Newest first.
 - `kitty-check <stage>` on the ISO checks a hand-made install (disk, mounts, packages, fstab,
   system, initramfs, users, services, boot) without changing anything, and says which chapter to
   read. `--extreme` only says PASS or FAIL.
-
-## [2026.12.17] - 2026-12-17
-
-Phase 4 starts: KittyLinux's own kernel, and snapshot boot entries for Limine.
-
-### Added
-
 - `linux-kitty` 7.3.9 (BORE scheduler), the default kernel when the ISO carries it. Built and signed
   on GitHub (`ci/build-separate.sh`). `linux-zen`, `linux` and `linux-lts` are still offered.
 - `limine-mkinitcpio-hook` and `limine-snapper-sync` packages. Limine installs get boot entries written
