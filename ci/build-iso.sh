@@ -58,6 +58,17 @@ if ! compgen -G "$REPO/linux-kitty-[0-9]*.pkg.tar.zst" >/dev/null; then
         "$PROFILE"/efiboot/loader/entries/*.conf "$PROFILE"/syslinux/*.cfg
 fi
 
+# KittyLinux packages are rebuilt for every ISO, with the same file names but different bytes.
+# mkarchiso uses this computer's pacman cache, and an older copy there fails the checksum
+# ("is corrupted"): remove cached copies that differ from the ones just built.
+cache=$(pacman-conf -c "$PROFILE/pacman.conf" CacheDir | head -n1)
+for pkg in "$REPO"/*.pkg.tar.zst; do
+    cached="${cache%/}/$(basename "$pkg")"
+    if [[ -e $cached ]] && ! cmp -s "$pkg" "$cached"; then
+        rm -f "$cached" "$cached.sig"
+    fi
+done
+
 # Work folder on disk, not /tmp: /tmp is RAM on Arch and the build needs several GB
 WORK=${WORK:-$PWD/work}
 rm -rf "$WORK"
