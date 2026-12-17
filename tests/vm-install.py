@@ -52,6 +52,18 @@ if curl -fsS "$url/startinstallbn" -o /tmp/startinstallbn 2>/dev/null; then
     chmod +x /tmp/startinstallbn; installer=/tmp/startinstallbn
     echo "KITTY-TEST: using the installer from the host"
 fi
+# KERNEL=default in a profile: the installer's default, linux-kitty on ISOs that carry it, else linux-zen
+if grep -q '^KERNEL=default$' /tmp/answers.conf; then
+    k=linux-zen
+    compgen -G "/opt/kittylinux/repo/linux-kitty-[0-9]*.pkg.tar.zst" >/dev/null && k=linux-kitty
+    sed -i "s/^KERNEL=default$/KERNEL=$k/" /tmp/answers.conf
+fi
+echo "KITTY-TEST: kernel=$(sed -n 's/^KERNEL=//p' /tmp/answers.conf)"
+if grep -q limine-snapper-sync "$(command -v "$installer")"; then
+    echo "KITTY-TEST: limine-snapshots=yes"
+else
+    echo "KITTY-TEST: limine-snapshots=no"
+fi
 # ISOs from phase 1 (2026.12.15) install KittyLinux's files directly, not as packages
 if grep -q KITTY_PACKAGES "$(command -v "$installer")"; then
     echo "KITTY-TEST: kitty-packages=yes"
@@ -290,6 +302,12 @@ def install(args, workdir, answers, url):
             log("The live system didn't start the test script (see install.log).")
             return False
         log("Live system up; installing (this takes a while: it downloads all packages)")
+        i, m = vm.expect([r"KITTY-TEST: kernel=(\S+)\r?\n"], 120)
+        if m:
+            answers["KERNEL"] = m.group(1).decode()
+            log(f"Kernel: {answers['KERNEL']}")
+        i, m = vm.expect([r"KITTY-TEST: limine-snapshots=(yes|no)"], 30)
+        args.limine_snapshots = bool(m) and m.group(1) == b"yes"
         i, m = vm.expect([r"KITTY-TEST: kitty-packages=(yes|no)"], 120)
         args.kitty_packages = bool(m) and m.group(1) == b"yes"
         if not args.kitty_packages:
@@ -312,30 +330,92 @@ def install(args, workdir, answers, url):
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)")
 
 
+def login(vm, args, answers):
+    """Waits for the login prompt (unlocking LUKS on the way) and logs in as root. False on timeout."""
+    deadline = time.monotonic() + args.boot_timeout
+    while True:
+        left = deadline - time.monotonic()
+        i, _ = vm.expect([r"[Pp]assphrase", r"login: ?$|login: "], max(left, 1))
+        if i == 0 and answers.get("LUKS_PASS"):
+            log("Unlocking the encrypted disk")
+            time.sleep(1)
+            vm.send(answers["LUKS_PASS"])
+            continue
+        break
+    if i != 1:
+        return False
+    vm.send("root")
+    vm.expect([r"[Pp]assword:"], 30)
+    vm.send(answers["ROOT_PASS"])
+    vm.expect([r"[#$] ?$|[#$] "], 60)
+    vm.run("export TERM=dumb PAGER=cat SYSTEMD_PAGER=")
+    return True
+
+
+def check_limine(vm):
+    """Limine with limine-mkinitcpio-hook and limine-snapper-sync (ISOs from 2026.12.17)."""
+    failures = []
+    log("Checking Limine: entries, EFI size, initramfs hook, snapshot entries")
+    if vm.run("grep -c '^KERNEL_CMDLINE\\[default\\]=' /etc/default/limine 2>&1") != "1":
+        failures.append("/etc/default/limine has no KERNEL_CMDLINE[default]")
+    if not (vm.run("grep -ci kittylinux /boot/limine.conf 2>/dev/null") or "0").strip("0"):
+        failures.append("/boot/limine.conf has no KittyLinux entry")
+    size = vm.run("lsblk -bno SIZE /dev/disk/by-partlabel/EFI") or ""
+    gib = int(size) / 1024 ** 3 if size.isdigit() else 0
+    if not 3.9 <= gib <= 4.1:
+        failures.append(f"the EFI partition is {gib:.1f} GiB, expected 4")
+    if vm.run("grep -c '^HOOKS=.*sd-btrfs-overlayfs' /etc/mkinitcpio.conf.d/kittylinux.conf 2>&1") != "1":
+        failures.append("HOOKS in /etc/mkinitcpio.conf.d/kittylinux.conf lack sd-btrfs-overlayfs")
+    enabled = vm.run("systemctl is-enabled limine-snapper-sync.service 2>&1") or ""
+    if enabled != "enabled":
+        failures.append(f"limine-snapper-sync.service is {enabled or '?'}, not enabled")
+    vm.run("cp /boot/limine.conf /tmp/limine.conf.before")
+    num = vm.run("snapper -c root create -d vm-install-test -p 2>&1", 120) or ""
+    if not num.isdigit():
+        failures.append(f"snapper couldn't create a snapshot: {num[:200]}")
+    else:
+        # The snapper path unit starts limine-snapper-sync by itself; run it too, in case it hasn't yet
+        out = vm.run("limine-snapper-sync 2>&1 | tail -n 2", 300) or ""
+        added = vm.run("diff /tmp/limine.conf.before /boot/limine.conf | grep '^>' | head -n 12") or ""
+        log(f"Snapshot {num}: limine.conf gained {len(added.splitlines())} lines" + (f": {added!r}" if added else ""))
+        vm.snapshot_entry = any(line.lstrip("> ").startswith("/") for line in added.splitlines())
+        if not vm.snapshot_entry:
+            failures.append(f"no boot entry for snapshot {num} in /boot/limine.conf after limine-snapper-sync"
+                            + (f" ({out[:200]})" if out else ""))
+    return failures
+
+
+def boot_again(args, workdir, answers, kernel):
+    """With a snapshot entry in the Limine menu, the default entry must still be the installed system."""
+    log("Booting again with the snapshot entry in the menu")
+    vm = VM(args, workdir, "boot2", [])
+    try:
+        if not login(vm, args, answers):
+            return ["no login prompt on the second boot, with the snapshot entry in the menu (see boot2.log)"]
+        running = vm.run("uname -r") or ""
+        subvol = vm.run("findmnt -no OPTIONS / | tr , '\\n' | sed -n 's/^subvol=//p'") or ""
+        log(f"Second boot: kernel {running or '?'}, root subvolume {subvol or '?'}")
+        failures = []
+        if running != kernel:
+            failures.append(f"the second boot ran kernel {running or '?'}, not {kernel}")
+        if subvol not in ("/@", "@"):
+            failures.append(f"the second boot mounted {subvol or '?'} as root, not @ (a snapshot was the default?)")
+        vm.send("poweroff")
+        vm.wait_exit(120)
+        return failures
+    finally:
+        vm.close()
+
+
 def boot_and_check(args, workdir, answers):
     log("Booting the installed system")
     vm = VM(args, workdir, "boot", [])
     failures, warnings = [], []
     try:
-        deadline = time.monotonic() + args.boot_timeout
-        while True:
-            left = deadline - time.monotonic()
-            i, _ = vm.expect([r"[Pp]assphrase", r"login: ?$|login: "], max(left, 1))
-            if i == 0 and answers.get("LUKS_PASS"):
-                log("Unlocking the encrypted disk")
-                time.sleep(1)
-                vm.send(answers["LUKS_PASS"])
-                continue
-            break
-        if i != 1:
+        if not login(vm, args, answers):
             failures.append("no login prompt on the serial console (see boot.log)")
             return failures, warnings
         log("Login prompt reached; checking the system")
-        vm.send("root")
-        vm.expect([r"[Pp]assword:"], 30)
-        vm.send(answers["ROOT_PASS"])
-        vm.expect([r"[#$] ?$|[#$] "], 60)
-        vm.run("export TERM=dumb PAGER=cat SYSTEMD_PAGER=")
 
         state = vm.run("systemctl is-system-running --wait", 300) or ""
         failed = vm.run("systemctl --failed --no-legend --plain | awk '{print $1}'") or ""
@@ -343,6 +423,7 @@ def boot_and_check(args, workdir, answers):
         osid = vm.run(". /etc/os-release; echo $ID") or ""
         packages = vm.run(f"pacman -Q {' '.join(KITTY_PACKAGES)} 2>&1") or ""
         kernel = vm.run("uname -r") or ""
+        args.first_kernel = kernel
         target = vm.run("systemctl get-default") or ""
         remotes = vm.run("flatpak remotes --columns=name 2>&1") or ""
         log(f"State: {state or '?'}; root: {fstype or '?'}; os: {osid or '?'}; kernel: {kernel or '?'}; "
@@ -368,6 +449,9 @@ def boot_and_check(args, workdir, answers):
         missing = [line for line in packages.splitlines() if "was not found" in line]
         if args.kitty_packages and (missing or not packages):
             failures.append("missing KittyLinux packages: " + "; ".join(missing or ["pacman -Q gave no output"]))
+        if answers.get("BOOTLOADER") == "limine" and getattr(args, "limine_snapshots", False):
+            failures += check_limine(vm)
+            args.second_boot = getattr(vm, "snapshot_entry", False)
         if state not in ("running", "degraded"):
             failures.append(f"system state is '{state}'")
         if failed:
@@ -460,6 +544,8 @@ def main():
             failures.append("the install failed")
         else:
             failures, warnings = boot_and_check(args, workdir, answers)
+            if not failures and getattr(args, "second_boot", False):
+                failures = boot_again(args, workdir, answers, args.first_kernel)
     except KeyboardInterrupt:
         failures.append("interrupted")
     finally:

@@ -719,6 +719,12 @@ do_mirrors() {
     # pacman.conf doesn't get this section)
     sed -i "0,/^\[core\]/s##[kittylinux]\\nSigLevel = Optional TrustAll\\nServer = file://$LOCAL_REPO\\n\\n[core]#" /etc/pacman.conf
     pacman -Sy --noconfirm archlinux-keyring
+    # Packages built on GitHub (linux-kitty, the Limine tools) are signed with the KittyLinux key, and
+    # pacstrap checks signatures with the live system's keyring: add the key there first
+    if pacman -Si "$KITTY_KEYRING" &>/dev/null; then
+        pacman -S --noconfirm --needed "$KITTY_KEYRING" && pacman-key --populate kittylinux \
+            || { echo "Couldn't add the KittyLinux signing key to the live system" >&2; return 1; }
+    fi
     local p
     for p in "${KITTY_PACKAGES[@]}"; do
         pacman -Si "$p" &>/dev/null || { echo "This ISO is missing the KittyLinux package $p. Build the ISO with ci/build-iso.sh." >&2; return 1; }
@@ -799,7 +805,10 @@ EOF
         cp /usr/share/kittylinux/boot-wallpaper.png "$MNT/boot/wallpaper.png"
         wallpaper=$'wallpaper: boot():/wallpaper.png\nwallpaper_style: centered\n'
     fi
-    printf 'timeout: 3\n%sbackdrop: 1A1A1A\ninterface_branding: KittyLinux\n' "$wallpaper" >"$MNT/boot/limine.conf"
+    # limine-entry-tool keeps this header. Its entries sit in a KittyLinux folder, which is entry 1 and
+    # can't be booted: without default_entry, Limine waits at the menu forever. Entry 2 is the kernel.
+    printf 'timeout: 3\ndefault_entry: 2\n%sbackdrop: 1A1A1A\ninterface_branding: KittyLinux\n' "$wallpaper" \
+        >"$MNT/boot/limine.conf"
 }
 
 do_pacstrap() {
@@ -889,7 +898,10 @@ EOF
     if [[ -d $MNT/usr/share/plymouth/themes/kittylinux ]]; then
         inchroot plymouth-set-default-theme kittylinux
     fi
-    inchroot mkinitcpio -P
+    # The real mkinitcpio: limine-mkinitcpio-hook puts a wrapper first in PATH (/usr/local/bin) that
+    # asks whether to update the Limine entries, and nobody answers it here. The bootloader step
+    # writes the entries (limine-update).
+    inchroot /usr/bin/mkinitcpio -P
 
     # Graphics drivers (khwd package)
     inchroot khwd -a --noconfirm

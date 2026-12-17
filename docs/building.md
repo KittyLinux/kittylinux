@@ -117,7 +117,7 @@ tests/vm-install.py --iso out/kittylinux-*.iso --profile tests/profiles/encrypte
 
 | Profile | Tests |
 |---|---|
-| `plasma.conf` | KDE Plasma, Limine, `linux-zen`, zram |
+| `plasma.conf` | KDE Plasma, Limine with snapshot entries, the default kernel (`linux-kitty`), zram |
 | `server.conf` | No desktop, systemd-boot, `linux` (the quickest: least to download) |
 | `encrypted.conf` | LUKS2 encryption, a swapfile, GRUB, `linux-lts`, no desktop |
 
