@@ -47,10 +47,10 @@ first, because the ISO's copy may be older than packages signed since:
 pacman -S archlinux-keyring
 ```
 
-Some KittyLinux packages (like the kernel `linux-kitty`) are signed with the KittyLinux key. If the
-ISO has `kittylinux-keyring` (`pacman -Si kittylinux-keyring` finds it), install it on the live system
-the same way, then add its keys to the keyring with `pacman-key --populate kittylinux`. If it
-doesn't, leave it out of the package list below too.
+Some KittyLinux packages (like the kernel `linux-kitty`) are signed with the KittyLinux key. Install
+`kittylinux-keyring` on the live system the same way, then add its keys to the keyring with
+`pacman-key --populate kittylinux`. Without this, pacman refuses those packages. (On an older ISO
+without `kittylinux-keyring`, skip this, leave it out of the list below, and pick another kernel.)
 
 ## Choosing the packages
 
@@ -59,7 +59,7 @@ Here you decide what your system is. Read each group and pick:
 | What | Packages | Notes |
 |---|---|---|
 | The base system | `base` | The minimal Linux userland: shell, coreutils, systemd, pacman |
-| A kernel | `linux-zen` + `linux-zen-headers` | Or `linux`, `linux-lts` (each with its `-headers`). Headers let drivers like NVIDIA's be built. |
+| A kernel | `linux-kitty` + `linux-kitty-headers` | KittyLinux's own kernel (BORE scheduler, tuned for games). It's signed with the KittyLinux key, so it needs the keyring step above. Or `linux-zen`, `linux`, `linux-lts`, each with its `-headers`. Headers let drivers like NVIDIA's be built. |
 | Firmware | `linux-firmware` | Drivers for Wi-Fi, graphics and more need it |
 | CPU microcode | `amd-ucode` or `intel-ucode` | Bug fixes for your CPU, loaded at start-up. `grep -m1 'model name' /proc/cpuinfo` says which you have. |
 | File system tools | `btrfs-progs dosfstools` | Checking and repairing Btrfs and FAT |

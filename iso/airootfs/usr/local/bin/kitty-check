@@ -280,7 +280,7 @@ check_packages() {
     local k kernels=()
     for k in "${KERNELS[@]}"; do installed "$k" && kernels+=("$k"); done
     if (( ${#kernels[@]} == 0 )); then
-        bad "No kernel (linux-zen, linux, linux-lts...)"
+        bad "No kernel (linux-kitty, linux-zen, linux, linux-lts...)"
     else
         ok "Kernel: ${kernels[*]}"
         for k in "${kernels[@]}"; do

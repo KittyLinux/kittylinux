@@ -65,7 +65,7 @@ The same system the guided installer makes, minus the shortcuts:
 | Encryption | Optional: LUKS2 on the KittyLinux partition |
 | File system | Btrfs with five subvolumes, zstd compression |
 | Swap | zram (compressed swap in RAM, set up by `kittylinux-settings`) |
-| Kernel | Your choice: `linux-zen`, `linux`, `linux-lts` |
+| Kernel | `linux-kitty` (KittyLinux's own), or `linux-zen`, `linux`, `linux-lts` |
 | Initramfs | mkinitcpio, systemd-based, Plymouth splash |
 | Bootloader | Limine (main path) or systemd-boot |
 | Desktop | Your choice, or none |
