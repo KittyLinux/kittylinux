@@ -116,6 +116,7 @@ The first ISO: a prototype (phase 1) built from plain Arch Linux packages. Teste
 - No GPG signature on the ISO yet, only a SHA-256 checksum.
 - Limine has no snapshot boot entries yet.
 
-[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-2026.12.16...HEAD
+[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-2026.12.17...HEAD
+[2026.12.17]: https://github.com/KittyLinux/kittylinux/compare/iso-2026.12.16...iso-2026.12.17
 [2026.12.16]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-2026.12.16
 [2026.12.15]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-2026.12.15
