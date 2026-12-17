@@ -13,6 +13,35 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+## [2026.12.17] - 2026-12-17
+
+Phase 4 starts: KittyLinux's own kernel, and snapshot boot entries for Limine.
+
+### Added
+
+- `linux-kitty` 7.3.9 (BORE scheduler), the default kernel when the ISO carries it. Built and signed
+  on GitHub (`ci/build-separate.sh`). `linux-zen`, `linux` and `linux-lts` are still offered.
+- `limine-mkinitcpio-hook` and `limine-snapper-sync` packages. Limine installs get boot entries written
+  by `limine-entry-tool` (kept current on kernel updates) and a **Snapshots** submenu, plus the
+  `sd-btrfs-overlayfs` hook so a read-only snapshot boots with changes kept in RAM. The Limine EFI
+  partition is 4 GiB.
+- `tests/vm-install.py`: unattended install in QEMU, then a boot check, for UEFI and BIOS. Profiles
+  `server`, `encrypted` and `plasma`. GitHub runs them on every ISO release and every Monday.
+- An [install report](https://github.com/KittyLinux/kittylinux/issues/new?template=install-report.yml)
+  form for installs on real computers.
+
+### Fixed
+
+- Installer: the network check also tries HTTPS, for networks that block ping.
+- Installer: the disk list leaves out disks that are too small, read-only, or the live USB, with
+  sizes in GiB, and frees a disk that's still in use (swap, mounts, an open LUKS volume) before
+  partitioning.
+- Installer: signed packages on the ISO install (the live system now has the KittyLinux key), the
+  install no longer waits at a `[Y/n]` question from `limine-mkinitcpio-hook`, and Limine boots the
+  installed system on its own instead of stopping at its menu.
+- `ci/build-iso.sh` works in a fresh clone.
+- `khwd` 0.2.0-3 keeps the NVIDIA kernel headers and prints its notes once.
+
 ## [2026.12.16] - 2026-12-16
 
 Phase 3: the online, signed `[kittylinux]` package repository, live since 2026-12-16. Signing key:
