@@ -20,7 +20,11 @@ Notable changes to KittyLinux. Newest first.
 - **KittyLinux packages** use [semantic versioning](https://semver.org):
   `MAJOR.MINOR.PATCH`.
 
-## [Unreleased]: b001 (Beta 1)
+## [Unreleased]
+
+## [b001] - 2026-12-29
+
+The first beta: a graphical installer, Wi-Fi without a terminal, and fixes for real computers.
 
 ### Added
 
@@ -210,7 +214,8 @@ The first ISO: a prototype (phase 1) built from plain Arch Linux packages. Teste
 - No GPG signature on the ISO yet, only a SHA-256 checksum.
 - Limine has no snapshot boot entries yet.
 
-[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-a003...HEAD
+[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-b001...HEAD
+[b001]: https://github.com/KittyLinux/kittylinux/compare/iso-a003...iso-b001
 [a003]: https://github.com/KittyLinux/kittylinux/compare/iso-a002...iso-a003
 [a002]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-a002
 [a001]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-a001

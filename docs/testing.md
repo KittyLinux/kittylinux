@@ -22,8 +22,7 @@ Use a spare computer or an empty disk, and **back up your files first**. Follow
 [send a report](https://github.com/KittyLinux/kittylinux/issues/new?template=install-report.yml).
 
 > **Using the a003 ISO?** Its installer stops with "unexpected error (line 594)" on real computers.
-> Run `sed -i 593d /usr/local/bin/startinstallbn` before `startinstallbn`. This is fixed in b001, the
-> next ISO.
+> Download [b001 or newer](https://github.com/KittyLinux/kittylinux/releases) instead.
 
 ## Tested computers
 

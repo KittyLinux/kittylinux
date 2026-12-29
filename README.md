@@ -20,8 +20,7 @@ KittyLinux needs testers with real computers: laptops, desktops, AMD, Intel, NVI
 - **Full test:** install it on a spare computer. Back up your files first.
 
 Then **[send a report](https://github.com/KittyLinux/kittylinux/issues/new?template=install-report.yml)**, even if it failed.
-[How to test, and which computers are tested](docs/testing.md). The a003 installer needs a
-[small fix](docs/testing.md#full-test-install-it) on real computers; the next ISO, b001, has it built in.
+[How to test, and which computers are tested](docs/testing.md).
 
 ## What it is
 
