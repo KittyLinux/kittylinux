@@ -31,6 +31,9 @@ Notable changes to KittyLinux. Newest first.
 
 ### Fixed
 
+- The guided install stopped with "unexpected error (line 594)" before the summary on every real
+  computer (virtual machines weren't affected). The 2026.12.17 ISO has this bug: run
+  `sed -i 593d /usr/local/bin/startinstallbn` before `startinstallbn`.
 - `kitty-suite -creator` recognises `linux-kitty-headers` when it checks for kernel headers.
 
 ## [2026.12.17] - 2026-12-17

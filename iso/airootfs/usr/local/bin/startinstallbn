@@ -578,6 +578,9 @@ step_summary() {
         manual) disk_line="Format $ROOT_PART as KittyLinux root${EFI_PART:+, EFI $EFI_PART (format: ${FORMAT_EFI:-no})}" ;;
     esac
     [[ $ENCRYPT == yes ]] && encrypt_line="Yes (LUKS2)" || encrypt_line="No"
+    # an "if", not "&&" inside the text: a failed test there would end the installer on real hardware
+    local virt_note=""
+    if [[ $VIRT != none ]]; then virt_note=", virtual machine: $VIRT (guest tools added)"; fi
     local text
     text="Please check everything:\n\n\
 Disk:        $disk_line\n\
@@ -590,7 +593,7 @@ Language:    $LOCALE, keyboard $KEYMAP\n\
 Kernel:      $KERNEL\n\
 Bootloader:  $BOOTLOADER ($( ((UEFI)) && echo UEFI || echo BIOS ))\n\
 Desktop:     $DESKTOP\n\
-CPU level:   $CPU_LEVEL$( [[ $VIRT != none ]] && echo ", virtual machine: $VIRT (guest tools added)")\n\n\
+CPU level:   $CPU_LEVEL$virt_note\n\n\
 Install KittyLinux now?"
     if (( AUTO )); then
         printf '%b\n' "$text" >>"$LOG"
