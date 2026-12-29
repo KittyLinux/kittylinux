@@ -51,7 +51,7 @@ sudo kitty-repair [--check] [--yes]
 ```
 
 For KittyLinux installs that can't update any more, or that came from an old ISO. It works on every
-release since the first one (2026.12.15). It finds out which release you have, checks the points below,
+release since the first one (a001, 2026.12.15). It finds out which release you have, checks the points below,
 repairs what is wrong and then updates everything:
 
 - the clock (a wrong clock makes every signature look invalid)

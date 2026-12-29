@@ -7,7 +7,7 @@ Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 Open an [issue](https://github.com/KittyLinux/kittylinux/issues) with:
 
-- the ISO date (for example `2026.12.15`), and whether it's a real computer or a VM (which one)
+- the KittyLinux version (for example `b001`; `kitty-update` shows it), and whether it's a real computer or a VM (which one)
 - what you did, what you expected, and what happened instead
 - for installer problems: the log at `/tmp/startinstallbn.log` (the failure screen can save it to a USB stick)
 - for hardware problems: the output of `kitty-hwd --list` and `fastfetch`

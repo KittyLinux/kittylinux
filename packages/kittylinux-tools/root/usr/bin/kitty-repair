@@ -57,17 +57,24 @@ EOF
 installed() { pacman -Qq "$1" &>/dev/null; }
 conf_section() { awk -v s="[$1]" '$0 == s { on = 1; next } /^\[/ { on = 0 } on' /etc/pacman.conf; }
 
-# The release: written by the installer (from 2026.12.29 on), or worked out from what is installed
+# The version (b001) from os-release, or worked out from what is installed on releases without one
 release_name() {
-    if [[ -s /etc/kittylinux/release ]]; then
-        head -n1 /etc/kittylinux/release
+    local v
+    v=$(. /etc/os-release 2>/dev/null; echo "${VERSION_ID:-}")
+    if [[ $v =~ ^[abr][0-9]{3}$ ]]; then
+        echo "$v"
     elif ! installed kittylinux-branding; then
-        echo "2026.12.15 (the first release, without packages)"
+        echo "a001 (2026.12.15, the first release, without packages)"
     elif ! installed kittylinux-keyring; then
-        echo "2026.12.16 (before the signed repository)"
+        echo "a002 (2026.12.16, before the signed repository)"
     else
-        echo "2026.12.16 or newer"
+        echo "a002 or a003 (2026.12.16 or 2026.12.17)"
     fi
+}
+# Which ISO it was installed from: written by the installer since b001
+installed_from() {
+    sed -n '1s/^\[\([0-9-]*\).*/\1/p' /var/log/pacman.log 2>/dev/null | tr -d '\n' || true
+    if [[ -s /etc/kittylinux/release ]]; then printf ', from the %s ISO' "$(head -n1 /etc/kittylinux/release)"; fi
 }
 
 # --- Checks: each returns 0 when fine -----------------------------------------------------------
@@ -212,7 +219,7 @@ main() {
 
     step "Checking this computer"
     echo "  Release:   KittyLinux $(release_name)"
-    echo "  Installed: $(sed -n '1s/^\[\([0-9-]*\).*/\1/p' /var/log/pacman.log 2>/dev/null || true)"
+    echo "  Installed: $(installed_from)"
     echo "  Kernel:    $(uname -r)"
     echo
 
@@ -327,7 +334,7 @@ main() {
     (( left )) && die "not everything could be repaired. Please report it with the text above: https://github.com/KittyLinux/kittylinux/issues"
     echo
     pacman -Q "${OWN[@]}" | sed 's/^/  /'
-    printf '\n%sKittyLinux is repaired and up to date.%s Restart the computer now.\n' "$GREEN" "$RESET"
+    printf '\n%sKittyLinux is now %s, repaired and up to date.%s Restart the computer now.\n' "$GREEN" "$(release_name)" "$RESET"
     echo "From now on, update with: kitty-update"
 }
 

@@ -4,17 +4,28 @@ Notable changes to KittyLinux. Newest first.
 
 ## Versions
 
-- **ISOs** are named by build date, `YYYY.MM.DD` (for example `2026.12.15`). Each one is a release
-  with the git tag `iso-YYYY.MM.DD`, pointing at the exact code it was built from.
-- **The installed system** is rolling: `kitty-update` keeps it current, so there's no "upgrade to
-  the next version".
+- **KittyLinux** has a letter and three digits:
+
+  | Version | Meaning |
+  |---|---|
+  | `a001`, `a002`, ... | **Alpha**: early test versions |
+  | `b001`, `b002`, ... | **Beta**: works, still being tested |
+  | `r001`, `r002`, ... | **Release**: ready for everyone |
+
+  See yours with `kitty-update`, `fastfetch` or `cat /etc/os-release`. Set it with `ci/set-version.sh`.
+- **ISOs** are named after the version (`kittylinux-b001-x86_64.iso`), with the git tag `iso-b001` pointing
+  at the exact code it was built from. The first three were named by date: 2026.12.15 is `a001`,
+  2026.12.16 is `a002` and 2026.12.17 is `a003`.
+- **The installed system** is rolling: `kitty-update` brings it to the newest version, without a new ISO.
 - **KittyLinux packages** use [semantic versioning](https://semver.org):
   `MAJOR.MINOR.PATCH`.
 
-## [Unreleased]
+## [Unreleased]: b001 (Beta 1)
 
 ### Added
 
+- Version names: `a001` (alpha), `b001` (beta), `r001` (release). `kitty-update`, `kitty-repair`,
+  `fastfetch` and the Welcome app show yours.
 - **Graphical installer** (Calamares). The ISO's boot menu starts a live Xfce or Plasma desktop with
   *Install KittyLinux* on it. The text installer, `startinstallbn`, is still there.
 - Every desktop has buttons for volume, brightness (laptops), battery and network, and working volume,

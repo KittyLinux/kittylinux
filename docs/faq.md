@@ -25,7 +25,8 @@ fixes are still easiest in a terminal, and the docs show the commands.
 
 ## How do I update?
 
-Run `kitty-update` about once a week. See [After installing](after-install.md#update-the-system).
+Run `kitty-update` about once a week. It also shows your KittyLinux version: `a001` is an alpha, `b001` a
+beta and `r001` a release. See [After installing](after-install.md#update-the-system).
 
 ## Why don't KittyLinux's own packages update?
 

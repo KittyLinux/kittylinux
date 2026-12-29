@@ -67,8 +67,14 @@ This:
    `kittylinux-branding` and the installer can install the rest from `/opt/kittylinux/repo`,
 3. runs `mkarchiso`, which downloads the live system's packages and builds the image.
 
-It takes 10 to 30 minutes. The ISO lands in `out/`, named after today's date, like
-`out/kittylinux-2026.12.16-x86_64.iso`. Building again on the same day replaces it.
+It takes 10 to 30 minutes. The ISO lands in `out/`, named after the version, like
+`out/kittylinux-b001-x86_64.iso`. Building the same version again replaces it.
+
+To raise the version before a new release (`a` is alpha, `b` beta, `r` release):
+
+```
+./ci/set-version.sh b002
+```
 
 The build uses `work/` and `work-profile/` in the source folder (not `/tmp`, which is in memory on Arch)
 and deletes them when it's done.

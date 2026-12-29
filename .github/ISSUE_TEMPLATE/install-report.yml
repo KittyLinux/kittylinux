@@ -25,8 +25,8 @@ body:
     id: iso
     attributes:
       label: ISO version
-      description: The date in the ISO file name, like 2026.12.15
-      placeholder: "2026.12.15"
+      description: The version in the ISO file name, like b001 (older ISOs have a date, like 2026.12.17)
+      placeholder: "b001"
     validations:
       required: true
   - type: input

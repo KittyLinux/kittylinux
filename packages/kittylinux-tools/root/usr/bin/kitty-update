@@ -46,6 +46,9 @@ update_failed() {
     exit 1
 }
 
+# The KittyLinux version, like b001. Installs from before the version names don't have one.
+os_version() { ( . /etc/os-release 2>/dev/null; echo "${VERSION_ID:-older}" ); }
+
 own_packages() { pacman -Q 2>/dev/null | grep -E '^(kittylinux-|khwd |linux-kitty |limine-)' || true; }
 
 # Packages that newer KittyLinux installs have for the desktops on this computer (the installer's
@@ -75,8 +78,9 @@ main() {
 
     local running_kernel snapshot="skipped" pkg_tool flatpak_result="skipped"
     running_kernel=$(uname -r)
-    local own_before own_changes extras=() extras_result="nothing to add"
+    local own_before own_changes os_before os_now extras=() extras_result="nothing to add"
     own_before=$(own_packages)
+    os_before=$(os_version)
 
     # 0. News
     step "Checking the news"
@@ -166,11 +170,15 @@ main() {
     echo "  Packages:  updated with $pkg_tool"
     echo "  Additions: $extras_result"
     echo "  Flatpaks:  $flatpak_result"
-    if [[ -n $own_changes ]]; then
-        echo "  New KittyLinux versions:"
-        echo "$own_changes"
+    os_now=$(os_version)
+    if [[ $os_now != "$os_before" ]]; then
+        printf '  KittyLinux: %s%s -> %s%s\n' "$MAGENTA" "$os_before" "$os_now" "$RESET"
     else
-        echo "  KittyLinux itself was already the newest version."
+        echo "  KittyLinux: $os_now"
+    fi
+    if [[ -n $own_changes ]]; then
+        echo "  Updated KittyLinux packages:"
+        echo "$own_changes"
     fi
     if [[ ! -d /usr/lib/modules/$running_kernel ]]; then
         printf '  %sReboot needed:%s the kernel was updated (running %s).\n' "$CYAN" "$RESET" "$running_kernel"

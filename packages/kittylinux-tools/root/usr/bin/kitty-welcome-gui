@@ -25,6 +25,18 @@ DONE_FILE = os.path.join(CONFIG_DIR, "welcome-done")
 ALWAYS_FILE = os.path.join(CONFIG_DIR, "welcome-always")
 REPO = "https://github.com/KittyLinux/kittylinux"
 
+
+
+def system_version():
+    """The KittyLinux version from os-release ("b001 (Beta 1)"), and this app's own."""
+    try:
+        with open("/etc/os-release", encoding="utf-8") as f:
+            name = next(line for line in f if line.startswith("VERSION=")).split("=", 1)[1].strip().strip('"')
+        return f"KittyLinux {name}"
+    except (OSError, StopIteration):
+        return VERSION
+
+
 CSS = """
 @define-color accent_color #ff5faf;
 @define-color accent_bg_color #ff5faf;
@@ -220,7 +232,7 @@ class WelcomeWindow(Adw.ApplicationWindow):
             application_name="Welcome to KittyLinux",
             application_icon="kittylinux",
             developer_name="KittyLinux contributors",
-            version=VERSION,
+            version=system_version(),
             website=REPO,
             issue_url=f"{REPO}/issues",
             license_type=Gtk.License.GPL_3_0,

@@ -80,8 +80,11 @@ done
 # Work folder on disk, not /tmp: /tmp is RAM on Arch and the build needs several GB
 WORK=${WORK:-$PWD/work}
 rm -rf "$WORK"
-# Replace an ISO built earlier today (same file name)
-rm -f out/kittylinux-"$(date +%Y.%m.%d)"-x86_64.iso*
+# The version names the ISO (kittylinux-b001-x86_64.iso). An earlier build of the same version is replaced.
+KITTY_VERSION=$(./ci/set-version.sh)
+[[ -n $KITTY_VERSION ]] || { echo "No version in kittylinux-branding's os-release" >&2; exit 1; }
+export KITTY_VERSION
+rm -f out/kittylinux-"$KITTY_VERSION"-x86_64.iso*
 mkarchiso -v -w "$WORK" -o ./out "$PROFILE"
 rm -rf "$WORK" "$PROFILE"
 

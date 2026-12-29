@@ -419,7 +419,7 @@ def download_page(rel):
         iso = rel["iso"]
     else:
         files = f'<div class="release"><p>Get the newest ISO and its checksum from the <a href="{RELEASES}">Releases page</a>.</p></div>'
-        iso = "kittylinux-YYYY.MM.DD-x86_64.iso"
+        iso = "kittylinux-b001-x86_64.iso"
     body = f"""
 <h1>Download KittyLinux</h1>
 <p class="lead">Free, forever. One ISO for installing on any 64-bit PC, or trying in a virtual machine.</p>

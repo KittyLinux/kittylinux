@@ -84,7 +84,7 @@ Download the ISO and its `.sig` file, then:
 
 ```
 gpg --import kittylinux.asc
-gpg --verify kittylinux-2026.12.20-x86_64.iso.sig kittylinux-2026.12.20-x86_64.iso
+gpg --verify kittylinux-b001-x86_64.iso.sig kittylinux-b001-x86_64.iso
 ```
 
 It must say `Good signature from "KittyLinux Release Key"` with the fingerprint above. A warning that the

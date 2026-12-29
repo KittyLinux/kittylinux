@@ -94,8 +94,8 @@ After `sudo ./ci/build-iso.sh`:
 
 ```
 cd out
-gpg --local-user "KittyLinux Release Key" --detach-sign kittylinux-2026.12.20-x86_64.iso
-gpg --verify kittylinux-2026.12.20-x86_64.iso.sig kittylinux-2026.12.20-x86_64.iso
+gpg --local-user "KittyLinux Release Key" --detach-sign kittylinux-b001-x86_64.iso
+gpg --verify kittylinux-b001-x86_64.iso.sig kittylinux-b001-x86_64.iso
 ```
 
 Upload the `.sig` with the ISO and its `.sha256`. The website's Download page links it automatically.

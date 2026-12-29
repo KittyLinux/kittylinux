@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "ISO release to test (iso-YYYY.MM.DD), or 'latest'"
+        description: "ISO release to test (iso-b001), or 'latest'"
         default: latest
   release:
     types: [published]

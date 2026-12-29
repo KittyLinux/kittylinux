@@ -7,7 +7,8 @@ iso_name="kittylinux"
 iso_label="KITTY_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="KittyLinux <https://github.com/KittyLinux/kittylinux>"
 iso_application="KittyLinux Live/Install"
-iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
+# The KittyLinux version (b001), given by ci/build-iso.sh; the date when mkarchiso is run by hand
+iso_version="${KITTY_VERSION:-$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)}"
 install_dir="kitty"
 buildmodes=('iso')
 bootmodes=('bios.syslinux'
