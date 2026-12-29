@@ -158,7 +158,7 @@ Say **Yes** to lock KittyLinux with a passphrase (LUKS2). You'll type it each ti
 Only asked in UEFI mode. In BIOS mode, KittyLinux always uses GRUB.
 
 - **Limine (recommended):** fast, with the KittyLinux wallpaper. Its **Snapshots** submenu lets you
-  start an older snapshot. Adds a Windows entry when it finds Windows on the same EFI partition. With
+  [go back to an older snapshot](restore.md). Adds a Windows entry when it finds Windows on the same EFI partition. With
   *Erase disk*, Limine gets a 4 GiB EFI partition, so there's room for the snapshots' kernels.
 - **systemd-boot:** simple and minimal.
 - **GRUB:** finds other systems on any disk, and can start older snapshots from its menu.

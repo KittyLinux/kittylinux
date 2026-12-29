@@ -40,7 +40,7 @@ sudo snapper list
 ```
 
 With Limine and GRUB, the boot menu has a **Snapshots** submenu that updates by itself
-(`limine-snapper-sync` or `grub-btrfs`). [Troubleshooting](troubleshooting.md#undo-a-bad-update)
+(`limine-snapper-sync` or `grub-btrfs`). [Undo a bad update](restore.md)
 explains how to go back to one.
 
 ## Memory and swap

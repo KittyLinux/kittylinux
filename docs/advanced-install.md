@@ -296,7 +296,7 @@ pacstrap -K /mnt \
   kittylinux-mirrorlist kittylinux-keyring \
   limine efibootmgr btrfs-assistant limine-mkinitcpio-hook limine-snapper-sync \
   plasma-desktop plasma-nm kwallet-pam kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm \
-  pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber \
+  pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber sof-firmware \
   firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us \
   python-gobject gtk4 libadwaita
 ```

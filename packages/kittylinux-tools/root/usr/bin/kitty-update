@@ -56,6 +56,7 @@ own_packages() { pacman -Q 2>/dev/null | grep -E '^(kittylinux-|khwd |linux-kitt
 EXTRAS_DONE=/var/lib/kittylinux/extras
 missing_extras() {
     local want=(wireless-regdb linux-firmware-marvell) name   # Wi-Fi: 5 GHz rules, and Marvell cards
+    pacman -Qq pipewire &>/dev/null && want+=(sof-firmware)   # sound on many newer laptops
     pacman -Qq plasma-desktop &>/dev/null && want+=(plasma-nm plasma-pa powerdevil kscreen)
     pacman -Qq xfce4-panel &>/dev/null && want+=(xfce4-pulseaudio-plugin xfce4-power-manager pavucontrol network-manager-applet)
     pacman -Qq hyprland &>/dev/null || pacman -Qq sway &>/dev/null || pacman -Qq i3-wm &>/dev/null &&

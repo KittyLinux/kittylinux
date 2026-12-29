@@ -25,7 +25,8 @@ install it, use it, fix it and build it.
 
 ## When something goes wrong
 
-- [Troubleshooting](troubleshooting.md): boot problems, undoing a bad update, drivers, Wi-Fi, logs.
+- [Undo a bad update](restore.md): go back to a snapshot, from the boot menu or the live USB.
+- [Troubleshooting](troubleshooting.md): boot problems, drivers, Wi-Fi, logs.
 - [FAQ](faq.md): short answers to common questions.
 
 ## For contributors

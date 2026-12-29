@@ -31,7 +31,7 @@ It does this, in order:
 1. **Checks the news** from KittyLinux and Arch. If an update needs you to do something by hand, it
    stops and tells you, instead of breaking your system.
 2. **Takes a snapshot** of the system, so you can go back if something goes wrong
-   (see [Troubleshooting](troubleshooting.md#undo-a-bad-update)).
+   (see [Undo a bad update](restore.md)).
 3. **Updates the packages**, with `paru` (also AUR packages) if you have it, otherwise with `pacman`,
    and adds what newer KittyLinux installs come with.
 4. **Updates Flatpak apps.**

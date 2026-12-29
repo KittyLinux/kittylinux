@@ -74,7 +74,7 @@ Here you decide what your system is. Read each group and pick:
 | Firewall | `ufw` | Chapter 9 |
 | Bootloader | `limine efibootmgr` | Or just `efibootmgr` for systemd-boot (which comes with `base`). Chapter 10. |
 | Shell | `fish` | KittyLinux's default user shell |
-| Sound | `pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber` | With any desktop. Listing `-pulse` and `-jack` stops pacman from picking `jack2`, which conflicts later. |
+| Sound | `pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber sof-firmware` | With any desktop. Many newer laptops have no sound without `sof-firmware`. Listing `-pulse` and `-jack` stops pacman from picking `jack2`, which conflicts later. |
 | A desktop | see below | Or none, for a text-only system |
 
 Desktops:

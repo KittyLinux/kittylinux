@@ -44,6 +44,7 @@ Notable changes to KittyLinux. Newest first.
 - `tests/vm-install.py --real-hardware`: a VM that looks like a real computer (no virtual machine
   detected, NVMe disk, the ISO on a big USB drive). `--cpu` picks an older processor.
 - [The KittyLinux kernel](docs/kernel.md) page on the website.
+- [Undo a bad update](docs/restore.md): how to go back to a snapshot from the boot menu or the live USB.
 - A weekly **Kernel check** (`ci/check-kernel.sh`) that opens an issue when kernel.org has a newer
   Linux for `linux-kitty`.
 
@@ -68,6 +69,9 @@ Notable changes to KittyLinux. Newest first.
 
 - Installed systems had no Wi-Fi rules per country (`wireless-regdb`), which can hide 5 GHz networks, and no
   firmware for Marvell Wi-Fi cards. `kitty-update` adds both to older installs.
+- Many newer laptops had no sound after installing: `sof-firmware` was missing. `kitty-update` adds it to
+  older installs.
+- The command in the docs for deleting the old system after going back to a snapshot didn't work.
 - Wi-Fi passwords typed in the live Plasma desktop could be missing in the new system.
 - The first update could fail with `signature from "KittyLinux Release Key" is invalid` when the ISO was newer
   than the online repository. On older installs, running the update again helps.

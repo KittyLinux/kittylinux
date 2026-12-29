@@ -78,7 +78,7 @@ sudo mkinitcpio -P
 sudo reboot
 ```
 
-If it still fails, [undo the update](#undo-a-bad-update).
+If it still fails, [undo the update](restore.md).
 
 ### "Waiting for root device" or "emergency mode"
 
@@ -102,62 +102,8 @@ To only look, without changing anything, add `--check`. See [`kitty-repair`](too
 
 ## Undo a bad update
 
-`kitty-update` takes a snapshot before every update. You have three ways back.
-
-### Undo one package
-
-The old versions of your packages are still in the package cache. Install the older one again:
-
-```
-ls /var/cache/pacman/pkg/ | grep mesa
-sudo pacman -U /var/cache/pacman/pkg/mesa-1:25.3.1-1-x86_64.pkg.tar.zst
-```
-
-### From the boot menu (Limine or GRUB)
-
-With Limine or GRUB, the boot menu has a **Snapshots** submenu. Pick the snapshot from before the
-update. With GRUB it starts read-only; with Limine, changes are kept in memory and gone after a
-restart. Either way: check that everything works, then make it permanent with the steps below.
-
-### Roll the whole system back
-
-This puts the system (`/`) back as it was in a snapshot. Your home folder, logs and the package cache
-aren't changed.
-
-1. Find the snapshot number. In the running system: `sudo snapper list`. From the live USB, after the
-   mount step below: `ls /mnt/top/@snapshots/` and `cat /mnt/top/@snapshots/<N>/info.xml`.
-2. Start the **live USB**.
-3. Mount the whole Btrfs partition. Replace the partition name. With encryption, first run
-   `cryptsetup open /dev/nvme0n1p2 cryptroot` and use `/dev/mapper/cryptroot`.
-
-```
-mkdir -p /mnt/top
-mount -o subvolid=5 /dev/nvme0n1p2 /mnt/top
-```
-
-4. Keep the broken system aside and make a new `@` from the snapshot (replace `12` with your number):
-
-```
-mv /mnt/top/@ /mnt/top/@broken
-btrfs subvolume snapshot /mnt/top/@snapshots/12/snapshot /mnt/top/@
-sed -i 's/subvolid=[0-9]*,//; s/,subvolid=[0-9]*//' /mnt/top/@/etc/fstab
-umount /mnt/top
-reboot
-```
-
-The `sed` line makes sure `/etc/fstab` mounts subvolumes by name. The new `@` has a new ID number,
-and systems installed from the first ISO (2026.12.15) still have the old number in `/etc/fstab`.
-
-When everything works again, delete the old system to free the space:
-
-```
-sudo mount -o subvolid=5 /dev/nvme0n1p2 /mnt
-sudo btrfs subvolume delete /mnt/@broken
-sudo umount /mnt
-```
-
-The kernel files live on the EFI partition, not in the snapshot. If the update changed the kernel,
-run `sudo pacman -S linux-kitty` (your kernel) after rolling back, so the kernel matches its modules.
+`kitty-update` takes a snapshot before every update, so you can go back. With the Limine boot menu that takes
+about two minutes: see [Undo a bad update](restore.md), also for GRUB, systemd-boot and single packages.
 
 ## Repair from the live USB
 
