@@ -149,6 +149,11 @@ gpg --verify kittylinux-*.iso.sig kittylinux-*.iso
 - **Code, testing and docs:** see [CONTRIBUTING.md](CONTRIBUTING.md) and the
   [code of conduct](CODE_OF_CONDUCT.md). Changes are listed in the [changelog](CHANGELOG.md).
 
+## Made with AI
+
+KittyLinux is made with a lot of help from AI: code, docs and website. Releases are tested in virtual machines, and
+testing on real computers has started. Found a mistake? Please [report it](https://github.com/KittyLinux/kittylinux/issues).
+
 ## License
 
 KittyLinux's own code (scripts, configs, PKGBUILDs, CI) is licensed under
