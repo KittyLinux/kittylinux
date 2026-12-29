@@ -613,7 +613,7 @@ git clone <kittylinux repo> && cd kittylinux
    ```
 4. **Write to USB**:
    ```bash
-   sudo dd if=./out/kittylinux-YYYY.MM.DD-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+   sudo dd if=./out/kittylinux-b001-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
    ```
 5. Clean up between builds: `sudo rm -rf /tmp/archiso-tmp`.
 
@@ -648,9 +648,9 @@ git clone <kittylinux repo> && cd kittylinux
 
 ### 11.3 Releases
 - Every ISO ships with:
-  - `kittylinux-YYYY.MM.DD-x86_64.iso.sha256`
-  - `kittylinux-YYYY.MM.DD-x86_64.iso.sig` (GPG signature with the release key)
-  - A git tag `iso-YYYY.MM.DD` pointing at the exact source it was built from
+  - `kittylinux-b001-x86_64.iso.sha256`
+  - `kittylinux-b001-x86_64.iso.sig` (GPG signature with the release key)
+  - A git tag `iso-b001` pointing at the exact source it was built from
 - The release key's fingerprint is published on the website, in the README and in `kittylinux-keyring`.
 - How to verify (in the README and on the download page):
   ```bash
@@ -705,7 +705,7 @@ The project lives under the GitHub organization `KittyLinux` (moved from the per
 |---|---|---|
 | Source code | Organization `KittyLinux`, repo `kittylinux` | `https://github.com/KittyLinux/kittylinux` |
 | Website, wiki, news feed | GitHub Pages (from the main repo) | `https://kittylinux.github.io/kittylinux` |
-| **ISOs (main download)** | Releases, one release per ISO, tag `iso-YYYY.MM.DD` | `https://github.com/KittyLinux/kittylinux/releases/latest` |
+| **ISOs (main download)** | Releases, one release per ISO, tag `iso-b001` | `https://github.com/KittyLinux/kittylinux/releases/latest` |
 | **Package repo** | Separate repo `KittyLinux/kittylinux-repo`, one rolling release per pacman repo (tags `kittylinux`, `kittylinux-v3`, `kittylinux-core-v3`, …) | `https://github.com/KittyLinux/kittylinux-repo/releases/download/$repo` |
 | Source tarballs (GPL) | Repo `KittyLinux/kittylinux-repo`, one release per month, tag `sources-YYYY.MM` | `https://github.com/KittyLinux/kittylinux-repo/releases` |
 | Bug tracker, forum | Issues + Discussions | in the main repo |

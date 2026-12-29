@@ -14,7 +14,7 @@ Notable changes to KittyLinux. Newest first.
 
   See yours with `kitty-update`, `fastfetch` or `cat /etc/os-release`. Set it with `ci/set-version.sh`.
 - **ISOs** are named after the version (`kittylinux-b001-x86_64.iso`), with the git tag `iso-b001` pointing
-  at the exact code it was built from. The first three were named by date: 2026.12.15 is `a001`,
+  at the exact code it was built from. The first three were first named by date: 2026.12.15 is `a001`,
   2026.12.16 is `a002` and 2026.12.17 is `a003`.
 - **The installed system** is rolling: `kitty-update` brings it to the newest version, without a new ISO.
 - **KittyLinux packages** use [semantic versioning](https://semver.org):
@@ -81,7 +81,7 @@ Notable changes to KittyLinux. Newest first.
 - Wrong clocks (empty clock battery): the installer waits for internet time before downloading.
 - `kitty-suite -creator` recognises `linux-kitty-headers` when it checks for kernel headers.
 
-## [2026.12.17] - 2026-12-17
+## [a003] - 2026-12-17
 
 Phase 4 starts: KittyLinux's own kernel, snapshot boot entries for Limine, and the advanced and
 extreme installs by hand.
@@ -122,7 +122,7 @@ extreme installs by hand.
 - `ci/build-iso.sh` works in a fresh clone.
 - `khwd` 0.2.0-3 keeps the NVIDIA kernel headers and prints its notes once.
 
-## [2026.12.16] - 2026-12-16
+## [a002] - 2026-12-16
 
 Phase 3: the online, signed `[kittylinux]` package repository, live since 2026-12-16. Signing key:
 KittyLinux Release Key, `672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5`.
@@ -172,7 +172,7 @@ Phase 2: KittyLinux's own packages.
 - The ISO build stopped with "exists in filesystem" (images left in `iso/airootfs`). `build-iso.sh`
   now checks for such clashes first.
 
-## [2026.12.15] - 2026-12-15
+## [a001] - 2026-12-15
 
 The first ISO: a prototype (phase 1) built from plain Arch Linux packages. Tested in VirtualBox.
 
@@ -196,7 +196,7 @@ The first ISO: a prototype (phase 1) built from plain Arch Linux packages. Teste
 - No GPG signature on the ISO yet, only a SHA-256 checksum.
 - Limine has no snapshot boot entries yet.
 
-[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-2026.12.17...HEAD
-[2026.12.17]: https://github.com/KittyLinux/kittylinux/compare/iso-2026.12.16...iso-2026.12.17
-[2026.12.16]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-2026.12.16
-[2026.12.15]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-2026.12.15
+[Unreleased]: https://github.com/KittyLinux/kittylinux/compare/iso-a003...HEAD
+[a003]: https://github.com/KittyLinux/kittylinux/compare/iso-a002...iso-a003
+[a002]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-a002
+[a001]: https://github.com/KittyLinux/kittylinux/releases/tag/iso-a001

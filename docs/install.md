@@ -26,12 +26,12 @@ those two places.
 Check that the download isn't damaged. Put both files in the same folder and run:
 
 ```
-sha256sum -c kittylinux-2026.12.15-x86_64.iso.sha256
+sha256sum -c kittylinux-a003-x86_64.iso.sha256
 ```
 
-(Use the date of the ISO you downloaded.) It must print `OK`. If it doesn't, download the ISO again.
+(Use the name of the ISO you downloaded.) It must print `OK`. If it doesn't, download the ISO again.
 
-On Windows, in PowerShell, run `Get-FileHash kittylinux-2026.12.15-x86_64.iso` and compare the result
+On Windows, in PowerShell, run `Get-FileHash kittylinux-a003-x86_64.iso` and compare the result
 with the text in the `.sha256` file.
 
 ## 2. Make a USB stick
@@ -47,7 +47,7 @@ Pick one:
   your stick, and be completely sure: `dd` erases whatever disk you name, without asking.
 
 ```
-sudo dd if=kittylinux-2026.12.15-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=kittylinux-a003-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 ## Or: try it in a virtual machine
