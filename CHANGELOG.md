@@ -27,6 +27,7 @@ Notable changes to KittyLinux. Newest first.
   KittyLinux signing key, the online `[kittylinux]` repository, a 4 GiB EFI partition and Limine
   with snapshot entries.
 - The live ISO starts `linux-kitty` too, instead of Arch's `linux`.
+- `linux-kitty` 7.3.11, with BORE 7.0.6 (was 7.3.9 with BORE 7.0.2).
 
 ### Fixed
 

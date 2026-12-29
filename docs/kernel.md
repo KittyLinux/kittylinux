@@ -1,6 +1,6 @@
 # The KittyLinux kernel (linux-kitty)
 
-`linux-kitty` is KittyLinux's own kernel. `uname -r` shows it like `7.3.9-1-kitty`.
+`linux-kitty` is KittyLinux's own kernel. `uname -r` shows it like `7.3.11-1-kitty`.
 
 ## What's in it
 
