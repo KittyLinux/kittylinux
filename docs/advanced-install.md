@@ -287,7 +287,7 @@ This is the installer's package list for the main path. It downloads about 2 to 
 
 ```
 pacstrap -K /mnt \
-  base linux-firmware linux-kitty linux-kitty-headers amd-ucode \
+  base linux-firmware linux-firmware-marvell wireless-regdb linux-kitty linux-kitty-headers amd-ucode \
   btrfs-progs dosfstools ntfs-3g networkmanager sudo nano neovim man-db \
   pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
   fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils \
@@ -295,7 +295,7 @@ pacstrap -K /mnt \
   kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools \
   kittylinux-mirrorlist kittylinux-keyring \
   limine efibootmgr btrfs-assistant limine-mkinitcpio-hook limine-snapper-sync \
-  plasma-desktop kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm \
+  plasma-desktop plasma-nm kwallet-pam kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm \
   pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber \
   firefox kittylinux-firefox-defaults libreoffice-fresh hunspell-en_us \
   python-gobject gtk4 libadwaita

@@ -197,6 +197,7 @@ online() {
 # iwd removes the Wi-Fi device when it stops: make it again, so NetworkManager can use it
 restore_wifi_devices() {
     local phy n=0
+    sleep 1   # the kernel removes it a moment after iwd has stopped
     for phy in /sys/class/ieee80211/*; do
         [[ -e $phy ]] || continue
         if ! compgen -G "$phy/device/net/*" >/dev/null; then
@@ -211,9 +212,9 @@ check_network() {
         (( AUTO )) && die "no internet connection"
         local choice=""
         ask choice --title "No internet" --menu \
-            "KittyLinux needs the internet to install.\nEthernet connects automatically. For Wi-Fi, pick a tool:" 14 64 4 \
-            iwctl  "Connect to Wi-Fi with iwctl" \
-            nmtui  "Use NetworkManager (nmtui)" \
+            "KittyLinux needs the internet to install.\nEthernet connects automatically. For Wi-Fi, pick the first one:" 14 64 4 \
+            wifi   "Choose your Wi-Fi network from a list" \
+            iwctl  "Type commands instead (iwctl)" \
             retry  "Check again" \
             shell  "Open a shell (type exit to come back)"
         case $choice in
@@ -222,11 +223,13 @@ check_network() {
                 echo "Type: station wlan0 scan, station wlan0 get-networks, station wlan0 connect \"NAME\", then exit"
                 iwctl || true
                 ;;
-            nmtui)
-                systemctl stop iwd systemd-networkd 2>/dev/null || true
+            wifi)
+                systemctl stop iwd systemd-networkd.socket systemd-networkd 2>/dev/null || true
                 restore_wifi_devices
                 systemctl start NetworkManager || true
-                nmtui || true
+                nmcli radio wifi on 2>/dev/null || true
+                nm-online -q -t 5 || true   # time to find the networks
+                nmtui-connect || true
                 ;;
             shell) clear; bash || true ;;
         esac
@@ -610,7 +613,7 @@ step_software() {
 
 desktop_packages() {
     case $DESKTOP in
-        plasma)     echo plasma-desktop plasma-nm plasma-pa powerdevil kscreen kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm ;;
+        plasma)     echo plasma-desktop plasma-nm kwallet-pam plasma-pa powerdevil kscreen kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm ;;
         gnome)      echo gnome-shell gnome-control-center nautilus kitty gdm zenity xdg-desktop-portal-gnome gnome-software ;;
         xfce)       echo xfce4 xfce4-goodies pavucontrol kitty lightdm lightdm-gtk-greeter network-manager-applet zenity xdg-desktop-portal-gtk ;;
         hyprland)   echo hyprland kitty waybar wofi dunst dolphin xdg-desktop-portal-hyprland polkit-kde-agent zenity \
@@ -916,7 +919,7 @@ do_mirrors() {
 }
 
 base_packages() {
-    echo base linux-firmware "$KERNEL" "$KERNEL-headers" btrfs-progs dosfstools ntfs-3g networkmanager sudo \
+    echo base linux-firmware linux-firmware-marvell wireless-regdb "$KERNEL" "$KERNEL-headers" btrfs-progs dosfstools ntfs-3g networkmanager sudo \
         nano neovim man-db pacman-contrib reflector ufw fwupd sbctl flatpak zram-generator plymouth \
         fastfetch bat git base-devel ccache ananicy-cpp scx-scheds scx-tools pciutils dialog curl snapper lsb-release fish \
         "${KITTY_PACKAGES[@]}" "$KITTY_KEYRING"
@@ -1178,6 +1181,8 @@ EOF
     if compgen -G "/etc/NetworkManager/system-connections/*.nmconnection" >/dev/null; then
         install -d -m700 "$MNT/etc/NetworkManager/system-connections"
         install -m600 /etc/NetworkManager/system-connections/*.nmconnection "$MNT/etc/NetworkManager/system-connections/"
+        # Not only for the live user, and not only for "wlan0": the new system can name the card wlp3s0
+        sed -i '/^permissions=/d; /^interface-name=wl/d' "$MNT"/etc/NetworkManager/system-connections/*.nmconnection
     fi
 
     # initramfs: systemd-based, Plymouth splash, LUKS unlock
@@ -1395,6 +1400,9 @@ EOF
 do_finish() {
     cp "$LOG" "$MNT/var/log/startinstallbn.log"
     chmod 600 "$MNT/var/log/startinstallbn.log"
+    # This package list is the ISO's own. When it's newer than the online one, pacman keeps it, checks it
+    # with the online signature and the first update fails ("signature ... is invalid")
+    rm -f "$MNT"/var/lib/pacman/sync/kittylinux.{db,files}{,.sig}
     sync
     if [[ $KEEP_MOUNTED != yes ]]; then cleanup_mounts; fi
 }

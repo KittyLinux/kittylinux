@@ -57,7 +57,7 @@ sudo pacman -U out/repo/kittylinux-tools-*.pkg.tar.zst
 ## Build the ISO
 
 ```
-sudo ./ci/build-iso.sh
+./ci/build-iso.sh
 ```
 
 This:
@@ -83,7 +83,8 @@ and deletes them when it's done.
 
 | Error | Fix |
 |---|---|
-| `Run with sudo from your normal user` | Run `sudo ./ci/build-iso.sh` from your own account, not from a root shell |
+| `Run it as your normal user` | Run `./ci/build-iso.sh` from your own account, not from a root shell |
+| `no entry in /etc/subuid` | Use `sudo ./ci/build-iso.sh`, or add your user: `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $USER` |
 | `exists in filesystem` | A file is both in `iso/airootfs` and in `kittylinux-branding`. The build now checks this first and names the files: delete them from `iso/airootfs` |
 | `target not found: ...` | A package in `iso/packages.x86_64` was renamed or removed in Arch. Remove or rename it |
 | `Name sweep failed` | A package mentions a name it shouldn't. The message names the file |

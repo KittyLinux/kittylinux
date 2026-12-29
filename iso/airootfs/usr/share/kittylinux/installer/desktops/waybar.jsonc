@@ -27,7 +27,7 @@
         "format-ethernet": "\uf796 wired",
         "format-disconnected": "\uf071 offline",
         "tooltip-format-wifi": "{essid}",
-        "on-click": "kitty nmtui"
+        "on-click": "kitty-wifi"
     },
     "battery": {
         "states": { "warning": 30, "critical": 15 },

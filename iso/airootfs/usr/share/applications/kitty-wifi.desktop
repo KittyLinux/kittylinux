@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Connect to Wi-Fi
+Comment=Choose your Wi-Fi network
+Exec=/usr/local/bin/kitty-wifi
+Icon=preferences-system-network
+Terminal=false
+Categories=Settings;Network;
+Keywords=wifi;wireless;internet;network;

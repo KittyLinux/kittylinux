@@ -10,15 +10,16 @@ and the output of the commands in [Collecting information](#collecting-informati
 ### "No internet"
 
 - **Ethernet:** check the cable. The live system connects by itself.
-- **Wi-Fi:** pick **iwctl** or **nmtui** in the installer's menu. In `iwctl`, `device list` shows the
-  name of your Wi-Fi card; it isn't always `wlan0`.
+- **Wi-Fi, live desktop:** open **Connect to Wi-Fi** on the desktop. It says so when the password is wrong,
+  Wi-Fi is switched off, or the card has no driver.
+- **Wi-Fi, text mode:** pick **wifi** in the installer's menu, then your network.
 - **Wi-Fi card not listed at all:** some cards need firmware or drivers the live system doesn't have.
   Use a cable or a USB Wi-Fi adapter or phone tethering for the install.
 
 ### "This ISO is missing the KittyLinux package ..."
 
 The ISO was built without KittyLinux's packages, for example with `mkarchiso` directly. Build it with
-`sudo ./ci/build-iso.sh` (see [Building KittyLinux](building.md)), or download an official ISO.
+`./ci/build-iso.sh` (see [Building KittyLinux](building.md)), or download an official ISO.
 
 ### "Install alongside" isn't offered or refuses
 

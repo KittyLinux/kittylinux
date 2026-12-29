@@ -3,7 +3,7 @@
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=kittylinux-tools
 pkgver=0.2.0
-pkgrel=6
+pkgrel=7
 pkgdesc="KittyLinux tools: kitty-update, kitty-news, kitty-suite and the Welcome app"
 arch=('any')
 url='https://github.com/KittyLinux/kittylinux'
@@ -19,6 +19,7 @@ optdepends=(
     'python-gobject: graphical Welcome app'
     'gtk4: graphical Welcome app'
     'libadwaita: graphical Welcome app'
+    'gtk3: Wi-Fi window (kitty-wifi, with python-gobject and networkmanager)'
     'zenity: simple Welcome window when GTK 4 is missing'
     'snapper: snapshot before each update'
     'flatpak: Flatpak updates and apps'

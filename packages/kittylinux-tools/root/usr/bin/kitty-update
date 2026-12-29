@@ -55,12 +55,11 @@ own_packages() { pacman -Q 2>/dev/null | grep -E '^(kittylinux-|khwd |linux-kitt
 # desktop_packages). Each one is added once: if you remove it, it stays removed.
 EXTRAS_DONE=/var/lib/kittylinux/extras
 missing_extras() {
-    local want=() name
+    local want=(wireless-regdb linux-firmware-marvell) name   # Wi-Fi: 5 GHz rules, and Marvell cards
     pacman -Qq plasma-desktop &>/dev/null && want+=(plasma-nm plasma-pa powerdevil kscreen)
     pacman -Qq xfce4-panel &>/dev/null && want+=(xfce4-pulseaudio-plugin xfce4-power-manager pavucontrol network-manager-applet)
     pacman -Qq hyprland &>/dev/null || pacman -Qq sway &>/dev/null || pacman -Qq i3-wm &>/dev/null &&
         want+=(noto-fonts libpulse pavucontrol brightnessctl playerctl network-manager-applet)
-    (( ${#want[@]} )) || return 0
     while read -r name; do
         pacman -Qq "$name" &>/dev/null || grep -qxF "$name" "$EXTRAS_DONE" 2>/dev/null || echo "$name"
     done < <(printf '%s\n' "${want[@]}" | sort -u)

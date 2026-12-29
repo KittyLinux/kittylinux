@@ -90,7 +90,7 @@ Without the secret, the trigger only leaves a note and publishing waits for the 
 
 ## Sign an ISO
 
-After `sudo ./ci/build-iso.sh`:
+After `./ci/build-iso.sh`:
 
 ```
 cd out

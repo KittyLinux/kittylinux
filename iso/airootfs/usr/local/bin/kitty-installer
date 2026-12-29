@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 KittyLinux contributors
 #
-# Opens the graphical installer (Calamares) as root, on the live user's screen
+# Opens the graphical installer (Calamares) as root, on the live user's screen. Without internet, the
+# Wi-Fi window comes first: the installer can't start the install offline.
 [[ $EUID -eq 0 ]] && exec calamares "$@"
+kitty-wifi --if-offline || true
 [[ -n ${DISPLAY:-} ]] && command -v xhost >/dev/null && xhost +si:localuser:root >/dev/null 2>&1
 exec sudo --preserve-env=DISPLAY,WAYLAND_DISPLAY,XAUTHORITY,XDG_RUNTIME_DIR,XDG_SESSION_TYPE,XDG_CURRENT_DESKTOP,LANG \
     calamares "$@"

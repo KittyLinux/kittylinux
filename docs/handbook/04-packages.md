@@ -60,7 +60,7 @@ Here you decide what your system is. Read each group and pick:
 |---|---|---|
 | The base system | `base` | The minimal Linux userland: shell, coreutils, systemd, pacman |
 | A kernel | `linux-kitty` + `linux-kitty-headers` | KittyLinux's own kernel (BORE scheduler, tuned for games). It's signed with the KittyLinux key, so it needs the keyring step above. Or `linux-zen`, `linux`, `linux-lts`, each with its `-headers`. Headers let drivers like NVIDIA's be built. |
-| Firmware | `linux-firmware` | Drivers for Wi-Fi, graphics and more need it |
+| Firmware | `linux-firmware`, `linux-firmware-marvell`, `wireless-regdb` | Drivers for Wi-Fi, graphics and more need it. The last one has each country's Wi-Fi rules (5 GHz) |
 | CPU microcode | `amd-ucode` or `intel-ucode` | Bug fixes for your CPU, loaded at start-up. `grep -m1 'model name' /proc/cpuinfo` says which you have. |
 | File system tools | `btrfs-progs dosfstools` | Checking and repairing Btrfs and FAT |
 | Encryption | `cryptsetup` | Only if you encrypted in chapter 2. Without it, the system can't unlock itself. |

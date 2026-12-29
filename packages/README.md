@@ -24,7 +24,7 @@ the files the package installs live under `root/`, laid out as they are installe
 ```
 
 The packages and a pacman repository (`kittylinux.db`) land in `out/repo/`, and the name sweep
-(`ci/sweep-names.sh`, spec 5.7) checks them. `sudo ./ci/build-iso.sh` runs this for you and puts the
+(`ci/sweep-names.sh`, spec 5.7) checks them. `./ci/build-iso.sh` runs this for you and puts the
 repository on the ISO, where the installer installs the packages from.
 
 Packages are built from a neutral folder with fixed settings (`ci/makepkg.conf`), so they record

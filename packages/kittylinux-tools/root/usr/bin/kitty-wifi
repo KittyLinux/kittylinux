@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+"""kitty-wifi: a window to connect to Wi-Fi, no terminal needed (GTK 3 + NetworkManager).
+
+  kitty-wifi               show the window
+  kitty-wifi --if-offline  only show it when there's no internet, and close it once there is
+                           (the ISO runs this before the graphical installer)
+
+The password is saved for the whole computer, not in one user's wallet: the installer can then copy
+the network to the new system. On the ISO this file comes from ci/build-iso.sh.
+"""
+
+import glob
+import os
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("NM", "1.0")
+from gi.repository import GLib, Gtk, NM  # noqa: E402
+
+START_WAIT = 12       # seconds a cable or a saved network gets before --if-offline shows the window
+CONNECT_WAIT = 45     # seconds before a connection attempt counts as failed
+SCAN_EVERY = 10
+SEC = getattr(NM, "80211ApSecurityFlags")
+FLAGS = getattr(NM, "80211ApFlags")
+MODE = getattr(NM, "80211Mode")
+ACTIVE, DEVICE, REASON = NM.ActiveConnectionState, NM.DeviceState, NM.DeviceStateReason
+
+
+def ssid_text(ssid):
+    return NM.utils_ssid_to_utf8(ssid.get_data()) if ssid else ""
+
+
+def security(ap):
+    """open, password, or company (a user name and password, like eduroam)."""
+    flags = ap.get_wpa_flags() | ap.get_rsn_flags()
+    if flags & (SEC.KEY_MGMT_802_1X | SEC.KEY_MGMT_EAP_SUITE_B_192):
+        # Networks that take both: the simple password is enough
+        return "password" if flags & (SEC.KEY_MGMT_PSK | SEC.KEY_MGMT_SAE) else "company"
+    if flags & (SEC.KEY_MGMT_PSK | SEC.KEY_MGMT_SAE):
+        return "password"
+    if ap.get_flags() & FLAGS.PRIVACY and not flags:
+        return "password"  # WEP, very old
+    return "open"
+
+
+def cards_without_driver():
+    """PCI Wi-Fi cards that no driver has taken, like "14e4:43a0"."""
+    found = []
+    for path in glob.glob("/sys/bus/pci/devices/*"):
+        try:
+            with open(f"{path}/class", encoding="ascii") as f:
+                wifi = f.read().startswith("0x0280")
+            if wifi and not os.path.exists(f"{path}/driver"):
+                ids = []
+                for name in ("vendor", "device"):
+                    with open(f"{path}/{name}", encoding="ascii") as f:
+                        ids.append(f.read().strip().removeprefix("0x"))
+                found.append(":".join(ids))
+        except OSError:
+            continue
+    return found
+
+
+class WifiWindow(Gtk.Window):
+    def __init__(self, client, only_offline):
+        super().__init__(title="Connect to Wi-Fi", default_width=460, default_height=540, border_width=14)
+        self.client, self.only_offline = client, only_offline
+        self.set_icon_name("network-wireless")
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.connect("destroy", lambda _w: Gtk.main_quit())
+        self.busy = None      # what we're connecting to: a dict, see attempt()
+        self.chosen = None    # name of the chosen network
+        self.shown = None     # what the list shows now, so it's only rebuilt when something changed
+        self.finished = False
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(box)
+        self.title_label = Gtk.Label(xalign=0, wrap=True)
+        self.title_label.set_markup("<span size='x-large' weight='bold'>Connect to Wi-Fi</span>")
+        box.pack_start(self.title_label, False, False, 0)
+        hint = "Click your network. An internet cable works too: just plug it in."
+        if only_offline:
+            hint = "KittyLinux needs the internet to install. " + hint
+        self.hint = Gtk.Label(label=hint, xalign=0, wrap=True)
+        box.pack_start(self.hint, False, False, 0)
+
+        scroller = Gtk.ScrolledWindow(vexpand=True, shadow_type=Gtk.ShadowType.IN)
+        self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True)
+        self.list.connect("row-selected", self.on_selected)
+        # After a click the row takes the keyboard, so the password box asks for it once the click is over
+        self.list.connect("row-activated", lambda _l, _r: self.focus_password())
+        self.placeholder = Gtk.Label(wrap=True, margin=20, justify=Gtk.Justification.CENTER)
+        self.placeholder.show()
+        self.list.set_placeholder(self.placeholder)
+        scroller.add(self.list)
+        box.pack_start(scroller, True, True, 0)
+
+        self.password_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, no_show_all=True)
+        self.password_label = Gtk.Label(xalign=0, visible=True)
+        self.password = Gtk.Entry(visibility=False, visible=True, input_purpose=Gtk.InputPurpose.PASSWORD)
+        self.password.connect("activate", lambda _e: self.on_connect())
+        self.password.connect("changed", lambda _e: self.update_buttons())
+        self.password_label.set_mnemonic_widget(self.password)
+        show = Gtk.CheckButton(label="Show the password", visible=True)
+        show.connect("toggled", lambda b: self.password.set_visibility(b.get_active()))
+        for widget in (self.password_label, self.password, show):
+            self.password_box.pack_start(widget, False, False, 0)
+        box.pack_start(self.password_box, False, False, 0)
+
+        status = Gtk.Box(spacing=8)
+        self.spinner = Gtk.Spinner(no_show_all=True)
+        self.status = Gtk.Label(xalign=0, wrap=True)
+        status.pack_start(self.spinner, False, False, 0)
+        status.pack_start(self.status, True, True, 0)
+        box.pack_start(status, False, False, 0)
+
+        buttons = Gtk.Box(spacing=8)
+        other = Gtk.Button(label="Other network…")
+        other.set_tooltip_text("Hidden networks, and company or school networks with a user name")
+        other.connect("clicked", self.on_other)
+        close = Gtk.Button(label="Continue without internet" if only_offline else "Close")
+        close.connect("clicked", lambda _b: self.destroy())
+        self.connect_button = Gtk.Button(label="Connect", sensitive=False)
+        self.connect_button.get_style_context().add_class("suggested-action")
+        self.connect_button.connect("clicked", lambda _b: self.on_connect())
+        buttons.pack_start(other, False, False, 0)
+        buttons.pack_end(self.connect_button, False, False, 0)
+        buttons.pack_end(close, False, False, 0)
+        box.pack_start(buttons, False, False, 0)
+
+        # Airplane mode, or Wi-Fi switched off by software before: switch it on
+        if not client.wireless_get_enabled():
+            client.wireless_set_enabled(True)
+        self.scan()
+        self.refresh()
+        GLib.timeout_add_seconds(SCAN_EVERY, self.scan)
+        GLib.timeout_add_seconds(1, self.refresh)
+
+    # ------------------------------------------------------------ the list
+
+    def devices(self):
+        return [d for d in self.client.get_devices() if d.get_device_type() == NM.DeviceType.WIFI]
+
+    def networks(self):
+        """{name: (device, strongest access point)}"""
+        best = {}
+        for device in self.devices():
+            for ap in device.get_access_points():
+                name = ssid_text(ap.get_ssid())
+                if name and ap.get_mode() == MODE.INFRA and (
+                        name not in best or ap.get_strength() > best[name][1].get_strength()):
+                    best[name] = (device, ap)
+        return best
+
+    def current(self):
+        """Name of the network in use now, or None."""
+        for device in self.devices():
+            ap = device.get_active_access_point()
+            if ap and device.get_state() == DEVICE.ACTIVATED:
+                return ssid_text(ap.get_ssid())
+        return None
+
+    def scan(self):
+        if not self.busy:
+            for device in self.devices():
+                # Refused when the card is still busy with a scan: the next one will do
+                device.request_scan_async(None, lambda d, result: self.finish_quietly(d.request_scan_finish, result))
+        return True
+
+    @staticmethod
+    def finish_quietly(finish, result):
+        try:
+            finish(result)
+        except GLib.Error:
+            pass
+
+    def why_empty(self):
+        if self.devices():
+            if not self.client.wireless_hardware_get_enabled():
+                return "Wi-Fi is switched off. Look for a Wi-Fi switch or an airplane key on your computer."
+            return "Looking for networks…"
+        cards = cards_without_driver()
+        found = "No Wi-Fi card was found."
+        if cards:
+            found = f"This computer's Wi-Fi card ({', '.join(cards)}) has no driver in KittyLinux yet."
+        return (f"{found}\n\nYou can still use an internet cable, a USB Wi-Fi adapter, or your phone: connect it "
+                "with its USB cable and turn on USB tethering in its settings.")
+
+    def refresh(self):
+        if self.finished:
+            return False
+        # Something else brought the internet: a cable, a phone, or the desktop's own network icon
+        if self.only_offline and not self.busy and online(self.client):
+            self.success("You're online.")
+            return False
+        networks, current = self.networks(), self.current()
+        self.placeholder.set_text(self.why_empty())
+        order = sorted(networks, key=lambda n: (n != current, -(networks[n][1].get_strength() // 20), n.lower()))
+        look = [(n, networks[n][1].get_strength() // 20, security(networks[n][1]), n == current) for n in order]
+        if look != self.shown and not self.busy:
+            self.shown = look
+            chosen = self.chosen
+            self.list.handler_block_by_func(self.on_selected)
+            for row in self.list.get_children():
+                self.list.remove(row)
+            for name, level, kind, in_use in look:
+                row = self.make_row(name, level, kind, in_use)
+                self.list.add(row)
+                if name == chosen:
+                    self.list.select_row(row)
+            self.list.show_all()
+            self.list.handler_unblock_by_func(self.on_selected)
+            if chosen and chosen not in networks:
+                self.choose(None)
+        return True
+
+    @staticmethod
+    def make_row(name, level, kind, in_use):
+        row = Gtk.ListBoxRow()
+        row.name = name
+        line = Gtk.Box(spacing=10, margin=8)
+        icon = ("none", "weak", "ok", "good", "excellent", "excellent")[level]
+        line.pack_start(Gtk.Image.new_from_icon_name(f"network-wireless-signal-{icon}-symbolic", Gtk.IconSize.MENU),
+                        False, False, 0)
+        line.pack_start(Gtk.Label(label=name, xalign=0, ellipsize=3), True, True, 0)
+        note = "Connected" if in_use else {"open": "No password", "company": "User name"}.get(kind, "")
+        if note:
+            line.pack_end(Gtk.Label(label=note, opacity=0.7), False, False, 0)
+        row.add(line)
+        return row
+
+    def on_selected(self, _list, row):
+        if not self.busy:
+            self.choose(row.name if row else None)
+
+    def choose(self, name):
+        if name != self.chosen:
+            self.password.set_text("")
+            self.say("")
+        self.chosen = name
+        network = self.networks().get(name)
+        ask = bool(network) and security(network[1]) == "password" and name != self.current()
+        if ask:
+            self.password_label.set_text(f"Password for {name}")
+        self.password_box.set_visible(ask)
+        if ask:
+            self.focus_password()
+        self.update_buttons()
+
+    def focus_password(self):
+        def focus():
+            if self.password_box.get_visible() and not self.busy:
+                self.password.grab_focus()
+            return False
+        GLib.timeout_add(60, focus)
+
+    def update_buttons(self):
+        network = self.networks().get(self.chosen)
+        ready = bool(network) and not self.busy and self.chosen != self.current()
+        if ready and security(network[1]) == "password":
+            # Empty is fine for a network that was saved before. WPA passwords have 8 characters or more.
+            length = len(self.password.get_text())
+            ready = length >= 5 or (length == 0 and self.saved(self.chosen) is not None)
+        self.connect_button.set_sensitive(ready)
+
+    def say(self, text, working=False):
+        self.status.set_text(text)
+        self.spinner.set_visible(working)
+        (self.spinner.start if working else self.spinner.stop)()
+
+    # ------------------------------------------------------------ connecting
+
+    def saved(self, name):
+        for connection in self.client.get_connections():
+            wifi = connection.get_setting_wireless()
+            if wifi and ssid_text(wifi.get_ssid()) == name and wifi.get_mode() in (None, "", "infrastructure"):
+                return connection
+        return None
+
+    def on_connect(self):
+        self.update_buttons()
+        if not self.connect_button.get_sensitive():
+            return
+        name, password = self.chosen, self.password.get_text()
+        device, ap = self.networks()[name]
+        kind, saved = security(ap), self.saved(name)
+        if kind == "company" and saved is None:
+            self.on_other(None)
+            return
+        self.busy = {"name": name, "device": device, "new": False, "remote": None, "since": GLib.get_monotonic_time()}
+        self.list.set_sensitive(False)
+        self.password_box.set_sensitive(False)
+        self.connect_button.set_sensitive(False)
+        self.say(f"Connecting to {name}…", working=True)
+
+        if saved is not None and not password:
+            self.client.activate_connection_async(saved, device, ap.get_path(), None, self.on_activated, False)
+        else:
+            self.busy["new"] = True
+            if saved is not None:  # a new password was typed: forget the old one first
+                saved.delete_async(None, lambda c, result: (self.finish_quietly(c.delete_finish, result),
+                                                            self.add_network(device, ap, password)))
+            else:
+                self.add_network(device, ap, password)
+        GLib.timeout_add(300, self.watch)
+
+    def add_network(self, device, ap, password):
+        """NetworkManager fills in the rest (name, WPA2 or WPA3) from the access point."""
+        connection = NM.SimpleConnection.new()
+        if password:
+            setting = NM.SettingWirelessSecurity.new()
+            # "none": kept by NetworkManager for the whole computer, not in the user's wallet
+            if (ap.get_wpa_flags() | ap.get_rsn_flags()) == SEC.NONE:
+                setting.props.key_mgmt = "none"
+                setting.set_wep_key(0, password)
+                setting.props.wep_key_flags = NM.SettingSecretFlags.NONE
+            else:
+                setting.props.psk = password
+                setting.props.psk_flags = NM.SettingSecretFlags.NONE
+            connection.add_setting(setting)
+        self.client.add_and_activate_connection_async(connection, device, ap.get_path(), None, self.on_activated, True)
+
+    def on_activated(self, client, result, new):
+        if not self.busy:
+            return
+        try:
+            if new:
+                self.busy["active"] = client.add_and_activate_connection_finish(result)
+            else:
+                self.busy["active"] = client.activate_connection_finish(result)
+            self.busy["remote"] = self.busy["active"].get_connection()
+        except GLib.Error as error:
+            text = error.message
+            if "psk" in text:
+                text = "That password is too short or too long for this network."
+            self.failed(text)
+
+    def watch(self):
+        if not self.busy:
+            return False
+        active, device = self.busy.get("active"), self.busy["device"]
+        waited = (GLib.get_monotonic_time() - self.busy["since"]) / 1e6
+        if active is not None:
+            state = active.get_state()
+            if state == ACTIVE.ACTIVATED:
+                self.success(f"Connected to {self.busy['name']}.")
+                return False
+            if state == ACTIVE.DEACTIVATED:
+                self.failed(self.reason(device.get_state_reason()))
+                return False
+            if device.get_state() == DEVICE.NEED_AUTH and waited > 3:
+                self.failed("The password is wrong. Check it and try again.")
+                return False
+            if device.get_state() == DEVICE.IP_CONFIG:
+                self.say("Almost there: getting an address…", working=True)
+        if waited > CONNECT_WAIT:
+            self.failed("That took too long. Move closer to the router, or try another network.")
+            return False
+        return True
+
+    def reason(self, reason):
+        if reason in (REASON.NO_SECRETS, REASON.SUPPLICANT_DISCONNECT, REASON.SUPPLICANT_FAILED,
+                      REASON.SUPPLICANT_TIMEOUT):
+            return "Couldn't connect. The password is probably wrong: check it and try again."
+        if reason in (REASON.IP_CONFIG_UNAVAILABLE, REASON.DHCP_FAILED, REASON.DHCP_ERROR, REASON.DHCP_START_FAILED):
+            return "The password is right, but the router gave no address. Restart the router, or try another network."
+        if reason == REASON.SSID_NOT_FOUND:
+            return "The network disappeared. Move closer to the router and try again."
+        return "Couldn't connect. Try again, or try another network."
+
+    def failed(self, text):
+        busy, self.busy = self.busy, None
+        if busy["new"] and busy["remote"] is not None:  # don't keep a network that never worked
+            busy["remote"].delete_async(None, lambda c, result: self.finish_quietly(c.delete_finish, result))
+        self.list.set_sensitive(True)
+        self.password_box.set_sensitive(True)
+        self.say(text)
+        network = self.networks().get(busy["name"])
+        if network and security(network[1]) == "password":
+            self.choose(busy["name"])
+            self.password_box.show()
+            self.focus_password()
+        self.update_buttons()
+
+    def success(self, text):
+        self.busy, self.finished = None, True
+        if self.client.get_connectivity() == NM.ConnectivityState.PORTAL:
+            text += " This network also wants you to log in on a web page."
+        self.say(text)
+        for widget in (self.list, self.password_box, self.connect_button):
+            widget.set_sensitive(False)
+        GLib.timeout_add(1500, self.destroy)
+
+    def on_other(self, _button):
+        try:
+            GLib.spawn_async(["/usr/bin/nm-connection-editor", "--create", "--type=802-11-wireless"])
+        except GLib.Error:
+            self.say("For this network, use the network icon in the panel.")
+
+
+def online(client):
+    """A cable or Wi-Fi is up, and NetworkManager's own check doesn't say there's no internet."""
+    active = client.get_primary_connection()
+    return bool(active) and active.get_state() == ACTIVE.ACTIVATED \
+        and client.get_connectivity() not in (NM.ConnectivityState.NONE, NM.ConnectivityState.LIMITED)
+
+
+def wait_for_internet(client):
+    """True when online within START_WAIT. Runs the main loop: that's how the client hears about changes."""
+    loop = GLib.MainLoop()
+    end = GLib.get_monotonic_time() + START_WAIT * 1_000_000
+
+    def check():
+        if online(client) or GLib.get_monotonic_time() > end:
+            loop.quit()
+            return False
+        return True
+    GLib.timeout_add(250, check)
+    loop.run()
+    return online(client)
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    only_offline = "--if-offline" in sys.argv[1:]
+    try:
+        client = NM.Client.new(None)
+    except GLib.Error as error:
+        print(f"kitty-wifi: can't reach NetworkManager: {error.message}", file=sys.stderr)
+        return 1
+    if only_offline and wait_for_internet(client):
+        return 0
+    if not Gtk.init_check(None)[0]:
+        print("kitty-wifi needs a desktop. In a text console, use nmtui.", file=sys.stderr)
+        return 1
+    WifiWindow(client, only_offline).show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

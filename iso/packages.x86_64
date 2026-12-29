@@ -149,6 +149,7 @@ plasma-desktop
 plasma-nm
 plasma-pa
 plasma-workspace
+python-gobject
 qt6-multimedia-ffmpeg
 ttf-dejavu
 wireplumber

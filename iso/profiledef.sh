@@ -15,7 +15,7 @@ bootmodes=('bios.syslinux'
            'uefi.systemd-boot')
 pacman_conf="pacman.conf"
 airootfs_image_type="squashfs"
-airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '19' '-b' '1M')
+airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '22' '-b' '1M')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/root"]="0:0:750"
@@ -30,5 +30,6 @@ file_permissions=(
   ["/etc/sudoers.d"]="0:0:750"
   ["/usr/local/bin/kitty-installer"]="0:0:755"
   ["/usr/local/bin/kitty-live-session"]="0:0:755"
+  ["/usr/local/bin/kitty-wifi"]="0:0:755"
   ["/usr/local/bin/startinstallbn"]="0:0:755"
 )

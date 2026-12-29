@@ -80,18 +80,17 @@ aloud, and the installer uses plain lines that screen readers handle well.
 
 ## 4. Connect to the internet
 
-Ethernet connects by itself. For Wi-Fi, the installer offers to help when it can't reach the internet.
-You can also do it first:
+Ethernet connects by itself.
 
-```
-iwctl
-station wlan0 scan
-station wlan0 get-networks
-station wlan0 connect "Your network name"
-exit
-```
+**On the live desktop,** a Wi-Fi window opens before the installer when there's no internet. Click your
+network, type the password and click **Connect**. You can open it again with **Connect to Wi-Fi** on the
+desktop. The installed system remembers the network.
 
-Your Wi-Fi card might not be called `wlan0`. `device list` inside `iwctl` shows its name.
+**In text mode,** the installer asks when it can't reach the internet: choose **wifi** and pick your network
+from the list.
+
+No Wi-Fi card found? Use an internet cable, or connect your phone with its USB cable and turn on USB
+tethering.
 
 ## 5. Run the installer
 

@@ -103,7 +103,7 @@ sudo pacman -S --needed archiso devtools git
 git clone https://github.com/KittyLinux/kittylinux && cd kittylinux
 ```
 ```bash
-sudo ./ci/build-iso.sh
+./ci/build-iso.sh
 ```
 
 Test the ISO in a VM (UEFI):

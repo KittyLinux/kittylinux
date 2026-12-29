@@ -503,7 +503,7 @@ sudo bash kitty-repair.sh</code></pre>
 <h2>Build it yourself</h2>
 <p>On Arch Linux or a relative: install <code>archiso</code>, then</p>
 <pre><code>git clone {GITHUB}.git &amp;&amp; cd kittylinux
-sudo ./ci/build-iso.sh</code></pre>
+./ci/build-iso.sh</code></pre>
 <p>The ISO lands in <code>out/</code>. See <a href="docs-building.html">Building KittyLinux</a>.</p>
 </section>
 """

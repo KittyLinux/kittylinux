@@ -24,8 +24,12 @@ printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' >.config/kscreenlockerrc
 for power in AC Battery LowBattery; do
     printf '[%s][Display]\nDimDisplayWhenIdle=false\nTurnOffDisplayWhenIdle=false\n\n[%s][SuspendAndShutdown]\nAutoSuspendAction=0\n\n' "$power" "$power"
 done >.config/powerdevilrc
-cp /usr/share/applications/kitty-installer.desktop Desktop/
-chmod +x Desktop/kitty-installer.desktop
+# No password wallet: Plasma would ask to set one up, and keep Wi-Fi passwords where the installer
+# can't copy them to the new system
+printf '[Wallet]\nEnabled=false\nFirst Use=false\n' >.config/kwalletrc
+icons=(Desktop/kitty-installer.desktop Desktop/kitty-wifi.desktop)
+cp /usr/share/applications/kitty-{installer,wifi}.desktop Desktop/
+chmod +x "${icons[@]}"
 
 if [[ $desktop == plasma ]]; then
     export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE
@@ -33,8 +37,10 @@ if [[ $desktop == plasma ]]; then
 fi
 export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE
 # Xfce asks before it starts an icon it doesn't know: mark ours as known
-gio set -t string Desktop/kitty-installer.desktop metadata::xfce-exe-checksum \
-    "$(sha256sum Desktop/kitty-installer.desktop | cut -d' ' -f1)" 2>/dev/null || true
+for icon in "${icons[@]}"; do
+    gio set -t string "$icon" metadata::xfce-exe-checksum \
+        "$(sha256sum "$icon" | cut -d' ' -f1)" 2>/dev/null || true
+done
 # The volume button (the volume keys need it) and the battery indicator
 mkdir -p .config/xfce4/panel
 sed -f /usr/share/kittylinux/installer/desktops/xfce-panel.sed /etc/xdg/xfce4/panel/default.xml \

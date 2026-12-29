@@ -26,6 +26,9 @@ Notable changes to KittyLinux. Newest first.
 
 - Version names: `a001` (alpha), `b001` (beta), `r001` (release). `kitty-update`, `kitty-repair`,
   `fastfetch` and the Welcome app show yours.
+- **Wi-Fi without a terminal:** the live desktop opens a Wi-Fi window (`kitty-wifi`) before the installer when
+  there's no internet. Hyprland and Sway open it from the bar. The new system remembers the network, also
+  when its Wi-Fi card gets another name there.
 - **Graphical installer** (Calamares). The ISO's boot menu starts a live Xfce or Plasma desktop with
   *Install KittyLinux* on it. The text installer, `startinstallbn`, is still there.
 - Every desktop has buttons for volume, brightness (laptops), battery and network, and working volume,
@@ -46,6 +49,7 @@ Notable changes to KittyLinux. Newest first.
 
 ### Changed
 
+- `ci/build-iso.sh` works without root.
 - `kitty-update` updates the signing keys first, waits for slow downloads instead of giving up, and says
   so when the update didn't finish.
 - Weak passwords give a warning you can continue past. The user's password can be empty (with a
@@ -62,7 +66,13 @@ Notable changes to KittyLinux. Newest first.
 
 ### Fixed
 
-- Wi-Fi was missing in the live desktop: `iwd` removed the Wi-Fi device when it stopped.
+- Installed systems had no Wi-Fi rules per country (`wireless-regdb`), which can hide 5 GHz networks, and no
+  firmware for Marvell Wi-Fi cards. `kitty-update` adds both to older installs.
+- Wi-Fi passwords typed in the live Plasma desktop could be missing in the new system.
+- The first update could fail with `signature from "KittyLinux Release Key" is invalid` when the ISO was newer
+  than the online repository. On older installs, running the update again helps.
+- Wi-Fi was missing in the live desktop, and the text installer's list of networks could be empty: `iwd`
+  removed the Wi-Fi device when it stopped.
 - "Public keyring not found" while installing, when the internet connection came late.
 - The first `kitty-update` on a new install skipped KittyLinux's own packages, and asked about news from
   before the install.
