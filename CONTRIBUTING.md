@@ -23,7 +23,8 @@ For a big change, start a discussion before writing code, so we can agree on the
 
 The most helpful thing right now: install the newest ISO on different hardware and VMs, and report
 what works and what doesn't. Try different disk modes (erase, alongside, manual), encryption,
-bootloaders, desktops and graphics cards.
+bootloaders, desktops and graphics cards. Little time? Only start it from a USB stick:
+[Test KittyLinux on your PC](docs/testing.md).
 
 ## Change the code
 

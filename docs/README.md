@@ -11,6 +11,7 @@ install it, use it, fix it and build it.
 - [The KittyLinux Handbook](handbook/README.md): the **advanced install**. Every step explained,
   every command and config file left to you, with `kitty-check` to check your work. Its
   [extreme install](handbook/extreme.md) gives you only the goals.
+- [Test KittyLinux on your PC](testing.md): an easy test without installing, and the tested computers.
 - [After installing](after-install.md): your first steps, apps, drivers and updates.
 
 ## Using KittyLinux

@@ -34,6 +34,7 @@ DOCS_DIR = ROOT / "docs"
 # docs/<file>.md -> page on the site, in sidebar order. SPEC.md stays on GitHub (too long for a page).
 DOCS = [("README.md", "docs.html", "Overview"),
         ("install.md", "docs-install.html", "Installing"),
+        ("testing.md", "docs-testing.html", "Test it on your PC"),
         ("advanced-install.md", "docs-advanced-install.html", "Advanced install"),
         ("after-install.md", "docs-after-install.html", "After installing"),
         ("gaming.md", "docs-gaming.html", "Gaming"),

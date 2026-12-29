@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Install report
-description: Tell us how installing KittyLinux went on your computer, whether it worked or not.
+description: Tell us how KittyLinux ran on your computer, whether you installed it or only started the live USB.
 title: "Install report: "
 labels: ["install report"]
 body:
@@ -15,6 +15,7 @@ body:
     attributes:
       label: Result
       options:
+        - I only started the live USB, and it works
         - It installed and boots fine
         - It installed, but something doesn't work
         - The installer failed
@@ -25,7 +26,7 @@ body:
     id: iso
     attributes:
       label: ISO version
-      description: The version in the ISO file name, like b001 (older ISOs have a date, like 2026.12.17)
+      description: The version in the ISO file name, like a003 or b001
       placeholder: "b001"
     validations:
       required: true
@@ -75,7 +76,7 @@ body:
     id: what
     attributes:
       label: What happened
-      description: For problems, what you did, what you expected and what you saw instead. Photos of the screen help.
+      description: If you only started the live USB, say if the picture, keyboard, network and sound worked. For problems, what you did, what you expected and what you saw instead. Photos of the screen help.
   - type: textarea
     id: log
     attributes:
