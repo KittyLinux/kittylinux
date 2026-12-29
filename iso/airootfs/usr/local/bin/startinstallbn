@@ -228,7 +228,14 @@ check_network() {
                 restore_wifi_devices
                 systemctl start NetworkManager || true
                 nmcli radio wifi on 2>/dev/null || true
-                nm-online -q -t 5 || true   # time to find the networks
+                # The list opens empty when NetworkManager hasn't found the networks yet
+                clear
+                echo "Looking for Wi-Fi networks..."
+                for _ in {1..15}; do
+                    compgen -G "/sys/class/ieee80211/*" >/dev/null || break   # no Wi-Fi card
+                    nmcli -g SSID device wifi list 2>/dev/null | grep -q . && break
+                    sleep 1
+                done
                 nmtui-connect || true
                 ;;
             shell) clear; bash || true ;;
