@@ -15,12 +15,18 @@ Notable changes to KittyLinux. Newest first.
 
 ### Added
 
+- `tests/vm-install.py --real-hardware`: a VM that looks like a real computer (no virtual machine
+  detected, NVMe disk, the ISO on a big USB drive). `--cpu` picks an older processor.
 - [The KittyLinux kernel](docs/kernel.md) page on the website.
 - A weekly **Kernel check** (`ci/check-kernel.sh`) that opens an issue when kernel.org has a newer
   Linux for `linux-kitty`.
 
 ### Changed
 
+- Weak passwords give a warning you can continue past. The user's password can be empty (with a
+  warning); the root password and the encryption passphrase can't.
+- Boot options for difficult hardware typed at the ISO's boot menu, such as `nomodeset`, are kept in
+  the installed system.
 - The docs, the website, the installer's tips and the Welcome app (kittylinux-tools 0.2.0-4)
   describe `linux-kitty` as the default kernel, and Limine's Snapshots submenu.
 - The [advanced install](docs/advanced-install.md) follows the installer again: `linux-kitty`, the
@@ -34,6 +40,12 @@ Notable changes to KittyLinux. Newest first.
 - The guided install stopped with "unexpected error (line 594)" before the summary on every real
   computer (virtual machines weren't affected). The 2026.12.17 ISO has this bug: run
   `sed -i 593d /usr/local/bin/startinstallbn` before `startinstallbn`.
+- The installer could offer the USB drive it was running from as a disk to erase, when that drive was
+  25 GB or bigger. It now always leaves it out.
+- A failed install step closed the installer. It now shows the Retry / Save log / Shell menu.
+- Installs no longer fail when the firmware refuses a new boot entry (with *Erase disk*), or when the
+  graphics drivers or Flathub can't be set up. The last screen says what to run later.
+- Wrong clocks (empty clock battery): the installer waits for internet time before downloading.
 - `kitty-suite -creator` recognises `linux-kitty-headers` when it checks for kernel headers.
 
 ## [2026.12.17] - 2026-12-17

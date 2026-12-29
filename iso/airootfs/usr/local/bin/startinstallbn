@@ -14,6 +14,7 @@ set -Eeuo pipefail
 VERSION="0.1.0"
 LOG=/tmp/startinstallbn.log
 STATE=/tmp/startinstallbn.state
+WARNINGS=/tmp/startinstallbn.warnings
 MNT=/mnt
 DATA=/usr/share/kittylinux
 # KittyLinux packages on the ISO (phase 2: built by ci/build-packages.sh; phase 3: online repo)
@@ -79,23 +80,47 @@ yesno() {
     esac
 }
 
-# ask_password VAR "Title" "what"   Asks twice until both match and are not empty.
+# weak_password PASSWORD [USERNAME]   Prints why a password is weak, or nothing if it's fine.
+weak_password() {
+    local p=$1 user=${2:-} lower=${1,,}
+    if [[ -z $p ]]; then echo "It is empty: anyone at this computer can log in and change everything."
+    elif [[ -n $user && $lower == *"${user,,}"* ]]; then echo "It contains the username."
+    elif (( ${#p} < 8 )); then echo "It is shorter than 8 characters."
+    elif [[ $p =~ ^[0-9]+$ ]]; then echo "It is only numbers."
+    elif [[ $lower =~ ^(password|passw0rd|qwerty|letmein|iloveyou|kittylinux|abc123|admin) ]]; then echo "It is easy to guess."
+    elif [[ -z ${p//"${p:0:1}"/} ]]; then echo "It is one character repeated."
+    fi
+    return 0
+}
+
+# ask_password VAR "Title" "what" [allow-empty]   Asks twice until both match. A weak password gives a
+# warning you can continue past. An empty one is refused, unless allow-empty is given.
 ask_password() {
-    local __var=$1 title=$2 what=$3 p1 p2
+    local __var=$1 title=$2 what=$3 empty=${4:-} p1 p2 why
     [[ -n ${!__var:-} ]] && return 0
-    (( AUTO )) && die "answers file is missing $__var"
+    if (( AUTO )); then
+        [[ $empty == allow-empty && ${EMPTY_USER_PASS:-no} == yes ]] && return 0
+        die "answers file is missing $__var"
+    fi
     while true; do
         p1=""; p2=""
         ask p1 --title "$title" --insecure --passwordbox "Enter the $what:" 9 60
         ask p2 --title "$title" --insecure --passwordbox "Enter the $what again:" 9 60
-        if [[ -z $p1 ]]; then
-            msg "$title" "The $what can't be empty."
-        elif [[ $p1 != "$p2" ]]; then
+        if [[ $p1 != "$p2" ]]; then
             msg "$title" "The two entries don't match. Try again."
-        else
-            printf -v "$__var" '%s' "$p1"
-            return 0
+            continue
         fi
+        if [[ -z $p1 && $empty != allow-empty ]]; then
+            msg "$title" "The $what can't be empty."
+            continue
+        fi
+        why=$(weak_password "$p1" "${USERNAME:-}")
+        if [[ -n $why ]]; then
+            d --title "Weak password" --yes-label "Continue" --no-label "Change it" --yesno \
+                "The $what is weak.\n\n$why\n\nUse it anyway?" 11 64 || continue
+        fi
+        printf -v "$__var" '%s' "$p1"
+        return 0
     done
 }
 
@@ -121,6 +146,7 @@ on_unexpected_error() {
     (( INSTALL_STARTED )) && cleanup_mounts
     clear
     echo "The installer hit an unexpected error (line $line)."
+    (( INSTALL_STARTED )) || echo "Nothing was written to your disk."
     echo "Last lines of $LOG:"
     tail -n 20 "$LOG" 2>/dev/null || true
     exit 1
@@ -186,17 +212,46 @@ check_network() {
                 ;;
             nmtui)
                 systemctl stop iwd systemd-networkd 2>/dev/null || true
-                systemctl start NetworkManager
+                systemctl start NetworkManager || true
                 nmtui || true
                 ;;
             shell) clear; bash || true ;;
         esac
-        sleep 2
+        # Wi-Fi can need a few seconds to get an address after connecting
+        for _ in 1 2 3 4 5; do online && break; sleep 2; done
+    done
+}
+
+# A computer with an empty clock battery starts years in the past, and then downloads and signature
+# checks fail. Wait for the time from the internet.
+wait_for_clock() {
+    local try
+    timedatectl set-ntp true >>"$LOG" 2>&1 || true
+    for (( try = 0; try < 20; try++ )); do
+        [[ $(timedatectl show -p NTPSynchronized --value 2>/dev/null) == yes ]] && return 0
+        sleep 1
+    done
+    echo "The clock isn't synchronized yet: $(date)" >>"$LOG"
+}
+
+# Hardware options typed at the live ISO's boot menu (nomodeset for a black screen, for example) are
+# needed by the installed system too
+keep_boot_options() {
+    local opt
+    for opt in $(</proc/cmdline); do
+        case $opt in
+            nomodeset|noapic|nolapic|acpi=*|acpi_osi=*|pci=*|pcie_aspm=*|iommu=*|intel_iommu=*|amd_iommu=*|\
+            nouveau.*|i915.*|amdgpu.*|radeon.*|usbcore.*|nvme_core.*|libata.*)
+                [[ " ${EXTRA_CMDLINE:-} " == *" $opt "* ]] || EXTRA_CMDLINE="${EXTRA_CMDLINE:+$EXTRA_CMDLINE }$opt"
+                echo "Keeping the boot option $opt" >>"$LOG"
+                ;;
+        esac
     done
 }
 
 detect_cpu() {
-    local vendor family
+    local vendor family levels
+    levels=$(/lib/ld-linux-x86-64.so.2 --help 2>/dev/null || true)
     vendor=$(awk -F': ' '/^vendor_id/ { print $2; exit }' /proc/cpuinfo)
     family=$(awk -F': ' '/^cpu family/ { print $2; exit }' /proc/cpuinfo)
     case $vendor in
@@ -205,9 +260,9 @@ detect_cpu() {
     esac
     if [[ $vendor == AuthenticAMD ]] && (( family >= 25 )) && grep -qw avx512f /proc/cpuinfo; then
         CPU_LEVEL=znver4   # Zen 4 / Zen 5
-    elif /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v4 (supported'; then
+    elif [[ $levels == *'x86-64-v4 (supported'* ]]; then
         CPU_LEVEL=x86-64-v4
-    elif /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v3 (supported'; then
+    elif [[ $levels == *'x86-64-v3 (supported'* ]]; then
         CPU_LEVEL=x86-64-v3
     fi
 }
@@ -215,7 +270,7 @@ detect_cpu() {
 step_checks() {
     [[ $EUID -eq 0 ]] || die "run startinstallbn as root"
     command -v dialog >/dev/null || die "dialog is missing"
-    : >"$LOG"; : >"$STATE"
+    : >"$LOG"; : >"$STATE"; : >"$WARNINGS"
     echo "startinstallbn $VERSION, $(date)" >>"$LOG"
 
     if (( ! AUTO )); then
@@ -239,7 +294,8 @@ Early version (phase 2): Arch Linux packages plus KittyLinux's own." 22 72 || qu
     detect_cpu
     VIRT=$(systemd-detect-virt 2>/dev/null || true)
     VIRT=${VIRT:-none}
-    timedatectl set-ntp true >>"$LOG" 2>&1 || true
+    wait_for_clock
+    keep_boot_options
     echo "UEFI=$UEFI CPU_LEVEL=$CPU_LEVEL UCODE=$UCODE VIRT=$VIRT" >>"$LOG"
 }
 
@@ -282,7 +338,8 @@ FORMAT_EFI="" CONFIRM_ERASE=""
 live_disk() {
     local src
     src=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null) || return 0
-    lsblk -no PKNAME "$src" 2>/dev/null | head -n1
+    # The ISO can be mounted from the whole drive or from its first partition: -s walks up to the drive
+    lsblk -nslo NAME,TYPE "$src" 2>/dev/null | awk '$2 == "disk" && !n++ { print $1 }'
 }
 
 # Disks KittyLinux can go on: not the live USB, not read-only, big enough, and not the boot or
@@ -464,7 +521,7 @@ step_user() {
         msg "Username" "Use lowercase letters, numbers, _ and -, starting with a letter. 'root' isn't allowed."
         USERNAME=""
     done
-    ask_password USER_PASS "Your account" "password for $USERNAME"
+    ask_password USER_PASS "Your account" "password for $USERNAME" allow-empty
     ask_password ROOT_PASS "Administrator (root)" "root password"
 
     local zones=() z
@@ -872,6 +929,9 @@ do_pacstrap() {
 
 inchroot() { arch-chroot "$MNT" "$@"; }
 
+# Something optional failed: the install goes on, and the last screen says so
+warn() { echo "WARNING: $*"; echo "$*" >>"$WARNINGS"; }
+
 do_configure() {
     # KittyLinux identity, tools and settings come from the packages installed by pacstrap
     # (kittylinux-branding, -tools, -settings, -ananicy-rules, khwd)
@@ -903,7 +963,11 @@ EOF
 
     # Users (passwords go through stdin, never the log)
     inchroot id -u "$USERNAME" &>/dev/null || inchroot useradd -m -G wheel -s /usr/bin/fish "$USERNAME"
-    printf '%s:%s\n' "$USERNAME" "$USER_PASS" | inchroot chpasswd
+    if [[ -n $USER_PASS ]]; then
+        printf '%s:%s\n' "$USERNAME" "$USER_PASS" | inchroot chpasswd
+    else
+        inchroot passwd -d "$USERNAME"   # chosen in the installer, after a warning
+    fi
     printf 'root:%s\n' "$ROOT_PASS" | inchroot chpasswd
     install -m440 /dev/stdin "$MNT/etc/sudoers.d/10-kittylinux-wheel" <<<'%wheel ALL=(ALL:ALL) ALL'
     inchroot visudo -cf /etc/sudoers.d/10-kittylinux-wheel
@@ -938,7 +1002,8 @@ EOF
     inchroot /usr/bin/mkinitcpio -P
 
     # Graphics drivers (khwd package)
-    inchroot khwd -a --noconfirm
+    inchroot khwd -a --noconfirm \
+        || warn "The graphics drivers weren't fully installed. After the first start, run: sudo khwd -a"
 
     # Virtual machines: guest tools, and no suspend. Sleeping a VM often breaks the keyboard and
     # mouse after waking, which leaves you stuck at the lock screen unable to type your password.
@@ -965,7 +1030,8 @@ EOF
     fi
 
     # Flathub (spec 2.5)
-    inchroot flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    inchroot flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+        || warn "Flathub wasn't added. Later, run: flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
 
     # Services
     local svc
@@ -1012,7 +1078,7 @@ do_bootloader() {
     cmdline=$(kernel_cmdline)
     case $BOOTLOADER in
         systemd-boot)
-            inchroot bootctl install
+            inchroot bootctl --graceful install   # also when the firmware refuses a boot entry
             inchroot systemctl enable systemd-boot-update.service
             cat >"$MNT/boot/loader/loader.conf" <<EOF
 default kittylinux.conf
@@ -1037,8 +1103,13 @@ EOF
                 mkdir -p "$MNT/boot/EFI/BOOT"
                 cp "$MNT/usr/share/limine/BOOTX64.EFI" "$MNT/boot/EFI/BOOT/BOOTX64.EFI"
             fi
-            inchroot efibootmgr --create --disk "$DISK" --part "$efi_num" \
-                --label "KittyLinux" --loader '\EFI\limine\BOOTX64.EFI' --unicode
+            if ! inchroot efibootmgr --create --disk "$DISK" --part "$efi_num" \
+                --label "KittyLinux" --loader '\EFI\limine\BOOTX64.EFI' --unicode; then
+                # Some firmware (Macs, for example) refuses new boot entries. With the whole disk
+                # erased, the fallback path above starts KittyLinux anyway.
+                [[ $MODE == erase ]] || return 1
+                echo "The firmware refused a boot entry; KittyLinux starts from the fallback path"
+            fi
             local wallpaper=""
             if [[ -f /usr/share/kittylinux/boot-wallpaper.png ]]; then
                 cp /usr/share/kittylinux/boot-wallpaper.png "$MNT/boot/wallpaper.png"
@@ -1105,7 +1176,12 @@ EOF
                 "$MNT/etc/default/grub"
             grep -q '^GRUB_DISABLE_OS_PROBER=' "$MNT/etc/default/grub" || echo 'GRUB_DISABLE_OS_PROBER=false' >>"$MNT/etc/default/grub"
             if [[ $UEFI == 1 ]]; then
-                inchroot grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=KittyLinux
+                inchroot grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=KittyLinux \
+                    || [[ $MODE == erase ]]
+                # Fallback path, for firmware that refuses or forgets boot entries
+                if [[ $MODE == erase ]]; then
+                    inchroot grub-install --target=x86_64-efi --efi-directory=/boot --removable
+                fi
             else
                 inchroot grub-install --target=i386-pc "$DISK"
             fi
@@ -1295,6 +1371,8 @@ run_step() {
     while true; do
         echo "=== $title ===" >>"$LOG"
         set_progress 0 ""
+        # Without the ERR trap: a failed step must reach the Retry menu below, not close the installer
+        trap - ERR
         set +e
         if (( ACCESSIBLE || AUTO )); then
             # Plain text output, so screen readers and test logs can follow it
@@ -1308,6 +1386,7 @@ run_step() {
             rc=$?
         fi
         set -e
+        trap 'on_unexpected_error $LINENO' ERR
         if [[ $rc -eq 0 ]]; then
             # shellcheck disable=SC1090
             source "$STATE"
@@ -1329,7 +1408,8 @@ Installs KittyLinux. Run it as root from the live ISO.
   --answers FILE   Unattended install: FILE sets DISK, MODE, ENCRYPT, LUKS_PASS, SWAP,
                    HOSTNAME_, USERNAME, USER_PASS, ROOT_PASS, TIMEZONE, LOCALE, KEYMAP,
                    KERNEL, BOOTLOADER, DESKTOP and CONFIRM_ERASE=yes (for VM tests).
-                   Optional: EXTRA_CMDLINE (more kernel options), REBOOT_AFTER=yes
+                   Optional: EXTRA_CMDLINE (more kernel options), REBOOT_AFTER=yes,
+                   EMPTY_USER_PASS=yes (no USER_PASS: log in without a password)
   --version        Show the version
 EOF
 }
@@ -1367,9 +1447,11 @@ main() {
 
     if (( AUTO )); then
         echo "KittyLinux is installed." | tee -a "$LOG"
+        cat "$WARNINGS"
         [[ ${REBOOT_AFTER:-no} == yes ]] && systemctl reboot
         exit 0
     fi
+    [[ -s $WARNINGS ]] && msg "Almost everything worked" "KittyLinux is installed, but:\n\n$(cat "$WARNINGS")"
     local choice=""
     choice=$(d --title "Done!" --no-collapse --menu "$(cat_art)\n\nKittyLinux is installed! Take out the USB stick, then reboot." 20 66 2 \
         reboot "Reboot now" \

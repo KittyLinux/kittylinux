@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   install:
-    name: ${{ matrix.profile }} (${{ matrix.firmware }})
+    name: ${{ matrix.profile }} (${{ matrix.firmware }}${{ matrix.real && ', real hardware' || '' }})
     if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'iso-')
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -30,6 +30,8 @@ jobs:
           - { profile: server, firmware: uefi }
           - { profile: encrypted, firmware: bios }
           - { profile: plasma, firmware: uefi }
+          # Looks like a real computer, not a VM (the 2026.12.17 installer only failed on real ones)
+          - { profile: server, firmware: uefi, real: --real-hardware }
     steps:
       - uses: actions/checkout@v4
 
@@ -67,14 +69,14 @@ jobs:
       - name: Install and boot (${{ matrix.profile }}, ${{ matrix.firmware }})
         run: |
           python3 tests/vm-install.py --iso "$(ls "$RUNNER_TEMP"/iso/*.iso)" \
-            --profile "tests/profiles/${{ matrix.profile }}.conf" --firmware "${{ matrix.firmware }}" \
+            --profile "tests/profiles/${{ matrix.profile }}.conf" --firmware "${{ matrix.firmware }}" ${{ matrix.real }} \
             --memory 4096 --workdir "$RUNNER_TEMP/vm"
 
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vm-install-${{ matrix.profile }}-${{ matrix.firmware }}
+          name: vm-install-${{ matrix.profile }}-${{ matrix.firmware }}${{ matrix.real }}
           path: |
             ${{ runner.temp }}/vm/*.log
           if-no-files-found: ignore

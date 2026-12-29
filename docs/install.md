@@ -139,7 +139,10 @@ Say **Yes** to lock KittyLinux with a passphrase (LUKS2). You'll type it each ti
 
 - **Computer name**: lowercase letters, numbers and `-`.
 - **Username and password**: this account can run administrator commands with `sudo`.
-- **Root password**: the administrator account's own password.
+  You can leave the password empty, but then anyone at your computer can log in and change everything.
+- **Root password**: the administrator account's own password. It can't be empty.
+- If a password is weak (short, only numbers, easy to guess), the installer says so. Choose
+  **Continue** to use it anyway, or **Change it**.
 - **Time zone**, **language** and **keyboard layout**. In the long lists, type the first letters
   to jump.
 

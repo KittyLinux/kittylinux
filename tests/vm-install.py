@@ -24,6 +24,7 @@ import re
 import shlex
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -38,7 +39,7 @@ GRAPHICAL = {"plasma": "sddm", "gnome": "gdm", "xfce": "lightdm", "hyprland": No
 KERNEL_SUFFIX = {"linux": "-arch", "linux-zen": "-zen", "linux-lts": "-lts", "linux-kitty": "-kitty"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIN_FREE_GIB = 12  # a Plasma install takes about 8 GiB of the sparse VM disk
-DISK_ERROR = r"I/O error, dev vda"  # the host ran out of space for the VM disk, or the disk broke
+DISK_ERROR = r"I/O error, dev (vda|nvme0n1)"  # the host ran out of space for the VM disk, or the disk broke
 
 # Runs in the live system on tty1 (archiso's script= boot option). Output goes to the serial port.
 GUEST_SCRIPT = r"""#!/usr/bin/env bash
@@ -85,6 +86,10 @@ EOF
     chmod +x /tmp/kittytest-bin/ping
     export PATH=/tmp/kittytest-bin:$PATH
 fi
+echo "KITTY-TEST: virt=$(systemd-detect-virt)"
+# The disks the installer would offer: never the one the live system runs from
+awk '/^live_disk\(\)/, /^}/; /^usable_disks\(\)/, /^}/' "$(command -v "$installer")" >/tmp/disks.sh
+echo "KITTY-TEST: disks=$(LOG=/dev/null MIN_ROOT_GIB=20; . /tmp/disks.sh; usable_disks | awk '{ print $1 }' | paste -sd,)"
 "$installer" --answers /tmp/answers.conf
 rc=$?
 curl -fsS -T /tmp/startinstallbn.log "$url/startinstallbn.log" || true
@@ -200,10 +205,24 @@ class VM:
     def __init__(self, args, workdir, logname, extra):
         self.sock_path = os.path.join(workdir, f"{logname}.sock")
         self.logfile = open(os.path.join(workdir, f"{logname}.log"), "wb")  # noqa: SIM115 - closed in close()
-        cmd = ["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", str(args.cpus),
+        if args.real_hardware:
+            # Looks like a real computer to systemd-detect-virt: no hypervisor flag, other SMBIOS names
+            # QEMU's own BIOS entry (type 0) carries a "this is a virtual machine" bit, so write one without it
+            bios = os.path.join(workdir, "smbios0.bin")
+            with open(bios, "wb") as f:
+                f.write(struct.pack("<BBHBBHBBQBBBBBB", 0, 24, 0, 1, 2, 0xE800, 3, 0, 8, 0, 8, 1, 0, 255, 255)
+                        + b"Test\x001.0\x0001/01/2026\x00\x00")
+            machine = ["-cpu", f"{args.cpu},-hypervisor,kvm=off", "-smbios", f"file={bios}",
+                       "-smbios", "type=1,manufacturer=Test,product=Real computer",
+                       "-smbios", "type=2,manufacturer=Test", "-smbios", "type=3,manufacturer=Test",
+                       "-drive", f"file={args.disk},format=raw,if=none,id=target,cache=unsafe",
+                       "-device", "nvme,drive=target,serial=target",
+                       "-nic", "user,model=e1000e"]
+        else:
+            machine = ["-cpu", args.cpu, "-drive", f"file={args.disk},format=raw,if=virtio,cache=unsafe",
+                       "-nic", "user,model=virtio-net-pci"]
+        cmd = ["qemu-system-x86_64", "-enable-kvm", *machine, "-smp", str(args.cpus),
                "-m", str(args.memory), "-machine", "q35",
-               "-drive", f"file={args.disk},format=raw,if=virtio,cache=unsafe",
-               "-nic", "user,model=virtio-net-pci",
                "-chardev", f"socket,id=ser0,path={self.sock_path},server=on,wait=on",
                "-serial", "chardev:ser0", "-no-reboot"]
         if args.firmware == "uefi":
@@ -294,7 +313,15 @@ def install(args, workdir, answers, url):
     cmdline = f"{opts} script={url}/run.sh console=tty0 console=ttyS0,115200"
     log(f"Installing: {args.firmware.upper()}, {answers['DESKTOP']}, {answers['BOOTLOADER']}, "
         f"{answers['KERNEL']}, encryption {answers['ENCRYPT']}, swap {answers['SWAP']}")
-    vm = VM(args, workdir, "install", ["-cdrom", args.iso, "-kernel", kernel, "-initrd", initrd,
+    media = ["-cdrom", args.iso]
+    if args.real_hardware:
+        # The ISO on a 64 GB USB drive: big enough that the installer could offer it as a target
+        usb = os.path.join(workdir, "usb.raw")
+        subprocess.run(["cp", "--reflink=auto", args.iso, usb], check=True)
+        os.truncate(usb, 64 * 1024 ** 3)  # sparse
+        media = ["-device", "qemu-xhci", "-drive", f"file={usb},format=raw,if=none,id=usb",
+                 "-device", "usb-storage,drive=usb,removable=on"]
+    vm = VM(args, workdir, "install", [*media, "-kernel", kernel, "-initrd", initrd,
                                         "-append", cmdline])
     try:
         i, _ = vm.expect(["KITTY-TEST: live system up"], 300)
@@ -312,6 +339,17 @@ def install(args, workdir, answers, url):
         args.kitty_packages = bool(m) and m.group(1) == b"yes"
         if not args.kitty_packages:
             log("This ISO is from before the KittyLinux packages (phase 1): skipping the package check")
+        i, m = vm.expect([r"KITTY-TEST: virt=([\w-]+)\r?\n"], 120)
+        if args.real_hardware and not (m and m.group(1) == b"none"):
+            log("The VM should look like a real computer, but systemd-detect-virt says "
+                f"{m.group(1).decode() if m else '?'}")
+            return False
+        i, m = vm.expect([r"KITTY-TEST: disks=(\S*)\r?\n"], 60)
+        disks = m.group(1).decode() if m else "?"
+        log(f"Disks the installer offers: {disks}")
+        if disks != answers["DISK"]:
+            log(f"It should offer only {answers['DISK']}, never the drive it runs from")
+            return False
         i, m = vm.expect([r"KITTY-TEST: install rc=(\d+)", DISK_ERROR], args.install_timeout)
         if i is None:
             log(f"The install didn't finish within {args.install_timeout} s.")
@@ -452,6 +490,10 @@ def boot_and_check(args, workdir, answers):
         if answers.get("BOOTLOADER") == "limine" and getattr(args, "limine_snapshots", False):
             failures += check_limine(vm)
             args.second_boot = getattr(vm, "snapshot_entry", False)
+        if answers.get("EMPTY_USER_PASS") == "yes":
+            status = vm.run(f"passwd -S {answers['USERNAME']} | cut -d' ' -f2") or "?"
+            if status != "NP":
+                failures.append(f"the user should have no password, but passwd -S says {status}")
         if state not in ("running", "degraded"):
             failures.append(f"system state is '{state}'")
         if failed:
@@ -473,6 +515,9 @@ def main():
     p.add_argument("--firmware", choices=["uefi", "bios"], default="uefi")
     p.add_argument("--installer", help="run this startinstallbn instead of the ISO's own (the ISO must "
                                        "carry the packages it expects)")
+    p.add_argument("--real-hardware", action="store_true",
+                   help="look like a real computer, not a VM: NVMe disk, and the ISO on a big USB drive")
+    p.add_argument("--cpu", default="host", help="QEMU CPU model, such as Penryn for an old Core 2 Duo (default host)")
     p.add_argument("--memory", type=int, default=3072, help="MiB of RAM for the VM (default 3072)")
     p.add_argument("--cpus", type=int, default=max(2, min(4, (os.cpu_count() or 2) // 2)))
     p.add_argument("--disk-size", type=int, default=40, help="GiB (default 40)")
@@ -507,7 +552,7 @@ def main():
     log(f"Work folder: {workdir}")
 
     answers = read_answers(args.profile)
-    answers["DISK"] = "/dev/vda"
+    answers["DISK"] = "/dev/nvme0n1" if args.real_hardware else "/dev/vda"
     answers["CONFIRM_ERASE"] = "yes"
     answers["REBOOT_AFTER"] = "no"
     extra = answers.get("EXTRA_CMDLINE", "") + " console=tty0 console=ttyS0,115200"
@@ -554,8 +599,8 @@ def main():
             os.remove(args.disk)
         if os.path.exists(os.path.join(serve_dir, "startinstallbn.log")):
             shutil.move(os.path.join(serve_dir, "startinstallbn.log"), os.path.join(workdir, "startinstallbn.log"))
-        for sock in glob.glob(os.path.join(workdir, "*.sock")):
-            os.remove(sock)
+        for leftover in glob.glob(os.path.join(workdir, "*.sock")) + glob.glob(os.path.join(workdir, "usb.raw")):
+            os.remove(leftover)
 
     minutes = (time.monotonic() - started) / 60
     for w in warnings:
