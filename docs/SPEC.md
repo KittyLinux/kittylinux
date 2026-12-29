@@ -169,9 +169,9 @@ Logs to `/tmp/startinstallbn.log`.
 5. **Environment (`--radiolist`, tasksel style)**
    | Key         | Label                                  | Packages                                                                                                   | Service |
    |-------------|----------------------------------------|------------------------------------------------------------------------------------------------------------|---------|
-   | `plasma`    | **KDE Plasma Desktop (Recommended)**   | `plasma-desktop`, `kitty`, `dolphin`, `sddm`, `zenity`, `xdg-desktop-portal-kde`, `discover`, `flatpak-kcm` | `sddm`  |
+   | `plasma`    | **KDE Plasma Desktop (Recommended)**   | `plasma-desktop`, `plasma-nm`, `plasma-pa`, `powerdevil`, `kscreen`, `kitty`, `dolphin`, `sddm`, `zenity`, `xdg-desktop-portal-kde`, `discover`, `flatpak-kcm` | `sddm`  |
    | `gnome`     | GNOME Desktop                          | `gnome-shell`, `gnome-control-center`, `nautilus`, `kitty`, `gdm`, `zenity`, `xdg-desktop-portal-gnome`, `gnome-software` | `gdm` |
-   | `xfce`      | Xfce Desktop                           | `xfce4`, `xfce4-goodies`, `kitty`, `lightdm`, `lightdm-gtk-greeter`, `zenity`, `xdg-desktop-portal-gtk`    | `lightdm` |
+   | `xfce`      | Xfce Desktop                           | `xfce4`, `xfce4-goodies`, `pavucontrol`, `network-manager-applet`, `kitty`, `lightdm`, `lightdm-gtk-greeter`, `zenity`, `xdg-desktop-portal-gtk`    | `lightdm` |
    | `hyprland`  | Hyprland Wayland                       | `hyprland`, `kitty`, `waybar`, `wofi`, `dunst`, `xdg-desktop-portal-hyprland`, `polkit-kde-agent`, `zenity` | (none: starts from the TTY) |
    | `sway`      | Sway Wayland                           | `sway`, `kitty`, `waybar`, `wofi`, `dunst`, `xdg-desktop-portal-wlr`, `polkit-kde-agent`, `zenity`         | (none: starts from the TTY) |
    | `i3`        | i3 X11                                 | `xorg-server`, `xorg-xinit`, `i3-wm`, `kitty`, `dmenu`, `dunst`, `zenity`                                   | (none: `startx`) |
@@ -281,10 +281,15 @@ With no flag it shows a `dialog` menu.
 0. Runs `kitty-news --unread`. If there's an unread item marked **manual action required**, shows
    it and asks "Continue with the update? [y/N]".
 1. Takes a pre-update snapshot (`snapper create -d "kitty-update pre"`) if snapper is present.
-2. `paru -Syu` (run as the invoking user, not root).
-3. `flatpak update -y`.
-4. `limine-snapper-sync` if Limine is in use.
-5. Prints a summary and says whether a reboot is needed (the kernel changed).
+2. Updates `archlinux-keyring` and `kittylinux-keyring`, then `paru -Syu` (run as the invoking user, not root).
+3. Adds, once, the desktop packages newer installs have (`/var/lib/kittylinux/extras` remembers them).
+4. `flatpak update -y`.
+5. `limine-snapper-sync` if Limine is in use.
+6. Prints a summary and says whether a reboot is needed (the kernel changed).
+
+`kitty-repair` (also `kitty-repair.sh` on the website) repairs older releases that can't update: clock, pacman
+lock, mirrors, signing keys, the `[kittylinux]` repository and missing KittyLinux packages. New installs have
+their release in `/etc/kittylinux/release`.
 
 ### E. `kitty-news` (new)
 `/usr/local/bin/kitty-news`

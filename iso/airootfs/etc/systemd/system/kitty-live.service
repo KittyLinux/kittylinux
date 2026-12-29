@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+[Unit]
+Description=KittyLinux live desktop
+ConditionKernelCommandLine=|kitty.desktop=xfce
+ConditionKernelCommandLine=|kitty.desktop=plasma
+After=systemd-user-sessions.service systemd-logind.service plymouth-quit.service
+Wants=systemd-logind.service
+
+[Service]
+User=live
+PAMName=login
+WorkingDirectory=/home/live
+TTYPath=/dev/tty7
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty7
+UtmpMode=user
+Environment=XDG_SEAT=seat0 XDG_VTNR=7 XDG_SESSION_CLASS=user
+# The desktops manage Wi-Fi and Ethernet with NetworkManager; the text live system uses iwd and networkd
+ExecStartPre=+-/usr/bin/systemctl mask --runtime --now iwd.service systemd-networkd.socket systemd-networkd.service systemd-networkd-wait-online.service
+ExecStartPre=+-/usr/bin/systemctl start --no-block NetworkManager.service
+ExecStartPre=+/usr/bin/chvt 7
+ExecStart=/usr/local/bin/kitty-live-session
+ExecStopPost=+-/usr/bin/chvt 1
+
+[Install]
+WantedBy=multi-user.target

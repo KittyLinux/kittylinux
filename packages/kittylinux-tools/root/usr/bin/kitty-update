@@ -3,11 +3,12 @@
 # Copyright (C) 2026 KittyLinux contributors
 #
 # kitty-update: safe full-system update (spec section 3.D).
-#   news check -> snapshot -> packages (paru or pacman) -> Flatpaks -> summary
+#   news check -> snapshot -> signing keys -> packages (paru or pacman) -> additions for older
+#   installs -> Flatpaks -> summary
 # Run it as your normal user; it asks for sudo when it needs root.
 set -Eeuo pipefail
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 MAGENTA=$'\e[38;2;255;95;175m'; CYAN=$'\e[38;2;62;198;224m'; RED=$'\e[1;31m'; YELLOW=$'\e[33m'; RESET=$'\e[0m'
 [[ -t 1 ]] || { MAGENTA=""; CYAN=""; RED=""; YELLOW=""; RESET=""; }
 
@@ -30,12 +31,36 @@ usage() {
     cat <<EOF
 Usage: kitty-update [--yes]
 
-Updates KittyLinux safely: checks the news, takes a snapshot, updates
-packages and Flatpaks, then tells you whether to reboot.
+Brings this computer to the newest KittyLinux: checks the news, takes a
+snapshot, updates every package and Flatpak, adds what newer KittyLinux
+installs come with, then tells you whether to reboot.
 
   -y, --yes     Don't ask questions (still stops on news that needs manual action)
   --version     Show the version
 EOF
+}
+
+update_failed() {
+    printf '\n%sThe update did not finish.%s Check the internet connection and run kitty-update again;\n' "$RED" "$RESET"
+    echo "packages that were already downloaded are kept. If it says something about keys or signatures: sudo kitty-repair"
+    exit 1
+}
+
+own_packages() { pacman -Q 2>/dev/null | grep -E '^(kittylinux-|khwd |linux-kitty |limine-)' || true; }
+
+# Packages that newer KittyLinux installs have for the desktops on this computer (the installer's
+# desktop_packages). Each one is added once: if you remove it, it stays removed.
+EXTRAS_DONE=/var/lib/kittylinux/extras
+missing_extras() {
+    local want=() name
+    pacman -Qq plasma-desktop &>/dev/null && want+=(plasma-nm plasma-pa powerdevil kscreen)
+    pacman -Qq xfce4-panel &>/dev/null && want+=(xfce4-pulseaudio-plugin xfce4-power-manager pavucontrol network-manager-applet)
+    pacman -Qq hyprland &>/dev/null || pacman -Qq sway &>/dev/null || pacman -Qq i3-wm &>/dev/null &&
+        want+=(noto-fonts libpulse pavucontrol brightnessctl playerctl network-manager-applet)
+    (( ${#want[@]} )) || return 0
+    while read -r name; do
+        pacman -Qq "$name" &>/dev/null || grep -qxF "$name" "$EXTRAS_DONE" 2>/dev/null || echo "$name"
+    done < <(printf '%s\n' "${want[@]}" | sort -u)
 }
 
 main() {
@@ -50,6 +75,8 @@ main() {
 
     local running_kernel snapshot="skipped" pkg_tool flatpak_result="skipped"
     running_kernel=$(uname -r)
+    local own_before own_changes extras=() extras_result="nothing to add"
+    own_before=$(own_packages)
 
     # 0. News
     step "Checking the news"
@@ -75,20 +102,45 @@ main() {
     fi
 
     # 2. Packages
+    # New signing keys first: a computer that wasn't updated for a while can't check newer packages
+    step "Updating the signing keys"
+    local keyrings=(archlinux-keyring)
+    pacman -Qq kittylinux-keyring &>/dev/null && keyrings+=(kittylinux-keyring)
+    as_root pacman -Sy --needed --noconfirm --disable-download-timeout "${keyrings[@]}" ||
+        warn "couldn't update the signing keys, continuing"
+    grep -q '^\[kittylinux\]' /etc/pacman.conf ||
+        warn "the KittyLinux repository isn't in /etc/pacman.conf, so KittyLinux's own packages won't be updated. To repair that: sudo kitty-repair"
+
     step "Updating packages"
-    local noconfirm=()
-    (( yes )) && noconfirm=(--noconfirm)
+    # Slow connections: wait for the download instead of giving up
+    local noconfirm=(--disable-download-timeout)
+    (( yes )) && noconfirm+=(--noconfirm)
     if command -v paru >/dev/null && [[ -n $TARGET_USER && $TARGET_USER != root ]]; then
         pkg_tool="paru (repos + AUR)"
-        # KittyLinux packages that aren't in any repo yet (installed from the ISO) must never be
-        # "updated" from an AUR package that happens to have the same name
+        # KittyLinux packages that aren't in any repo (no [kittylinux] in pacman.conf) must never be
+        # "updated" from an AUR package with the same name: some take very long to build
         local own=() ignore=()
-        mapfile -t own < <(pacman -Qqm 2>/dev/null | grep -E '^(kittylinux-.*|khwd)$' || true)
+        mapfile -t own < <(pacman -Qqm 2>/dev/null | grep -E '^(kittylinux-.*|khwd|linux-kitty.*|limine-(mkinitcpio-hook|snapper-sync))$' || true)
         (( ${#own[@]} )) && ignore=(--ignore "$(IFS=,; echo "${own[*]}")")
-        as_user paru -Syu "${noconfirm[@]}" "${ignore[@]}"
+        as_user paru -Syu "${noconfirm[@]}" "${ignore[@]}" || update_failed
     else
         pkg_tool="pacman (repos only)"
-        as_root pacman -Syu "${noconfirm[@]}"
+        as_root pacman -Syu "${noconfirm[@]}" || update_failed
+    fi
+    own_changes=$(diff <(echo "$own_before") <(own_packages) | sed -n 's/^> /    /p' || true)
+
+    # What newer KittyLinux installs come with
+    mapfile -t extras < <(missing_extras)
+    if (( ${#extras[@]} )); then
+        step "Adding what newer KittyLinux installs have"
+        if as_root pacman -S --needed "${noconfirm[@]}" "${extras[@]}"; then
+            extras_result="added ${extras[*]}"
+            as_root mkdir -p "${EXTRAS_DONE%/*}"
+            printf '%s\n' "${extras[@]}" | as_root tee -a "$EXTRAS_DONE" >/dev/null
+        else
+            warn "they weren't added; kitty-update will offer them again next time"
+            extras_result="not added"
+        fi
     fi
 
     # 3. Flatpaks
@@ -112,7 +164,14 @@ main() {
     step "Done"
     echo "  Snapshot:  $snapshot"
     echo "  Packages:  updated with $pkg_tool"
+    echo "  Additions: $extras_result"
     echo "  Flatpaks:  $flatpak_result"
+    if [[ -n $own_changes ]]; then
+        echo "  New KittyLinux versions:"
+        echo "$own_changes"
+    else
+        echo "  KittyLinux itself was already the newest version."
+    fi
     if [[ ! -d /usr/lib/modules/$running_kernel ]]; then
         printf '  %sReboot needed:%s the kernel was updated (running %s).\n' "$CYAN" "$RESET" "$running_kernel"
     else

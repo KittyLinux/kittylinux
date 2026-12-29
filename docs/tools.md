@@ -6,6 +6,7 @@ packages, and they all answer `--help` and `--version`.
 | Tool | What it does |
 |---|---|
 | [`kitty-update`](#kitty-update) | Updates everything safely |
+| [`kitty-repair`](#kitty-repair) | Repairs a system that can't update any more |
 | [`kitty-news`](#kitty-news) | Shows KittyLinux and Arch news |
 | [`kitty-suite`](#kitty-suite) | Installs bundles of apps |
 | [`kitty-welcome`](#kitty-welcome) | The Welcome app |
@@ -18,22 +19,63 @@ packages, and they all answer `--help` and `--version`.
 kitty-update [--yes]
 ```
 
-Updates the whole system in a safe order:
+Brings the whole system to the newest KittyLinux, in a safe order. You never need a new ISO to get a newer
+version.
 
 1. **News:** runs `kitty-news --has-manual`. If an unread KittyLinux or Arch news item says an update
    needs manual action, `kitty-update` shows it and stops. Read it, do what it says, then run
    `kitty-news --mark-read` and update again.
 2. **Snapshot:** takes a Snapper snapshot named "kitty-update pre", if Snapper is set up.
-3. **Packages:** `paru -Syu` if `paru` is installed (also updates AUR packages), otherwise
+3. **Signing keys:** the newest Arch and KittyLinux keys, so newer packages can be checked.
+4. **Packages:** `paru -Syu` if `paru` is installed (also updates AUR packages), otherwise
    `pacman -Syu`. KittyLinux's own packages are never replaced with AUR packages of the same name.
-4. **Flatpaks:** `flatpak update`.
-5. **Summary:** what was updated, and whether you need to restart (after a kernel update).
+5. **Additions:** packages that newer KittyLinux installs have for your desktop, such as the sound
+   settings. Each one is offered once: if you remove it, it stays removed.
+6. **Flatpaks:** `flatpak update`.
+7. **Summary:** what was updated, the new KittyLinux versions, and whether you need to restart (after a
+   kernel update).
+
+On Xfce, the volume button and battery indicator appear at the next login on accounts that don't have
+them. Remove one and it stays removed; `kitty-xfce-buttons --force` brings them back.
 
 Run it as your normal user; it asks for your password when it needs it.
 
 | Option | |
 |---|---|
 | `-y`, `--yes` | Don't ask questions. Still stops for news that needs manual action. |
+
+## kitty-repair
+
+```
+sudo kitty-repair [--check] [--yes]
+```
+
+For KittyLinux installs that can't update any more, or that came from an old ISO. It works on every
+release since the first one (2026.12.15). It finds out which release you have, checks the points below,
+repairs what is wrong and then updates everything:
+
+- the clock (a wrong clock makes every signature look invalid)
+- the lock of an update that was stopped halfway
+- the Arch mirrors and repositories in `/etc/pacman.conf`
+- the Arch signing keys and the [KittyLinux signing key](repository.md#the-signing-key)
+- the KittyLinux repository
+- missing KittyLinux packages, and the old tools of the first release
+
+**Don't have it yet?** Older systems get it from the website:
+
+```
+curl -fLO https://kittylinux.github.io/kittylinux/kitty-repair.sh
+sudo bash kitty-repair.sh
+```
+
+It takes a snapshot first and keeps a copy of every setting it changes in
+`/var/lib/kittylinux/repair-backup-DATE`. It doesn't touch your own files, the partitions or the
+bootloader. The KittyLinux key is only used when its fingerprint is exactly the one in the script.
+
+| Option | |
+|---|---|
+| `--check` | Only show what is wrong. Changes nothing. |
+| `-y`, `--yes` | Don't ask questions |
 
 ## kitty-news
 

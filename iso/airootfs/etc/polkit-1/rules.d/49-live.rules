@@ -1,0 +1,4 @@
+// The live user on the ISO needs no password. Not part of installed systems.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "live") { return polkit.Result.YES; }
+});

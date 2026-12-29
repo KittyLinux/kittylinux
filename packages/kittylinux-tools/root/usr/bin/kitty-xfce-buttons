@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# Adds the volume button (the volume keys only work with it) and the battery indicator to the Xfce
+# panel of accounts made before the installer did it. Runs at login, and does its work only once per
+# account, so buttons you remove stay removed. "kitty-xfce-buttons --force" does it again.
+set -euo pipefail
+
+done_file=${XDG_STATE_HOME:-$HOME/.local/state}/kittylinux/xfce-buttons
+[[ -e $done_file && ${1:-} != --force ]] && exit 0
+query() { xfconf-query -c xfce4-panel "$@"; }
+
+# On the first login the panel needs a moment to write its settings
+for _ in {1..30}; do
+    panel=$(query -l 2>/dev/null | grep -m1 -oE '^/panels/panel-[0-9]+/plugin-ids$' || true)
+    [[ -n $panel ]] && break
+    sleep 1
+done
+[[ -n $panel ]] || exit 0
+
+mapfile -t ids < <(query -p "$panel" | grep -E '^[0-9]+$')
+(( ${#ids[@]} )) || exit 0
+plugins=$(query -lv | grep -E '^/plugins/plugin-[0-9]+ ')
+next=$(sed -E 's|^/plugins/plugin-([0-9]+) .*|\1|' <<<"$plugins" | sort -n | tail -n1)
+
+new=()
+for plugin in pulseaudio power-manager-plugin; do
+    [[ -f /usr/share/xfce4/panel/plugins/$plugin.desktop ]] || continue
+    grep -qE " $plugin\$" <<<"$plugins" && continue
+    next=$((next + 1))
+    query -p "/plugins/plugin-$next" -n -t string -s "$plugin"
+    new+=("$next")
+done
+
+if (( ${#new[@]} )); then
+    # Next to the network icon (the system tray), or at the end of the panel without one
+    tray=$(sed -nE 's|^/plugins/plugin-([0-9]+) +systray$|\1|p' <<<"$plugins" | head -n1)
+    args=() placed=0
+    for id in "${ids[@]}"; do
+        args+=(-t int -s "$id")
+        if [[ $id == "$tray" ]]; then
+            for n in "${new[@]}"; do args+=(-t int -s "$n"); done
+            placed=1
+        fi
+    done
+    (( placed )) || for n in "${new[@]}"; do args+=(-t int -s "$n"); done
+    query -p "$panel" --force-array "${args[@]}"
+    xfce4-panel --restart
+fi
+mkdir -p "${done_file%/*}"
+touch "$done_file"

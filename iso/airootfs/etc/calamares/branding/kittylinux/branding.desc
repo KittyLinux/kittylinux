@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+---
+componentName: kittylinux
+welcomeStyleCalamares: false
+welcomeExpandingLogo: false
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+    productName: "KittyLinux"
+    shortProductName: "KittyLinux"
+    version: ""
+    shortVersion: ""
+    versionedName: "KittyLinux"
+    shortVersionedName: "KittyLinux"
+    bootloaderEntryName: "KittyLinux"
+    productUrl: "https://kittylinux.github.io/kittylinux/"
+    supportUrl: "https://github.com/KittyLinux/kittylinux/discussions"
+    knownIssuesUrl: "https://github.com/KittyLinux/kittylinux/issues"
+    releaseNotesUrl: "https://github.com/KittyLinux/kittylinux/releases"
+images:
+    productIcon: "/usr/share/pixmaps/kittylinux.png"
+    productLogo: "/usr/share/pixmaps/kittylinux.png"
+    productWelcome: "/usr/share/pixmaps/kittylinux.png"
+style:
+    SidebarBackground: "#1A1A1A"
+    SidebarText: "#FFFFFF"
+    SidebarTextCurrent: "#1A1A1A"
+    SidebarBackgroundCurrent: "#FF5FAF"
+slideshow: "show.qml"
+slideshowAPI: 2

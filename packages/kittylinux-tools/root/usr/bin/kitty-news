@@ -12,7 +12,7 @@
 # Never fails because of the network: offline it prints "news unavailable" and exits 0.
 set -Euo pipefail
 
-VERSION="0.1.0"
+VERSION="0.1.1"
 KITTY_FEED="${KITTY_NEWS_FEED:-https://kittylinux.github.io/kittylinux/news.xml}"
 ARCH_FEED="https://archlinux.org/feeds/news/"
 LIMIT=10
@@ -85,8 +85,14 @@ all_items() {
 }
 
 last_read() {
-    # Never read before (fresh install): only the last 14 days count as unread
-    if [[ -r $STAMP ]]; then cat "$STAMP"; else echo $(( $(date +%s) - 14 * 86400 )); fi
+    if [[ -r $STAMP ]]; then cat "$STAMP"; return; fi
+    # Never read before: only the last 14 days count as unread, and nothing from before KittyLinux was
+    # installed (the first line of pacman's log), because a new install already has those changes
+    local since installed
+    since=$(( $(date +%s) - 14 * 86400 ))
+    installed=$(sed -n '1s/^\[\([^]]*\)\].*/\1/p' /var/log/pacman.log 2>/dev/null) || installed=""
+    installed=$(date -d "${installed:-@0}" +%s 2>/dev/null) || installed=0
+    echo $(( installed > since ? installed : since ))
 }
 
 mark_read() {

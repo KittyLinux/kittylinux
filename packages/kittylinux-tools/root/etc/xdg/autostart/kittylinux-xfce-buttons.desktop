@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=KittyLinux panel buttons
+Comment=Adds the volume button and battery indicator to the Xfce panel, once
+Exec=kitty-xfce-buttons
+OnlyShowIn=XFCE;
+NoDisplay=true

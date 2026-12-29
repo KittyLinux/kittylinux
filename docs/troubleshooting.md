@@ -86,6 +86,19 @@ entry has the wrong UUID. Start the live USB and compare `blkid` with the `root=
 `rd.luks.name=`) value in `/boot/limine.conf`, `/boot/loader/entries/kittylinux.conf` or
 `/etc/default/grub`, using [the repair shell](#repair-from-the-live-usb).
 
+## Updates don't work
+
+Errors about keys, signatures, "invalid or corrupted package", "unable to lock database" or a missing
+repository, or an install from an old ISO: run the repair script. It checks which release you have,
+repairs what is wrong and updates everything.
+
+```
+curl -fLO https://kittylinux.github.io/kittylinux/kitty-repair.sh
+sudo bash kitty-repair.sh
+```
+
+To only look, without changing anything, add `--check`. See [`kitty-repair`](tools.md#kitty-repair).
+
 ## Undo a bad update
 
 `kitty-update` takes a snapshot before every update. You have three ways back.

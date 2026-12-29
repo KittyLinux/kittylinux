@@ -1,0 +1,41 @@
+// KittyLinux bar for Hyprland and Sway. Your own copy goes in ~/.config/waybar/config.jsonc
+{
+    "layer": "top",
+    "height": 30,
+    "spacing": 4,
+    "modules-left": ["@WM@/workspaces"],
+    "modules-center": ["@WM@/window"],
+    "modules-right": ["tray", "backlight", "pulseaudio", "network", "battery", "clock", "custom/power"],
+    "tray": { "spacing": 10 },
+    "backlight": {
+        "format": "{icon} {percent}%",
+        "format-icons": ["\uf186", "\uf185"],
+        "on-scroll-up": "brightnessctl -c backlight set 5%+",
+        "on-scroll-down": "brightnessctl -c backlight set 5%-",
+        "tooltip-format": "Brightness: scroll to change"
+    },
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "\uf6a9 muted",
+        "format-icons": { "headphone": "\uf025", "default": ["\uf026", "\uf027", "\uf028"] },
+        "on-click": "pavucontrol",
+        "on-click-right": "pactl set-sink-mute @DEFAULT_SINK@ toggle",
+        "tooltip-format": "{desc}\nClick: settings, right-click: mute, scroll: volume"
+    },
+    "network": {
+        "format-wifi": "\uf1eb {signalStrength}%",
+        "format-ethernet": "\uf796 wired",
+        "format-disconnected": "\uf071 offline",
+        "tooltip-format-wifi": "{essid}",
+        "on-click": "kitty nmtui"
+    },
+    "battery": {
+        "states": { "warning": 30, "critical": 15 },
+        "format": "{icon} {capacity}%",
+        "format-charging": "\uf0e7 {capacity}%",
+        "format-plugged": "\uf1e6 {capacity}%",
+        "format-icons": ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"]
+    },
+    "clock": { "format": "{:%Y-%m-%d %H:%M}", "tooltip-format": "<tt>{calendar}</tt>" },
+    "custom/power": { "format": "\uf011", "tooltip": false, "on-click": "kitty-power-menu" }
+}

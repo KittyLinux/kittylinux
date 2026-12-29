@@ -14,7 +14,7 @@ logo.sprite.SetOpacity(0);
 # Spinner: 8 dots, the bright one goes round
 dots = 8;
 for (i = 0; i < dots; i++) {
-    dot[i].image = Image.Text("●", 0.243, 0.776, 0.878);
+    dot[i].image = Image("dot.png");   # not text: the start-up image's font has no ●
     dot[i].sprite = Sprite(dot[i].image);
     angle = i * 2 * 3.14159 / dots;
     dot[i].sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 + Math.Cos(angle) * 18 - 5,
@@ -35,25 +35,25 @@ fun refresh_callback() {
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
-# Disk encryption passphrase prompt
+# Disk encryption passphrase prompt. "global." keeps the texts: without it they vanish when the function ends
 fun display_password_callback(prompt, bullets) {
-    prompt_sprite = Sprite(Image.Text(prompt, 1, 0.373, 0.686));
-    prompt_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - 150, logo.y + logo.image.GetHeight() + 80, 3);
+    global.prompt_sprite = Sprite(Image.Text(prompt, 1, 0.373, 0.686));
+    global.prompt_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - 150, logo.y + logo.image.GetHeight() + 80, 3);
     stars = "";
-    for (i = 0; i < bullets; i++) stars += "●";
-    bullet_sprite = Sprite(Image.Text(stars, 1, 1, 1));
-    bullet_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - 150, logo.y + logo.image.GetHeight() + 110, 3);
+    for (i = 0; i < bullets; i++) stars += "*";
+    global.bullet_sprite = Sprite(Image.Text(stars, 1, 1, 1));
+    global.bullet_sprite.SetPosition(Window.GetX() + Window.GetWidth() / 2 - 150, logo.y + logo.image.GetHeight() + 110, 3);
 }
 Plymouth.SetDisplayPasswordFunction(display_password_callback);
 
 fun display_normal_callback() {
-    prompt_sprite = NULL;
-    bullet_sprite = NULL;
+    global.prompt_sprite = NULL;
+    global.bullet_sprite = NULL;
 }
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 
 fun message_callback(text) {
-    msg_sprite = Sprite(Image.Text(text, 0.8, 0.8, 0.8));
-    msg_sprite.SetPosition(Window.GetX() + 20, Window.GetY() + Window.GetHeight() - 40, 4);
+    global.msg_sprite = Sprite(Image.Text(text, 0.8, 0.8, 0.8));
+    global.msg_sprite.SetPosition(Window.GetX() + 20, Window.GetY() + Window.GetHeight() - 40, 4);
 }
 Plymouth.SetMessageFunction(message_callback);

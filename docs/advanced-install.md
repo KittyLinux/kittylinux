@@ -314,10 +314,10 @@ Change it to fit your computer:
 | Desktop | Packages |
 |---|---|
 | GNOME | `gnome-shell gnome-control-center nautilus kitty gdm zenity xdg-desktop-portal-gnome gnome-software` |
-| Xfce | `xfce4 xfce4-goodies kitty lightdm lightdm-gtk-greeter zenity xdg-desktop-portal-gtk` |
-| Hyprland | `hyprland kitty waybar wofi dunst xdg-desktop-portal-hyprland polkit-kde-agent zenity` |
-| Sway | `sway kitty waybar wofi dunst xdg-desktop-portal-wlr polkit-kde-agent zenity` |
-| i3 | `xorg-server xorg-xinit i3-wm kitty dmenu dunst zenity` |
+| Xfce | `xfce4 xfce4-goodies pavucontrol network-manager-applet kitty lightdm lightdm-gtk-greeter zenity xdg-desktop-portal-gtk` |
+| Hyprland | `hyprland kitty waybar wofi dunst dolphin xdg-desktop-portal-hyprland polkit-kde-agent zenity noto-fonts otf-font-awesome libpulse pavucontrol brightnessctl playerctl network-manager-applet` |
+| Sway | `sway swaybg kitty waybar wofi dunst grim xdg-desktop-portal-wlr polkit-kde-agent zenity noto-fonts otf-font-awesome libpulse pavucontrol brightnessctl playerctl network-manager-applet` |
+| i3 | `xorg-server xorg-xinit i3-wm i3status i3lock xss-lock dex kitty dmenu dunst zenity noto-fonts libpulse pavucontrol brightnessctl playerctl network-manager-applet` |
 | SSH server | `openssh`, and leave out the PipeWire, Firefox, LibreOffice and `python-gobject gtk4 libadwaita` lines |
 
 - **Sound:** keep the `pipewire ...` line with every desktop. Listing `pipewire-jack` and

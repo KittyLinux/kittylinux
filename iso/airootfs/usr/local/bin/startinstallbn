@@ -194,6 +194,18 @@ online() {
         || curl -fsS --max-time 10 -o /dev/null https://geo.mirror.pkgbuild.com/ 2>/dev/null
 }
 
+# iwd removes the Wi-Fi device when it stops: make it again, so NetworkManager can use it
+restore_wifi_devices() {
+    local phy n=0
+    for phy in /sys/class/ieee80211/*; do
+        [[ -e $phy ]] || continue
+        if ! compgen -G "$phy/device/net/*" >/dev/null; then
+            while [[ -e /sys/class/net/wlan$n ]]; do n=$(( n + 1 )); done
+            iw phy "${phy##*/}" interface add "wlan$n" type managed || true
+        fi
+    done
+}
+
 check_network() {
     while ! online; do
         (( AUTO )) && die "no internet connection"
@@ -212,6 +224,7 @@ check_network() {
                 ;;
             nmtui)
                 systemctl stop iwd systemd-networkd 2>/dev/null || true
+                restore_wifi_devices
                 systemctl start NetworkManager || true
                 nmtui || true
                 ;;
@@ -232,6 +245,16 @@ wait_for_clock() {
         sleep 1
     done
     echo "The clock isn't synchronized yet: $(date)" >>"$LOG"
+    # Some networks block time servers: take the time from a web server's answer if ours is far off
+    local web now
+    web=$(curl -sI --max-time 10 http://geo.mirror.pkgbuild.com/ 2>/dev/null | sed -n 's/^[Dd]ate: //p' | tr -d '\r' | head -n1) || true
+    web=$(date -d "${web:-invalid}" +%s 2>/dev/null) || return 0
+    now=$(date +%s)
+    if (( web - now > 600 || now - web > 600 )); then
+        timedatectl set-ntp false >>"$LOG" 2>&1 || true
+        date -s "@$web" >>"$LOG" 2>&1 || true
+        echo "Set the clock from the web: $(date)" >>"$LOG"
+    fi
 }
 
 # Hardware options typed at the live ISO's boot menu (nomodeset for a black screen, for example) are
@@ -492,6 +515,7 @@ step_disk() {
 
     yesno ENCRYPT "Encryption" "Encrypt KittyLinux with a passphrase (LUKS2)?\n\nYou'll type the passphrase every time the computer starts." --defaultno
     if [[ $ENCRYPT == yes && $MODE == manual && $UEFI == 0 ]]; then
+        (( AUTO )) && die "encryption with your own partitions needs UEFI mode"
         msg "Encryption" "Encryption in manual mode needs UEFI (in BIOS mode /boot would end up encrypted). Continuing without encryption."
         ENCRYPT=no
     fi
@@ -505,6 +529,9 @@ step_disk() {
 # ---------------------------------------------------------------- step 2: user & system
 
 HOSTNAME_="" USERNAME="" USER_PASS="" ROOT_PASS="" TIMEZONE="" LOCALE="" KEYMAP=""
+# Set by the graphical installer (Calamares), which runs this script for everything but the
+# partitions and the user accounts
+SKIP_USERS=no KEEP_MOUNTED=no XKB_LAYOUT="" XKB_VARIANT=""
 
 step_user() {
     while true; do
@@ -521,8 +548,10 @@ step_user() {
         msg "Username" "Use lowercase letters, numbers, _ and -, starting with a letter. 'root' isn't allowed."
         USERNAME=""
     done
-    ask_password USER_PASS "Your account" "password for $USERNAME" allow-empty
-    ask_password ROOT_PASS "Administrator (root)" "root password"
+    if [[ $SKIP_USERS != yes ]]; then
+        ask_password USER_PASS "Your account" "password for $USERNAME" allow-empty
+        ask_password ROOT_PASS "Administrator (root)" "root password"
+    fi
 
     local zones=() z
     while read -r z; do zones+=("$z"); done < <(timedatectl list-timezones)
@@ -581,12 +610,15 @@ step_software() {
 
 desktop_packages() {
     case $DESKTOP in
-        plasma)     echo plasma-desktop kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm ;;
+        plasma)     echo plasma-desktop plasma-nm plasma-pa powerdevil kscreen kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm ;;
         gnome)      echo gnome-shell gnome-control-center nautilus kitty gdm zenity xdg-desktop-portal-gnome gnome-software ;;
-        xfce)       echo xfce4 xfce4-goodies kitty lightdm lightdm-gtk-greeter zenity xdg-desktop-portal-gtk ;;
-        hyprland)   echo hyprland kitty waybar wofi dunst xdg-desktop-portal-hyprland polkit-kde-agent zenity ;;
-        sway)       echo sway kitty waybar wofi dunst xdg-desktop-portal-wlr polkit-kde-agent zenity ;;
-        i3)         echo xorg-server xorg-xinit i3-wm kitty dmenu dunst zenity ;;
+        xfce)       echo xfce4 xfce4-goodies pavucontrol kitty lightdm lightdm-gtk-greeter network-manager-applet zenity xdg-desktop-portal-gtk ;;
+        hyprland)   echo hyprland kitty waybar wofi dunst dolphin xdg-desktop-portal-hyprland polkit-kde-agent zenity \
+                        noto-fonts otf-font-awesome libpulse pavucontrol brightnessctl playerctl network-manager-applet ;;
+        sway)       echo sway swaybg kitty waybar wofi dunst grim xdg-desktop-portal-wlr polkit-kde-agent zenity \
+                        noto-fonts otf-font-awesome libpulse pavucontrol brightnessctl playerctl network-manager-applet ;;
+        i3)         echo xorg-server xorg-xinit i3-wm i3status i3lock xss-lock dex kitty dmenu dunst zenity \
+                        noto-fonts libpulse pavucontrol brightnessctl playerctl network-manager-applet ;;
         ssh-server) echo openssh ;;
     esac
     # Every desktop: PipeWire for all audio (listed here so pacman never picks jack2 or pulseaudio
@@ -680,8 +712,11 @@ save_state() { printf '%s=%q\n' "$1" "$2" >>"$STATE"; }
 
 # A failed earlier attempt can leave partitions of $DISK mounted or unlocked; free them before erasing
 release_disk() {
-    local part mnt
-    swapoff -a || true
+    local part mnt swap
+    # Only swap on this disk: the live system may need its compressed swap in RAM
+    while read -r swap; do
+        if [[ $swap == "$DISK"* || $swap == "$MNT"/* ]]; then swapoff "$swap" || true; fi
+    done < <(swapon --show=NAME --noheadings --raw)
     umount -R "$MNT" 2>/dev/null || true
     [[ -e /dev/mapper/cryptroot ]] && { cryptsetup close cryptroot || true; }
     for part in $(lsblk -pnlo NAME,TYPE "$DISK" | awk '$2 == "part" { print $1 }'); do
@@ -801,15 +836,73 @@ do_format_mount() {
     fi
 }
 
+# Prints how many files to download at once for a speed in bytes per second
+downloads_for_speed() {
+    if   (( $1 < 1000000 )); then echo 1
+    elif (( $1 < 3000000 )); then echo 2
+    elif (( $1 < 8000000 )); then echo 4
+    elif (( $1 < 20000000 )); then echo 6
+    else echo 10; fi
+}
+
+# Measures the download speed (8 seconds at most) from the mirror that will be used, and sets how many
+# files pacman downloads at once: many at once make weak Wi-Fi stall
+choose_download_speed() {
+    local server url speed files
+    set_progress 80 "Checking your internet speed..."
+    server=$(sed -n 's/^Server *= *//p' /etc/pacman.d/mirrorlist | head -n1)
+    server=${server:-'https://geo.mirror.pkgbuild.com/$repo/os/$arch'}
+    url=${server//'$repo'/extra}; url=${url//'$arch'/x86_64}/extra.files
+    speed=$(curl -sL --connect-timeout 5 --max-time 8 -o /dev/null -w '%{speed_download}' "$url" 2>/dev/null) || true
+    speed=${speed%%.*}
+    [[ $speed =~ ^[0-9]+$ ]] || speed=0
+    files=$(downloads_for_speed "$speed")
+    sed -i "s/^ParallelDownloads.*/ParallelDownloads = $files/" /etc/pacman.conf
+    echo "Internet speed: $(( speed / 1000 )) kB/s, downloading $files file(s) at once"
+}
+
+# Runs a download command up to 8 times: weak Wi-Fi or one bad mirror shouldn't end the install. pacman keeps
+# what it has downloaded, so every attempt gets further. Every failure halves the number of files downloaded
+# at once (the new system keeps the number that worked).
+try_again() {
+    local try files
+    for try in {1..8}; do
+        "$@" && return 0
+        echo "Attempt $try of 8 failed: $1"
+        files=$(sed -n 's/^ParallelDownloads *= *//p' /etc/pacman.conf)
+        files=$(( ${files:-2} / 2 ))
+        if (( files < 1 )); then files=1; fi
+        sed -i "s/^ParallelDownloads.*/ParallelDownloads = $files/" /etc/pacman.conf
+        if (( try < 8 )); then sleep 5; fi
+    done
+    return 1
+}
+
+# The live system makes pacman's keys in pacman-init.service, but only once the clock is synchronized. When
+# Wi-Fi is connected late, that hasn't happened yet and every signature check fails: make them here.
+ensure_keyring() {
+    systemctl is-active --quiet pacman-init.service && return 0
+    echo "Preparing the package signing keys (this can take a few minutes on an old computer)..."
+    systemctl stop pacman-init.service 2>/dev/null || true
+    # A key helper left over from an interrupted attempt can't make new keys
+    gpgconf --homedir /etc/pacman.d/gnupg --kill gpg-agent 2>/dev/null || true
+    pacman-key --init && pacman-key --populate
+}
+
 do_mirrors() {
     echo "Ranking Arch mirrors (this takes a minute)..."
     reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist \
         || echo "reflector failed, keeping the current mirrorlist"
+    # A last resort when the ranked mirrors fail: Arch's own, which picks a server nearby
+    grep -q 'geo.mirror.pkgbuild.com' /etc/pacman.d/mirrorlist \
+        || echo 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' >>/etc/pacman.d/mirrorlist
     install -m644 "$DATA/installer/pacman.conf" /etc/pacman.conf
+    choose_download_speed
     # The KittyLinux packages come from the ISO itself (only for installing: the new system's
     # pacman.conf doesn't get this section)
     sed -i "0,/^\[core\]/s##[kittylinux]\\nSigLevel = Optional TrustAll\\nServer = file://$LOCAL_REPO\\n\\n[core]#" /etc/pacman.conf
-    pacman -Sy --noconfirm archlinux-keyring
+    ensure_keyring || { echo "Couldn't prepare the package signing keys" >&2; return 1; }
+    try_again pacman -Sy --noconfirm archlinux-keyring
     # Packages built on GitHub (linux-kitty, the Limine tools) are signed with the KittyLinux key, and
     # pacstrap checks signatures with the live system's keyring: add the key there first
     if pacman -Si "$KITTY_KEYRING" &>/dev/null; then
@@ -907,6 +1000,12 @@ do_pacstrap() {
     [[ $BOOTLOADER == limine ]] && prepare_limine
     # shellcheck disable=SC2046  # word splitting is intended: package lists
     mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages) $(vm_packages))
+    # filter_available leaves out packages it can't find. Without these the new system can't start.
+    local needed
+    for needed in base "$KERNEL" linux-firmware btrfs-progs "$BOOTLOADER"; do
+        [[ $needed == systemd-boot || " ${pkgs[*]} " == *" $needed "* ]] \
+            || { echo "The package $needed can't be found. Check the internet connection and try again." >&2; return 1; }
+    done
     set_progress 0 "Working out what to download..."
     read -r total count < <(download_total "${pkgs[@]}")
     echo "Installing $count packages ($(( total / 1048576 )) MiB to download). This is the longest step."
@@ -916,10 +1015,10 @@ do_pacstrap() {
         pacstrap_progress "$MNT/var/cache/pacman/pkg" "$total" "$count" "$log_start" &
         monitor=$!
     fi
-    pacstrap -K "$MNT" "${pkgs[@]}" || rc=$?
+    try_again pacstrap -K "$MNT" "${pkgs[@]}" || rc=$?
     [[ -n $monitor ]] && { kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true; }
     (( rc == 0 )) || return "$rc"
-    genfstab -U "$MNT" >>"$MNT/etc/fstab"
+    genfstab -U "$MNT" >"$MNT/etc/fstab"
     # Mount Btrfs subvolumes by name only: after a snapshot rollback the new @ has another id
     sed -i 's/subvolid=[0-9]*,//; s/,subvolid=[0-9]*//' "$MNT/etc/fstab"
     if [[ $SWAP == swapfile ]]; then
@@ -932,12 +1031,87 @@ inchroot() { arch-chroot "$MNT" "$@"; }
 # Something optional failed: the install goes on, and the last screen says so
 warn() { echo "WARNING: $*"; echo "$*" >>"$WARNINGS"; }
 
+# Every desktop gets buttons for volume, brightness, battery and network, and working special keys.
+# Runs before the accounts are made: new accounts copy /etc/skel.
+do_desktop_settings() {
+    local files=$DATA/installer/desktops f
+    case $DESKTOP in
+        xfce)
+            # The standard panel has no volume button, and the volume keys only work with it. Add it and the
+            # battery indicator next to the network icon (plugin 6, the system tray).
+            f=$MNT/etc/xdg/xfce4/panel/default.xml
+            if [[ -f $f ]] && ! grep -q '"pulseaudio"' "$f"; then
+                sed -i -f "$files/xfce-panel.sed" "$f"
+            fi
+            ;;
+        hyprland|sway)
+            # Both have the special keys in their own settings; they get a bar, and shortcuts that open
+            # the apps KittyLinux installs
+            install -Dm755 "$files/kitty-power-menu" "$MNT/usr/local/bin/kitty-power-menu"
+            mkdir -p "$MNT/etc/xdg/waybar"
+            sed "s/@WM@/$DESKTOP/" "$files/waybar.jsonc" >"$MNT/etc/xdg/waybar/config.jsonc"
+            install -m644 "$files/waybar.css" "$MNT/etc/xdg/waybar/style.css"
+            # Desktop PCs have no screen brightness to show
+            compgen -G '/sys/class/backlight/*' >/dev/null ||
+                sed -i 's/"backlight", //' "$MNT/etc/xdg/waybar/config.jsonc"
+            if [[ $DESKTOP == sway ]]; then
+                # Without "-c backlight", brightnessctl switches the Num Lock light on PCs without a backlight
+                sed -i -e 's|exec brightnessctl set|exec brightnessctl -c backlight set|' -e 's|^set \$term .*|set $term kitty|' -e 's|^set \$menu .*|set $menu wofi --show drun|' \
+                    -e 's|^    status_command while date.*|    swaybar_command waybar|' "$MNT/etc/sway/config"
+                mkdir -p "$MNT/etc/sway/config.d"
+                printf '%s\n' '# Written by the KittyLinux installer' 'exec nm-applet --indicator' \
+                    'exec /usr/lib/polkit-kde-authentication-agent-1' >"$MNT/etc/sway/config.d/60-kittylinux.conf"
+            elif [[ -f $MNT/usr/share/hypr/hyprland.lua ]]; then
+                mkdir -p "$MNT/etc/skel/.config/hypr"
+                sed -e 's|^local menu .*|local menu        = "wofi --show drun"|' \
+                    -e 's|"brightnessctl -e4|"brightnessctl -c backlight -e4|' "$MNT/usr/share/hypr/hyprland.lua" \
+                    >"$MNT/etc/skel/.config/hypr/hyprland.lua"
+                cat >>"$MNT/etc/skel/.config/hypr/hyprland.lua" <<'EOF'
+
+-- Added by the KittyLinux installer: the bar, the network icon and password windows
+hl.on("hyprland.start", function ()
+    hl.exec_cmd("waybar")
+    hl.exec_cmd("nm-applet --indicator")
+    hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
+end)
+EOF
+            fi
+            ;;
+        i3)
+            # i3 has the volume keys, but not brightness and playback. config.keycodes is what new users get.
+            for f in "$MNT/etc/i3/config" "$MNT/etc/i3/config.keycodes"; do
+                grep -q XF86MonBrightnessUp "$f" && continue
+                sed -i '/XF86AudioMicMute/a\
+# Brightness and playback keys (KittyLinux)\
+bindsym XF86MonBrightnessUp exec --no-startup-id brightnessctl -c backlight set 5%+\
+bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl -c backlight set 5%-\
+bindsym XF86AudioPlay exec --no-startup-id playerctl play-pause\
+bindsym XF86AudioNext exec --no-startup-id playerctl next\
+bindsym XF86AudioPrev exec --no-startup-id playerctl previous' "$f"
+            done
+            if ! grep -q '^order += "volume' "$MNT/etc/i3status.conf"; then
+                sed -i '/^order += "battery all"/i order += "volume master"' "$MNT/etc/i3status.conf"
+                printf '\nvolume master {\n        format = "Volume: %%volume"\n        format_muted = "Volume: muted"\n        device = "default"\n}\n' \
+                    >>"$MNT/etc/i3status.conf"
+            fi
+            echo 'exec i3' >"$MNT/etc/skel/.xinitrc"   # for startx
+            ;;
+    esac
+}
+
 do_configure() {
+    do_desktop_settings
     # KittyLinux identity, tools and settings come from the packages installed by pacstrap
     # (kittylinux-branding, -tools, -settings, -ananicy-rules, khwd)
     mkdir -p "$MNT/etc/kittylinux"
     echo "$CPU_LEVEL" >"$MNT/etc/kittylinux/cpu-level"
+    # Which release this was installed from (kitty-repair shows it); archiso writes /version
+    [[ -s /version ]] && install -m644 /version "$MNT/etc/kittylinux/release"
     install -m644 "$DATA/installer/pacman.conf" "$MNT/etc/pacman.conf"
+    # Updates use the number of downloads at once that suited this internet connection
+    local files
+    files=$(sed -n 's/^ParallelDownloads *= *//p' /etc/pacman.conf)
+    sed -i "s/^ParallelDownloads.*/ParallelDownloads = ${files:-5}/" "$MNT/etc/pacman.conf"
     # Online KittyLinux repository, checked with the key from kittylinux-keyring
     if inchroot pacman -Q "$KITTY_KEYRING" &>/dev/null; then
         sed -i '0,/^\[core\]/s##[kittylinux]\nInclude = /etc/pacman.d/kittylinux-mirrorlist\n\n[core]#' "$MNT/etc/pacman.conf"
@@ -954,6 +1128,19 @@ do_configure() {
     inchroot locale-gen
     echo "LANG=$LOCALE" >"$MNT/etc/locale.conf"
     echo "KEYMAP=$KEYMAP" >"$MNT/etc/vconsole.conf"
+    if [[ -n $XKB_LAYOUT ]]; then
+        # The desktop's keyboard layout (X11, and Wayland desktops that ask systemd-localed)
+        mkdir -p "$MNT/etc/X11/xorg.conf.d"
+        cat >"$MNT/etc/X11/xorg.conf.d/00-keyboard.conf" <<EOF
+# Written by the KittyLinux installer. Change it with: localectl set-x11-keymap
+Section "InputClass"
+        Identifier "system-keyboard"
+        MatchIsKeyboard "on"
+        Option "XkbLayout" "$XKB_LAYOUT"
+        Option "XkbVariant" "$XKB_VARIANT"
+EndSection
+EOF
+    fi
     echo "$HOSTNAME_" >"$MNT/etc/hostname"
     cat >"$MNT/etc/hosts" <<EOF
 127.0.0.1   localhost
@@ -962,25 +1149,36 @@ do_configure() {
 EOF
 
     # Users (passwords go through stdin, never the log)
-    inchroot id -u "$USERNAME" &>/dev/null || inchroot useradd -m -G wheel -s /usr/bin/fish "$USERNAME"
-    if [[ -n $USER_PASS ]]; then
-        printf '%s:%s\n' "$USERNAME" "$USER_PASS" | inchroot chpasswd
-    else
-        inchroot passwd -d "$USERNAME"   # chosen in the installer, after a warning
+    if [[ $SKIP_USERS != yes ]]; then
+        inchroot id -u "$USERNAME" &>/dev/null || inchroot useradd -m -G wheel -s /usr/bin/fish "$USERNAME"
+        if [[ -n $USER_PASS ]]; then
+            printf '%s:%s\n' "$USERNAME" "$USER_PASS" | inchroot chpasswd
+        else
+            inchroot passwd -d "$USERNAME"   # chosen in the installer, after a warning
+        fi
+        printf 'root:%s\n' "$ROOT_PASS" | inchroot chpasswd
     fi
-    printf 'root:%s\n' "$ROOT_PASS" | inchroot chpasswd
     install -m440 /dev/stdin "$MNT/etc/sudoers.d/10-kittylinux-wheel" <<<'%wheel ALL=(ALL:ALL) ALL'
     inchroot visudo -cf /etc/sudoers.d/10-kittylinux-wheel
 
     # Snapper: config for / using the @snapshots subvolume
-    umount "$MNT/.snapshots"
-    rmdir "$MNT/.snapshots"
-    inchroot snapper --no-dbus -c root create-config /
-    btrfs subvolume delete "$MNT/.snapshots"
-    mkdir "$MNT/.snapshots"
-    mount -o "$BTRFS_OPTS,subvol=@snapshots" "$ROOT_DEV" "$MNT/.snapshots"
+    # (an "if", so that Retry works after a later part of this step failed)
+    if [[ ! -e $MNT/etc/snapper/configs/root ]]; then
+        umount "$MNT/.snapshots"
+        rmdir "$MNT/.snapshots"
+        inchroot snapper --no-dbus -c root create-config /
+        btrfs subvolume delete "$MNT/.snapshots"
+        mkdir "$MNT/.snapshots"
+    fi
+    mountpoint -q "$MNT/.snapshots" || mount -o "$BTRFS_OPTS,subvol=@snapshots" "$ROOT_DEV" "$MNT/.snapshots"
     chmod 750 "$MNT/.snapshots"
     sed -i 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="no"/; s/^NUMBER_LIMIT=.*/NUMBER_LIMIT="10"/' "$MNT/etc/snapper/configs/root"
+
+    # Wi-Fi networks saved in the live system (NetworkManager), so the new system is online at once
+    if compgen -G "/etc/NetworkManager/system-connections/*.nmconnection" >/dev/null; then
+        install -d -m700 "$MNT/etc/NetworkManager/system-connections"
+        install -m600 /etc/NetworkManager/system-connections/*.nmconnection "$MNT/etc/NetworkManager/system-connections/"
+    fi
 
     # initramfs: systemd-based, Plymouth splash, LUKS unlock
     local hooks="base systemd plymouth autodetect microcode modconf kms keyboard sd-vconsole block"
@@ -1074,8 +1272,11 @@ kernel_cmdline() {
 }
 
 do_bootloader() {
-    local cmdline
+    local cmdline own_fallback=no
     cmdline=$(kernel_cmdline)
+    # EFI/BOOT/BOOTX64.EFI starts without a boot entry in the firmware. Take it when the disk or the
+    # EFI partition is ours, or nobody uses it; another system's file stays.
+    if [[ $MODE == erase || ${FORMAT_EFI:-no} == yes || ! -e $MNT/boot/EFI/BOOT/BOOTX64.EFI ]]; then own_fallback=yes; fi
     case $BOOTLOADER in
         systemd-boot)
             inchroot bootctl --graceful install   # also when the firmware refuses a boot entry
@@ -1098,16 +1299,16 @@ EOF
             efi_num=$(part_number "$BOOT_PART")
             mkdir -p "$MNT/boot/EFI/limine"
             cp "$MNT/usr/share/limine/BOOTX64.EFI" "$MNT/boot/EFI/limine/BOOTX64.EFI"
-            if [[ $MODE == erase ]]; then
+            if [[ $own_fallback == yes ]]; then
                 # Fallback path, so firmware that forgets boot entries still finds KittyLinux
                 mkdir -p "$MNT/boot/EFI/BOOT"
                 cp "$MNT/usr/share/limine/BOOTX64.EFI" "$MNT/boot/EFI/BOOT/BOOTX64.EFI"
             fi
             if ! inchroot efibootmgr --create --disk "$DISK" --part "$efi_num" \
                 --label "KittyLinux" --loader '\EFI\limine\BOOTX64.EFI' --unicode; then
-                # Some firmware (Macs, for example) refuses new boot entries. With the whole disk
-                # erased, the fallback path above starts KittyLinux anyway.
-                [[ $MODE == erase ]] || return 1
+                # Some firmware (Macs, for example) refuses new boot entries. The fallback path above
+                # starts KittyLinux anyway.
+                [[ $own_fallback == yes ]] || return 1
                 echo "The firmware refused a boot entry; KittyLinux starts from the fallback path"
             fi
             local wallpaper=""
@@ -1150,7 +1351,7 @@ EOF
             fi
             # Keep the Limine EFI file(s) up to date when the package updates
             local deploy="cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI"
-            [[ $MODE == erase ]] && deploy+=" && cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI"
+            [[ $own_fallback == yes ]] && deploy+=" && cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI"
             install -Dm644 /dev/stdin "$MNT/etc/pacman.d/hooks/99-kittylinux-limine.hook" <<EOF
 [Trigger]
 Operation = Install
@@ -1177,9 +1378,9 @@ EOF
             grep -q '^GRUB_DISABLE_OS_PROBER=' "$MNT/etc/default/grub" || echo 'GRUB_DISABLE_OS_PROBER=false' >>"$MNT/etc/default/grub"
             if [[ $UEFI == 1 ]]; then
                 inchroot grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=KittyLinux \
-                    || [[ $MODE == erase ]]
+                    || [[ $own_fallback == yes ]]
                 # Fallback path, for firmware that refuses or forgets boot entries
-                if [[ $MODE == erase ]]; then
+                if [[ $own_fallback == yes ]]; then
                     inchroot grub-install --target=x86_64-efi --efi-directory=/boot --removable
                 fi
             else
@@ -1195,7 +1396,7 @@ do_finish() {
     cp "$LOG" "$MNT/var/log/startinstallbn.log"
     chmod 600 "$MNT/var/log/startinstallbn.log"
     sync
-    cleanup_mounts
+    if [[ $KEEP_MOUNTED != yes ]]; then cleanup_mounts; fi
 }
 
 # ---------------------------------------------------------------- failure handling (spec 3.A step 10)
@@ -1371,6 +1572,7 @@ run_step() {
     while true; do
         echo "=== $title ===" >>"$LOG"
         set_progress 0 ""
+        printf '%s\t%s\t%s\n' "$from" "$to" "$title" >"$PROGRESS.step"   # for the graphical installer
         # Without the ERR trap: a failed step must reach the Retry menu below, not close the installer
         trap - ERR
         set +e
@@ -1409,7 +1611,9 @@ Installs KittyLinux. Run it as root from the live ISO.
                    HOSTNAME_, USERNAME, USER_PASS, ROOT_PASS, TIMEZONE, LOCALE, KEYMAP,
                    KERNEL, BOOTLOADER, DESKTOP and CONFIRM_ERASE=yes (for VM tests).
                    Optional: EXTRA_CMDLINE (more kernel options), REBOOT_AFTER=yes,
-                   EMPTY_USER_PASS=yes (no USER_PASS: log in without a password)
+                   EMPTY_USER_PASS=yes (no USER_PASS: log in without a password),
+                   XKB_LAYOUT and XKB_VARIANT (the desktop's keyboard layout),
+                   SKIP_USERS=yes and KEEP_MOUNTED=yes (used by the graphical installer)
   --version        Show the version
 EOF
 }

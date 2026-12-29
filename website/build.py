@@ -486,6 +486,18 @@ Want to type each command yourself? Follow the <a href="docs-advanced-install.ht
 (the installer can save its log to a USB stick).</p>
 </section>
 
+<section id="repair">
+<h2>Already have KittyLinux?</h2>
+<p>You don't need a new ISO. Run <code>kitty-update</code> to get the newest version of everything.</p>
+<p>Is your install from an old release, or does the update fail with errors about keys or signatures? The repair script
+checks which release you have, repairs what is wrong, and updates it:</p>
+<pre><code>curl -fLO {BASE_URL}/kitty-repair.sh
+sudo bash kitty-repair.sh</code></pre>
+<p class="center"><a class="btn" href="kitty-repair.sh" download>Download kitty-repair.sh</a></p>
+<p>It takes a snapshot first and keeps your files and settings. Add <code>--check</code> to only look.
+<a href="docs-tools.html#kitty-repair">What it does, step by step</a>.</p>
+</section>
+
 <section>
 <h2>Build it yourself</h2>
 <p>On Arch Linux or a relative: install <code>archiso</code>, then</p>
@@ -648,6 +660,8 @@ def main():
         (out / name).write_text(text, encoding="utf-8")
     shutil.copy(SITE / "style.css", out / "style.css")
     shutil.copytree(SITE / "assets", out / "assets")
+    # The repair script for older installs: the same file as in the kittylinux-tools package
+    shutil.copy(ROOT / "packages/kittylinux-tools/root/usr/bin/kitty-repair", out / "kitty-repair.sh")
     (out / ".nojekyll").write_text("")          # plain files, no Jekyll processing
     print(f"built {len(pages)} pages, {len(news)} news items, release: {rel['tag'] if rel else 'none'} -> {out}")
 

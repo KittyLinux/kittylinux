@@ -19,6 +19,15 @@ below.
 
 ## Add it to an older install
 
+The easy way is [`kitty-repair`](tools.md#kitty-repair), which does all of this for you:
+
+```
+curl -fLO https://kittylinux.github.io/kittylinux/kitty-repair.sh
+sudo bash kitty-repair.sh
+```
+
+Or by hand:
+
 **1. Get the KittyLinux public key and check it.**
 
 ```

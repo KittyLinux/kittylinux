@@ -25,6 +25,14 @@ sudo -u "$SUDO_USER" ./ci/build-packages.sh
 # ...plus the kernel, which GitHub builds: downloaded from the signed repository and checked
 sudo -u "$SUDO_USER" ./ci/fetch-published.sh
 REPO=$PWD/out/repo
+# For testing: add your own builds of the big packages (unsigned) with LOCAL_PACKAGES=folder
+if [[ -n ${LOCAL_PACKAGES:-} ]]; then
+    echo "WARNING: adding unsigned packages from $LOCAL_PACKAGES. Don't publish this ISO." >&2
+    sudo -u "$SUDO_USER" cp "$LOCAL_PACKAGES"/*.pkg.tar.zst "$REPO/"
+    sudo -u "$SUDO_USER" repo-add --quiet "$REPO/kittylinux.db.tar.zst" "$LOCAL_PACKAGES"/*.pkg.tar.zst
+fi
+compgen -G "$REPO/calamares-[0-9]*.pkg.tar.zst" >/dev/null \
+    || { echo "No calamares package in $REPO (is it published yet, and is there internet?)" >&2; exit 1; }
 
 # The live system installs kittylinux-branding, so iso/airootfs must not hold its files too
 # (pacman would stop with "exists in filesystem")

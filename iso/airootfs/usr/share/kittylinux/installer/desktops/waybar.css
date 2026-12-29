@@ -1,0 +1,11 @@
+/* KittyLinux bar for Hyprland and Sway. Your own copy goes in ~/.config/waybar/style.css */
+* { font-family: "Noto Sans", "DejaVu Sans", "Font Awesome 7 Free", "Font Awesome 6 Free"; font-size: 13px; min-height: 0; }
+window#waybar { background: #1a1a1a; color: #ffffff; }
+#workspaces button { padding: 0 8px; color: #ffffff; border-radius: 0; }
+#workspaces button.focused, #workspaces button.active { background: #ff5faf; color: #1a1a1a; }
+#workspaces button.urgent { background: #f5b731; color: #1a1a1a; }
+#tray, #backlight, #pulseaudio, #network, #battery, #clock, #custom-power { padding: 0 9px; }
+#pulseaudio, #backlight, #network { color: #3ec6e0; }
+#pulseaudio.muted, #network.disconnected { color: #999999; }
+#battery.warning { color: #f5b731; }
+#battery.critical, #custom-power { color: #ff5faf; }

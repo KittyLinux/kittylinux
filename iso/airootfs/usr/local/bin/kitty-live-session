@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# Starts the live desktop chosen in the ISO's boot menu (kitty.desktop=xfce or kitty.desktop=plasma).
+# Run by kitty-live.service, as the user "live", on tty7. The text console stays on tty1 (Ctrl+Alt+F1).
+
+# systemd gives login sessions a leftover capability (CAP_WAKE_ALARM). The sandbox that loads icons
+# (bwrap) refuses to start with it, and then Xfce crashes. Start again without it.
+if [[ ${1:-} != clean ]]; then
+    exec setpriv --ambient-caps=-all --inh-caps=-all "$0" clean
+fi
+
+desktop=xfce
+for param in $(</proc/cmdline); do
+    [[ $param == kitty.desktop=* ]] && desktop=${param#*=}
+done
+cd "$HOME" || exit 1
+
+# The live user has no password, so never lock the screen
+mkdir -p Desktop .config
+printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' >.config/kscreenlockerrc
+# Don't dim or switch off the screen during a long install (Plasma)
+for power in AC Battery LowBattery; do
+    printf '[%s][Display]\nDimDisplayWhenIdle=false\nTurnOffDisplayWhenIdle=false\n\n[%s][SuspendAndShutdown]\nAutoSuspendAction=0\n\n' "$power" "$power"
+done >.config/powerdevilrc
+cp /usr/share/applications/kitty-installer.desktop Desktop/
+chmod +x Desktop/kitty-installer.desktop
+
+if [[ $desktop == plasma ]]; then
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE
+    exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland
+fi
+export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE
+# Xfce asks before it starts an icon it doesn't know: mark ours as known
+gio set -t string Desktop/kitty-installer.desktop metadata::xfce-exe-checksum \
+    "$(sha256sum Desktop/kitty-installer.desktop | cut -d' ' -f1)" 2>/dev/null || true
+# The volume button (the volume keys need it) and the battery indicator
+mkdir -p .config/xfce4/panel
+sed -f /usr/share/kittylinux/installer/desktops/xfce-panel.sed /etc/xdg/xfce4/panel/default.xml \
+    >.config/xfce4/panel/default.xml
+exec startx /usr/bin/startxfce4 -- vt7 -keeptty

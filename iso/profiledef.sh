@@ -24,5 +24,10 @@ file_permissions=(
   ["/usr/local/bin/kitty-check"]="0:0:755"
   ["/usr/local/bin/kitty-handbook"]="0:0:755"
   ["/usr/local/bin/livecd-sound"]="0:0:755"
+  ["/etc/gshadow"]="0:0:400"
+  ["/etc/polkit-1/rules.d"]="0:102:750"
+  ["/etc/sudoers.d"]="0:0:750"
+  ["/usr/local/bin/kitty-installer"]="0:0:755"
+  ["/usr/local/bin/kitty-live-session"]="0:0:755"
   ["/usr/local/bin/startinstallbn"]="0:0:755"
 )

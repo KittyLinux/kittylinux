@@ -15,6 +15,18 @@ Notable changes to KittyLinux. Newest first.
 
 ### Added
 
+- **Graphical installer** (Calamares). The ISO's boot menu starts a live Xfce or Plasma desktop with
+  *Install KittyLinux* on it. The text installer, `startinstallbn`, is still there.
+- Every desktop has buttons for volume, brightness (laptops), battery and network, and working volume,
+  mute, brightness and playback keys. Xfce had no volume button, and its volume keys did nothing without
+  it. Hyprland and Sway get a KittyLinux bar with a power menu; i3 shows the volume.
+- `kitty-update` brings older installs up to date with new ones: it adds the desktop packages newer
+  installs have and lists the new KittyLinux versions. Existing Xfce accounts get the
+  volume button and battery indicator at the next login (`kitty-xfce-buttons`).
+- `kitty-repair`, also on the website as `kitty-repair.sh`: brings any older release to the newest version
+  when it can't update any more (missing or broken keys, no KittyLinux repository, wrong clock, no
+  mirrors, or the first release without packages).
+- The installer measures the internet speed and picks how many files to download at once.
 - `tests/vm-install.py --real-hardware`: a VM that looks like a real computer (no virtual machine
   detected, NVMe disk, the ISO on a big USB drive). `--cpu` picks an older processor.
 - [The KittyLinux kernel](docs/kernel.md) page on the website.
@@ -23,6 +35,8 @@ Notable changes to KittyLinux. Newest first.
 
 ### Changed
 
+- `kitty-update` updates the signing keys first, waits for slow downloads instead of giving up, and says
+  so when the update didn't finish.
 - Weak passwords give a warning you can continue past. The user's password can be empty (with a
   warning); the root password and the encryption passphrase can't.
 - Boot options for difficult hardware typed at the ISO's boot menu, such as `nomodeset`, are kept in
@@ -37,6 +51,14 @@ Notable changes to KittyLinux. Newest first.
 
 ### Fixed
 
+- Wi-Fi was missing in the live desktop: `iwd` removed the Wi-Fi device when it stopped.
+- "Public keyring not found" while installing, when the internet connection came late.
+- The first `kitty-update` on a new install skipped KittyLinux's own packages, and asked about news from
+  before the install.
+- Slow or broken downloads stopped the install. It now tries again, with fewer files at once.
+- Older Broadcom Wi-Fi (MacBooks) uses the driver that has its firmware (`kittylinux-settings`).
+- Encrypted systems didn't show the passphrase question on the KittyLinux start screen.
+- Xfce, Plasma and i3 had no network icon.
 - The guided install stopped with "unexpected error (line 594)" before the summary on every real
   computer (virtual machines weren't affected). The 2026.12.17 ISO has this bug: run
   `sed -i 593d /usr/local/bin/startinstallbn` before `startinstallbn`.

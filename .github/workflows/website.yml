@@ -11,6 +11,7 @@ on:
       - "news/**"
       - "docs/**"                                      # the Docs pages
       - "iso/airootfs/usr/local/bin/startinstallbn"   # the installer screen on the home page
+      - "packages/kittylinux-tools/root/usr/bin/kitty-repair"   # offered as kitty-repair.sh
       - ".github/workflows/website.yml"
   release:
     types: [published, edited, deleted]               # the Download page shows the newest ISO

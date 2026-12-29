@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# The power button of the KittyLinux bar (Hyprland and Sway)
+case $(printf '%s\n' "Sleep" "Log out" "Restart" "Shut down" | wofi --dmenu --prompt "Power" --lines 5) in
+    Sleep) systemctl suspend ;;
+    "Log out") loginctl terminate-session "$XDG_SESSION_ID" ;;
+    Restart) systemctl reboot ;;
+    "Shut down") systemctl poweroff ;;
+esac

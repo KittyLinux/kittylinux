@@ -1,0 +1,2 @@
+# The live user on the ISO can do everything without a password. Not part of installed systems.
+live ALL=(ALL:ALL) NOPASSWD: ALL

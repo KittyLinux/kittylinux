@@ -32,12 +32,15 @@ It does this, in order:
    stops and tells you, instead of breaking your system.
 2. **Takes a snapshot** of the system, so you can go back if something goes wrong
    (see [Troubleshooting](troubleshooting.md#undo-a-bad-update)).
-3. **Updates the packages**, with `paru` (also AUR packages) if you have it, otherwise with `pacman`.
+3. **Updates the packages**, with `paru` (also AUR packages) if you have it, otherwise with `pacman`,
+   and adds what newer KittyLinux installs come with.
 4. **Updates Flatpak apps.**
 5. **Tells you whether to restart**, for example after a kernel update.
 
 Plasma's **Discover** and GNOME's **Software** can update Flatpak apps too. For system packages,
 `kitty-update` is safer, because it checks the news and takes a snapshot first.
+
+Does the update fail, or is your install from an old ISO? Use [`kitty-repair`](tools.md#kitty-repair).
 
 ## Install apps
 
