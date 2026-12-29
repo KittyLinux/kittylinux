@@ -26,6 +26,7 @@ Notable changes to KittyLinux. Newest first.
 - The [advanced install](docs/advanced-install.md) follows the installer again: `linux-kitty`, the
   KittyLinux signing key, the online `[kittylinux]` repository, a 4 GiB EFI partition and Limine
   with snapshot entries.
+- The live ISO starts `linux-kitty` too, instead of Arch's `linux`.
 
 ### Fixed
 

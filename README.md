@@ -108,8 +108,7 @@ in a VM, see [tests/profiles/plasma.conf](tests/profiles/plasma.conf).
 puts them on the ISO. You can also build only the packages: see [packages/README.md](packages/README.md).
 
 **Differences from the spec so far:** `khwd` is KittyLinux's own shell script instead of a fork of
-`chwd`; Heroic and Vesktop come from Flathub; `paru` is built from the AUR; the live ISO itself starts
-Arch's `linux` kernel (installed systems get `linux-kitty`).
+`chwd`; Heroic and Vesktop come from Flathub; `paru` is built from the AUR.
 
 ## Downloads
 

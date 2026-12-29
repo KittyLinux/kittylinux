@@ -69,8 +69,8 @@ gh workflow run publish.yml -R KittyLinux/kittylinux-repo
 
 ## Publish as soon as a package changes
 
-The publish workflow has an hourly schedule, but GitHub doesn't always run schedules, especially in
-new repositories. The **Publish trigger** workflow in this repository starts publishing right after every
+This is optional. The publish workflow has an hourly schedule, but GitHub skips many of those runs: in
+practice it runs every few hours. The **Publish trigger** workflow in this repository starts publishing right after every
 push that changes `packages/` or `ci/`. It needs a token that may start workflows in kittylinux-repo, and
 nothing else:
 
