@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 RECIPES_URL = os.environ.get("KPM_RECIPES", "https://github.com/KittyLinux/kpm-packages.git")
 AUR = os.environ.get("KPM_AUR", "https://aur.archlinux.org")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kpm"
@@ -132,7 +132,15 @@ def parse_srcinfo(text):
 
 def recipes_folder(refresh=False):
     """The community recipes, as a git checkout in the cache. None when they can't be reached."""
-    folder = CACHE / "recipes"
+    folder, checked = CACHE / "recipes", CACHE / "recipes-checked"
+    # A saved copy may be 10 minutes old. With an older one, install would build old versions.
+    try:
+        refresh = refresh or not 0 <= time.time() - checked.stat().st_mtime < 600
+    except OSError:
+        refresh = True
+    if refresh:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        checked.touch()
     if not (folder / ".git").is_dir():
         CACHE.mkdir(parents=True, exist_ok=True)
         shutil.rmtree(folder, ignore_errors=True)
@@ -299,6 +307,10 @@ def locate(names, source=None):
             hit = {n for n in left if n.count(".") >= 2 and flathub_has(n)}
         where.update({n: s for n in hit if n in left})
         left = [n for n in left if n not in where]
+    system = [n for n in left if re.match(r"(kittylinux-|linux-kitty|khwd$)", n)]
+    if system and "ID=kittylinux" not in Path("/etc/os-release").read_text(encoding="utf-8").replace('"', "").splitlines():
+        raise KpmError(f"{', '.join(system)}: this is a part of the KittyLinux system. It only installs on KittyLinux, because it "
+                       "would change this one")
     if left:
         place = f" in {source}" if source else ""
         raise KpmError(f"not found{place}: {', '.join(left)}. Try: kpm search {left[0]}")
@@ -375,6 +387,10 @@ def build(name, source, args, asked, chain=()):
     if name in chain:
         raise KpmError(f"these recipes need each other: {' -> '.join((*chain, name))}")
     folder, info, ident = fetch(name, source)
+    have = installed_versions().get(name)
+    if have and newer(have, info["version"]) and not re.search(r"-(git|svn|hg|bzr)$", name):
+        print(f"{name} {have} is installed, and newer than the recipe ({info['version']}). It stays as it is.")
+        return
     review(name, source, folder, ident, args)
     need = [d for d in missing(info["depends"] + info["makedepends"] + info["checkdepends"]) if d not in info["names"]]
     others = [d for d in need if d not in in_repos(need)]
@@ -401,8 +417,14 @@ def cmd_install(args):
     if args.source in (None, "repo", "kpm"):
         args.names = [real_name(n, known_names()) for n in args.names]
     where = locate(args.names, args.source)
+    # Community apps are ready-built in the kpm source for pacman. Build a recipe only when it isn't there.
+    ready = set(output("pacman", "-Slq", "kpm").split()) if source_added() else set()
+    built = [n for n in args.names if where[n] == "kpm" and n in ready]
+    if built:
+        step("Ready-built, from the kpm source: " + " ".join(built))
+        run("sudo", "pacman", "-S", "--needed", *(["--noconfirm"] if args.yes else []), "--", *(f"kpm/{n}" for n in built))
     for source in SOURCES:
-        names = [n for n in args.names if where[n] == source]
+        names = [n for n in args.names if where[n] == source and n not in built]
         if not names:
             continue
         if source == "repo":
