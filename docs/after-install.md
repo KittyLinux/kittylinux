@@ -26,39 +26,20 @@ just small updates all the time. Update about once a week:
 kitty-update
 ```
 
-It does this, in order:
-
-1. **Checks the news** from KittyLinux and Arch. If an update needs you to do something by hand, it
-   stops and tells you, instead of breaking your system.
-2. **Takes a snapshot** of the system, so you can go back if something goes wrong
-   (see [Undo a bad update](restore.md)).
-3. **Updates the packages**, with `paru` (also AUR packages) if you have it, otherwise with `pacman`,
-   and adds what newer KittyLinux installs come with.
-4. **Updates Flatpak apps.**
-5. **Tells you whether to restart**, for example after a kernel update.
-
-Plasma's **Discover** and GNOME's **Software** can update Flatpak apps too. For system packages,
-`kitty-update` is safer, because it checks the news and takes a snapshot first.
-
-Does the update fail, or is your install from an old ISO? Use [`kitty-repair`](tools.md#kitty-repair).
+It checks the news, takes a snapshot, updates all packages and Flatpak apps, and tells you when to restart. More, and what to
+do when an update fails: [Updating](updating.md).
 
 ## Install apps
 
-There are three places apps come from:
-
-| Source | How | Good for |
-|---|---|---|
-| **Arch repositories** | `sudo pacman -S name`, or `kitty-suite` | Most apps, drivers and tools. Fast updates. |
-| **Flathub** (Flatpak) | Discover, GNOME Software, or `flatpak install flathub name` | Desktop apps that update on their own schedule: Discord, Spotify, Heroic, Bottles. |
-| **AUR** | `paru -S name` (install paru with `sudo kitty-suite -min`) | Everything else. Built by volunteers, so read what you install. |
-
-Search them:
+`kpm` searches everywhere at once: Arch's and KittyLinux's packages, community apps, the AUR and Flathub.
 
 ```
-pacman -Ss firefox
-flatpak search spotify
-paru -Ss heroic
+kpm search video editor
+kpm install kdenlive
 ```
+
+You can also look through the [app store](https://kittylinux.github.io/kittylinux/apps.html) in your browser, or use Discover
+(Plasma) and Software (GNOME) for Flathub apps. Everything about kpm: [Installing apps](kpm.md).
 
 ### App bundles
 

@@ -82,3 +82,9 @@ Yes. KittyLinux is free software under the
 
 Test it and report bugs, improve these docs, or send code. See
 [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Does the website or the app store track me?
+
+No. Searches in the store happen in your browser. The page of a community app adds 1 to a daily counter, without storing
+anything about you, and not at all when your browser asks not to be tracked. Developers who log in are remembered by their
+public GitHub name for 7 days. [What exactly is stored](https://github.com/KittyLinux/kittylinux/blob/main/store/README.md)

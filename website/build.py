@@ -55,6 +55,7 @@ DOCS = [("README.md", "docs.html", "Overview"),
         ("advanced-install.md", "docs-advanced-install.html", "Advanced install"),
         ("after-install.md", "docs-after-install.html", "After installing"),
         ("gaming.md", "docs-gaming.html", "Gaming"),
+        ("updating.md", "docs-updating.html", "Updating"),
         ("kpm.md", "docs-kpm.html", "Installing apps (kpm)"),
         ("tools.md", "docs-tools.html", "KittyLinux tools"),
         ("system.md", "docs-system.html", "How it's set up"),
@@ -306,9 +307,9 @@ def page(name, title, body, description="A free operating system for games and e
 <div class="run" aria-hidden="true"><pre class="plain">{tux}</pre><pre class="plain">{cat}</pre></div>
 <footer class="foot"><div class="wrap"><div>
   <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
-  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
   <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="{GITHUB}/discussions">Ask for help</a></li><li><a href="{GITHUB}/issues">Report a bug</a></li></ul></section>
-  <section><h2>Make it</h2><ul><li><a href="{GITHUB}">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="{GITHUB}">Source code</a></li><li><a href="publish.html">Publish your app</a></li>{f'<li><a href="{store_api()}">Developer login</a></li>' if store_api() else ""}<li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
   </div>
   <p>KittyLinux is free software (<a href="{GITHUB}/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
 </div></footer>
@@ -396,7 +397,7 @@ upgrading kittylinux-tools...
 <section style="padding-top:20px"><div class="wrap"><div class="jump">
   <a href="choose.html"><b>Find your version</b><span>Six questions about your computer</span></a>
   <a href="docs-install.html"><b>Install it</b><span>USB stick, disk, first login: 20 to 40 minutes</span></a>
-  <a href="download.html#repair"><b>Update an old install</b><span>A script that also repairs broken keys</span></a>
+  <a href="docs-updating.html"><b>Update</b><span>One command, and a script that repairs old installs</span></a>
 </div></div></section>
 
 <section><div class="wrap"><div class="tiles">{tiles}</div></div></section>
@@ -608,16 +609,25 @@ INSTALL_DIALOG = """<dialog id="install"><h2></h2>
   <p>Nothing happens? Run this in a terminal:</p>
   <pre class="plain"><code></code></pre>
   <p class="notice aur">Anyone can publish in the AUR, and nobody checks it. kpm shows you the recipe first: read it.</p>
+  <p class="notice ours"><b>⚠ Only works on KittyLinux.</b> It doesn't install on other distros.</p>
   <form method="dialog"><button type="button" class="btn copy-command">Copy</button> <button class="btn">Close</button></form>
 </dialog>
 """
+
+
+def store_api():
+    """The address of the store's server (store/README.md), or "" while there is none."""
+    url = json.loads((SITE / "store.json").read_text(encoding="utf-8")).get("api", "")
+    if url and not re.fullmatch(r"https://[a-z0-9.-]+", url):
+        raise SystemExit("website/store.json: api must look like https://name.workers.dev")
+    return url
 
 
 def app_pages():
     """The shells for one app and one developer; apps.js fills them in."""
     wait = '<p class="lead">Loading...</p><noscript><p>This page needs JavaScript. In a terminal: <code>kpm info NAME</code></p></noscript>'
     back = '<p><a href="apps.html">All apps</a></p>'
-    return (page("app.html", "App", f'{back}<div id="app">{wait}</div>{INSTALL_DIALOG}', "An app for KittyLinux.", script="apps.js"),
+    return (page("app.html", "App", f'{back}<div id="app" data-api="{store_api()}">{wait}</div>{INSTALL_DIALOG}', "An app for KittyLinux.", script="apps.js"),
             page("developer.html", "Developer", f'{back}<div id="developer">{wait}</div>{INSTALL_DIALOG}', "A developer in the KittyLinux app store.", script="apps.js"))
 
 
@@ -637,6 +647,7 @@ def apps_page(counts):
   <noscript><p class="lead">The store searches in your browser and needs JavaScript. In a terminal: <code>kpm search NAME</code></p></noscript>
 </div></section>
 <section><div class="wrap">
+  <p class="notice" id="only" hidden><b>⚠ These packages only work on KittyLinux.</b> They are parts of the system and don't install on other distros, like CachyOS or plain Arch. Looking for apps for any Arch distro? Choose <b>Community</b>, <b>Arch</b>, <b>AUR</b> or <b>Flathub</b>.</p>
   <ul id="results" hidden></ul>
   <div id="front"></div>
   <div class="jump two"><a href="publish.html"><b>Publish your app</b><span>Developers: put your own app in the store</span></a><a href="kpm.html"><b>What is kpm?</b><span>The tool behind the Install buttons, for KittyLinux and other Arch distros</span></a></div>
@@ -646,6 +657,8 @@ def apps_page(counts):
 
 
 def publish_page():
+    login = (f'<section><h2>Your numbers</h2><p>See the views and downloads of your apps, and how your requests are doing.</p>'
+             f'<p><a class="btn" href="{store_api()}">Developer login</a></p></section>' if store_api() else "")
     cats = "".join(f"<option{' selected' if c == 'Other' else ''}>{c}" for c in ("Games", "Create", "Media", "Internet", "Office", "Develop", "System", "Other"))
     kinds = [("appimage", "AppImage"), ("archive", "Ready-to-run archive (.tar.gz, .zip)"), ("python", "Python source"), ("make", "Source with a Makefile")]
     opts = "".join(f'<label><input type="radio" name="kind" value="{v}"{" checked" if i == 0 else ""}><span>{t}</span></label>' for i, (v, t) in enumerate(kinds))
@@ -688,7 +701,7 @@ kpm dev login      # link your GitHub account
 kpm dev make       # it asks, and writes the recipe
 kpm dev update     # a new version of your app
 kpm dev status     # requests and downloads</code></pre></section>
-<section><h2>Later</h2><ul>
+{login}<section><h2>Later</h2><ul>
 <li><b>Your requests:</b> <a href="https://github.com/KittyLinux/kpm-packages/pulls/@me">see them on GitHub</a>. Reviewers answer there.</li>
 <li><b>A new version:</b> <code>kpm dev update</code> asks for the version, tests it and sends it. Without kpm, <a href="https://github.com/KittyLinux/kpm-packages/tree/main/packages">edit your recipe on GitHub</a>.</li>
 <li><b>Take it out:</b> <a href="https://github.com/KittyLinux/kpm-packages/issues/new">ask us</a>, from the account that published it.</li>
@@ -902,7 +915,7 @@ def main():
     rel = latest_release(args.offline)
     new = downloads()
     version = {n: v for n, v in our_packages()}
-    ours = [[n, version[n], description(n)] for n in version if n != "calamares"]
+    ours = [[n, version[n], description(n)] for n in version if n not in ("calamares", "kpm")]
     counts = apps.write_lists(out, BASE_URL, ours, args.offline)
     pages = {
         "index.html": index_page(rel, news, new),

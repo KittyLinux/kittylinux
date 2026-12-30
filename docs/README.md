@@ -19,6 +19,7 @@ install it, use it, fix it and build it.
 ## Using KittyLinux
 
 - [Gaming](gaming.md): Steam, Proton, Lutris, Heroic, MangoHud, Gamescope and Roblox.
+- [Updating](updating.md): the system, kpm, KittyUSB, and what to do when an update fails.
 - [Installing apps with kpm](kpm.md): the Kitty Package Manager and its community recipes.
 - [KittyLinux tools](tools.md): `kitty-update`, `kitty-news`, `kitty-suite`, `kitty-welcome` and `khwd`.
 - [How KittyLinux is set up](system.md): disks, snapshots, swap, tuning and what each KittyLinux

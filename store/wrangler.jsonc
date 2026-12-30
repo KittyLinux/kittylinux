@@ -1,0 +1,44 @@
+{
+	// The developer login and view counter of the app store, on Cloudflare Workers. See store/README.md.
+	"name": "kittylinux-store",
+	"main": "worker.js",
+	"compatibility_date": "2026-10-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"send_metrics": false,
+	// No request logs: they would hold visitors' addresses
+	"observability": {
+		"enabled": false
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "kittylinux-store",
+			"database_id": "9b385591-4e95-4aaa-bbb6-95849f284445"
+		}
+	],
+	// Approximate, in each Cloudflare location. The keys are never stored.
+	"ratelimits": [
+		{
+			"name": "VIEWS",
+			"namespace_id": "4101",
+			"simple": {
+				"limit": 2,
+				"period": 60
+			}
+		},
+		{
+			"name": "LOGINS",
+			"namespace_id": "4102",
+			"simple": {
+				"limit": 20,
+				"period": 60
+			}
+		}
+	],
+	"triggers": {
+		"crons": [
+			"17 3 * * *"
+		]
+	}
+}

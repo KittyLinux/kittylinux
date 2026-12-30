@@ -229,3 +229,4 @@ a.app { text-decoration: none; } .app-head { display: grid; grid-template-column
 @media (max-width: 860px) { .app-head { grid-template-columns: 72px 1fr; gap: 16px; } .app-head img, .app-head i { width: 72px; height: 72px; font-size: 2rem; border-radius: 12px; } .shots img { height: 220px; } }
 .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 26px; vertical-align: middle; } .bars i { width: 6px; background: var(--accent); }
 #app > section, #developer > section { margin: 0 0 44px; }
+.chart { max-width: 100%; height: auto; } .chart rect { fill: var(--accent); } .stat { border-top: 2px solid var(--line); padding: 22px 0; } .stat h2 small { font-size: .95rem; color: var(--muted); font-weight: 400; } .big { font-size: 2.4rem; font-weight: 800; margin: 0; line-height: 1.1; }

@@ -20,6 +20,58 @@ kpm install kdenlive
 
 Run kpm without `sudo`. It asks for your password when it needs it.
 
+## Everyday use
+
+**Find an app.** The words can be in any order. On the left you see where it comes from:
+
+```
+kpm search photo editor
+kpm search --from flathub spotify
+```
+
+**Look at it first:**
+
+```
+kpm info kitty-usb
+```
+
+**Install it.** Several at once is fine. Small differences in the name are too: `kittyusb` finds `kitty-usb`.
+
+```
+kpm install vlc gimp kittyusb
+```
+
+pacman asks `Proceed with installation? [Y/n]`: press **Enter**.
+
+**Update:**
+
+```
+kpm update
+```
+
+On KittyLinux this runs `kitty-update`, with news and a snapshot first. On other Arch distros it updates all packages with
+pacman, and then what kpm built. More: [Updating](updating.md).
+
+**Take it off again**, with everything that only it needed:
+
+```
+kpm remove vlc
+```
+
+## When something goes wrong
+
+| You see | Do this |
+|---|---|
+| `invalid choice: 'dev'` | Your kpm is older than 0.2.0: `sudo pacman -Syu kpm/kpm` |
+| `this is a part of the KittyLinux system` | Packages like `khwd` and `kittylinux-settings` come with KittyLinux. On another distro they would change your system, so they don't install there |
+| `target not found: kpm/...` | Turn on the kpm source: `kpm source add` |
+| `can't reach the community recipes` | Check the internet, then try again |
+| `not found: NAME` | Search for a part of the name: `kpm search NAME` |
+| `a recipe is new or changed ... run kpm without --yes` | Run it without `--yes`, and read the recipe |
+| `Missing dependencies` or `makepkg` errors | `sudo pacman -S --needed base-devel`, then try again. Still broken? Tell the app's developer |
+| `run kpm without sudo` | Leave out `sudo` |
+| pacman shows an error about `kpm.db` | `kpm source remove`, then `kpm source add` |
+
 ## Get kpm on another Arch distro
 
 It works on Arch Linux, CachyOS, EndeavourOS, Manjaro and other distros with pacman.
@@ -114,6 +166,8 @@ kpm dev make       # asks about your app, writes the recipe, tests it and sends 
 
 **Your account** is your GitHub account. kpm and the store never see your password. Each recipe names its owner in a line at
 the top (`# GitHub: name`), and only that account can change the app later. Your email address isn't published.
+
+**Which account am I?** `kpm dev status` shows it. Change it with `gh auth logout`, then `kpm dev login`.
 
 **The store page** comes from the lines at the top of the recipe: `# App:` (title), `# Category:`, `# Icon:` and up to five
 `# Screenshot:` links. Everything that `kpm dev publish` sends is public.

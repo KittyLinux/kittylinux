@@ -29,6 +29,13 @@ Notable changes to KittyLinux. Newest first.
 - **A page for every app and developer** in the store, with icon, screenshots and downloads.
 - kpm understands names like `kittyusb` for `kitty-usb`.
 - `ci/upload-archive.sh` uploads a release to the Internet Archive.
+- [Updating](docs/updating.md): a guide for the system, kpm and KittyUSB, and more in the kpm manual.
+- A server for the store (`store/`): views of app pages, and a developer login with GitHub. Not online yet.
+
+### Fixed
+
+- `kpm install --from kpm` could install an older version, from an old saved copy of the recipes. It now takes the
+  ready-built package from the kpm source, refreshes its recipes, and never replaces a newer version with an older one.
 
 ## [b002]
 

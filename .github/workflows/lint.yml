@@ -23,6 +23,7 @@ jobs:
             ls ci/*.sh
             echo iso/profiledef.sh
             echo website/install-kpm.sh
+            echo store/setup.sh
             echo packages/kittylinux-branding/kittylinux-branding.install
             echo packages/kittylinux-keyring/kittylinux-keyring.install
             for f in iso/airootfs/usr/local/bin/* iso/airootfs/usr/share/kittylinux/installer/desktops/kitty-power-menu packages/*/root/usr/bin/* packages/*/root/usr/share/kittylinux/apply-os-release packages/kittylinux-sessions/root/usr/lib/kittylinux/set-session packages/kittylinux-sessions/root/usr/lib/kittylinux/steam-compat/*; do

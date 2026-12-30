@@ -9,3 +9,5 @@ __pycache__/
 /packages/*/src/
 /packages/*/pkg/
 /packages/*/*.tar.*
+store/.wrangler/
+store/.dev.vars
