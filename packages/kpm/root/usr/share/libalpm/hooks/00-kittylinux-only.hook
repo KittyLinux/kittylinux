@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# KittyLinux's system packages would turn another distro into KittyLinux. Stop before anything changes.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = kittylinux-*
+Target = khwd
+Target = linux-kitty
+Target = linux-kitty-headers
+
+[Action]
+Description = Checking that this is KittyLinux...
+When = PreTransaction
+Exec = /usr/share/libalpm/scripts/kittylinux-only
+AbortOnFail
+NeedsTargets

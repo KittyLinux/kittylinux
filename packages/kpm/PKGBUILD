@@ -2,7 +2,7 @@
 # Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=kpm
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc="Kitty Package Manager: search and install from the repositories, community recipes, the AUR and Flathub"
 arch=('any')

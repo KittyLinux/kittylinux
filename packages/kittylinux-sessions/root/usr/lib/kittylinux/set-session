@@ -18,9 +18,17 @@ write() { # USER SESSION
     mv "$CONF.new" "$CONF"
 }
 
+only_on_kittylinux() {
+    # A real KittyLinux whose os-release was replaced still has the branding package
+    grep -qsx 'ID="\?kittylinux"\?' /etc/os-release || pacman -Q kittylinux-branding &>/dev/null && return 0
+    echo "set-session: this is a part of KittyLinux and only works there. It would change settings of this system." >&2
+    exit 1
+}
+
 [[ $EUID -eq 0 ]] || { echo "Run as root" >&2; exit 1; }
 case ${1:-} in
     setup)
+        only_on_kittylinux
         [[ ${2:-} =~ ^[a-z_][a-z0-9_-]*$ && ${3:-} =~ ^kittylinux-(gaming|cinema)$ ]] || { echo "Usage: set-session setup USER SESSION" >&2; exit 2; }
         mkdir -p /etc/sddm.conf.d /etc/kittylinux
         echo "$2 $3" >"$HOME_SESSION"

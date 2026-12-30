@@ -3,7 +3,7 @@
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=kittylinux-sessions
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="KittyLinux Gaming Mode (Steam) and Cinema Mode (Kodi): start without a login screen, switch to the desktop and back"
 arch=('any')
 url='https://github.com/KittyLinux/kittylinux'

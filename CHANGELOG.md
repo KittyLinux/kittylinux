@@ -32,6 +32,11 @@ Notable changes to KittyLinux. Newest first.
 - [Updating](docs/updating.md): a guide for the system, kpm and KittyUSB, and more in the kpm manual.
 - A server for the store (`store/`): views of app pages, and a developer login with GitHub. Not online yet.
 
+### Changed
+
+- KittyLinux's system packages only work on KittyLinux: kpm refuses them elsewhere, and so do `khwd` and the setup of
+  Gaming and Cinema Mode.
+
 ### Fixed
 
 - `kpm install --from kpm` could install an older version, from an old saved copy of the recipes. It now takes the

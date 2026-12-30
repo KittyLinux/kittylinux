@@ -132,6 +132,13 @@ EOF
     echo "${CYAN}Graphics drivers are installed.${RESET}"
 }
 
+only_on_kittylinux() {
+    # A real KittyLinux whose os-release was replaced still has the branding package
+    grep -qsx 'ID="\?kittylinux"\?' /etc/os-release || pacman -Q kittylinux-branding &>/dev/null && return 0
+    echo "khwd: this is a part of KittyLinux and only works there. It would change settings of this system." >&2
+    exit 1
+}
+
 main() {
     local mode="" noconfirm=0
     while (($#)); do
@@ -145,6 +152,7 @@ main() {
         esac
         shift
     done
+    [[ -z $mode ]] || only_on_kittylinux
     case "$mode" in
         auto) do_auto "$noconfirm" ;;
         list) do_list ;;

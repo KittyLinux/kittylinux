@@ -137,6 +137,8 @@ khwd --list
 sudo khwd -a [--noconfirm]
 ```
 
+It only works on KittyLinux. On other distros it stops, because it would change their settings.
+
 Finds your graphics cards and installs their drivers. `kitty-hwd` is the same tool under its older name.
 
 | Option | |

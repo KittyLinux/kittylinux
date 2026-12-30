@@ -1,0 +1,10 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+# Used by 00-kittylinux-only.hook. A real KittyLinux whose os-release was replaced still has the branding package.
+grep -qsx 'ID="\?kittylinux"\?' /etc/os-release && exit 0
+compgen -G "/var/lib/pacman/local/kittylinux-branding-[0-9]*" >/dev/null && exit 0
+mapfile -t names
+echo "These packages only work on KittyLinux: ${names[*]}" >&2
+echo "They would change this system into KittyLinux, so nothing was installed." >&2
+exit 1
