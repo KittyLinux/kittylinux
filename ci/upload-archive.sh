@@ -40,6 +40,7 @@ for edition in "$@"; do
     n=$((n + 1))
     page=kittylinux-$version-$edition
     iso=out/$page-x86_64.iso
+    # shellcheck disable=SC1090
     name=$(. "iso/editions/$edition.conf" && echo "$EDITION_NAME")
     about="KittyLinux $version, $name ISO, for 64-bit Intel and AMD computers. KittyLinux is a free operating system for games and everyday use, built on Arch Linux. Which version is for you, how to check the file and how to install it: https://kittylinux.github.io/kittylinux/download.html"
     echo
