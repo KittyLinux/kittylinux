@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=kpm link
+Comment=Installs an app from the KittyLinux app store
+Exec=kpm-open %u
+Icon=system-software-install
+MimeType=x-scheme-handler/kpm;
+NoDisplay=true

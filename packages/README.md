@@ -12,6 +12,7 @@ the files the package installs live under `root/`, laid out as they are installe
 | `khwd` | Graphics and Vulkan driver detection: `khwd -a` (also available as `kitty-hwd`) |
 | `kittylinux-tools` | `kitty-update`, `kitty-news`, `kitty-suite`, `kitty-welcome` and the Welcome app, `neofetch` (runs fastfetch) |
 | `kittylinux-sessions` | Gaming Mode (Steam) and Cinema Mode (Kodi) without a login screen, and `kitty-session` to switch to the desktop and back |
+| `kpm` | The Kitty Package Manager: repositories, [community recipes](https://github.com/KittyLinux/kpm-packages), the AUR and Flathub |
 | `kittylinux-gaming-meta` | Libraries Windows games need: Wine, Vulkan tools, 32-bit libraries |
 | `kittylinux-gaming-apps` | Steam, Lutris, Gamescope, MangoHud, GameMode, GOverlay |
 | `kittylinux-mirrorlist` | Where pacman will download KittyLinux packages (used from phase 3) |

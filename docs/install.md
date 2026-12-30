@@ -19,9 +19,9 @@ Prefer to type every command yourself? See the [advanced (manual) install](advan
 ## 1. Download
 
 Get the newest ISO and its `.sha256` file from the
-[download page](https://kittylinux.github.io/kittylinux/download.html) or from
-[GitHub Releases](https://github.com/KittyLinux/kittylinux/releases). Only download KittyLinux from
-those two places.
+[download page](https://kittylinux.github.io/kittylinux/download.html). The files are on the Internet Archive, with a
+torrent for each. Don't download KittyLinux from other websites. The copies on GitHub are a backup, and big ones are
+in parts there.
 
 Check that the download isn't damaged. Put both files in the same folder and run:
 
@@ -40,7 +40,7 @@ Pick one:
 
 - **KittyUSB** (Linux): KittyLinux's own USB maker. It downloads and checks the ISO for you, and
   hides your computer's own disks so you can't erase the wrong one. See
-  [KittyUSB](https://github.com/KittyLinux/kitty-usb).
+  [KittyUSB](https://kittylinux.github.io/kittylinux/kittyusb.html).
 - **Ventoy** (Windows and Linux): install Ventoy on the stick once, then copy the ISO file onto it.
 - **balenaEtcher** (Windows, macOS, Linux): choose the ISO, choose the stick, flash.
 - **dd** (Linux terminal): find the stick with `lsblk`, then run the command below. Replace `sdX` with

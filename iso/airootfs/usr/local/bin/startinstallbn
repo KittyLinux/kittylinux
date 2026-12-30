@@ -19,7 +19,7 @@ MNT=/mnt
 DATA=/usr/share/kittylinux
 # KittyLinux packages on the ISO (phase 2: built by ci/build-packages.sh; phase 3: online repo)
 LOCAL_REPO=/opt/kittylinux/repo
-KITTY_PACKAGES=(kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools kittylinux-mirrorlist)
+KITTY_PACKAGES=(kittylinux-branding kittylinux-settings kittylinux-ananicy-rules khwd kittylinux-tools kpm kittylinux-mirrorlist)
 # Phase 3: with the signing key on the ISO, the new system gets updates from the online [kittylinux]
 # repository. An ISO built before the key existed has no keyring; then the new system has no online repo.
 KITTY_KEYRING=kittylinux-keyring

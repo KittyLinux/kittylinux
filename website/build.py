@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
 
+import apps
+
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "website"
 NEWS = ROOT / "news"
@@ -27,8 +29,8 @@ GITHUB = f"https://github.com/{REPO}"
 BASE_URL = "https://kittylinux.github.io/kittylinux"
 RELEASES = f"{GITHUB}/releases"
 
-NAV = [("index.html", "Home"), ("choose.html", "Which version?"), ("docs.html", "Docs"),
-       ("news.html", "News"), ("credits.html", "Credits")]
+NAV = [("index.html", "Home"), ("choose.html", "Which version?"), ("kittyusb.html", "KittyUSB"),
+       ("apps.html", "Apps"), ("docs.html", "Docs"), ("news.html", "News")]
 
 IMAGES = ROOT / "iso/airootfs/usr/share/kittylinux/calamares/images"    # real pictures, also in the installer
 # Editions (iso/editions/): id -> (name, who it's for, what the USB stick starts, picture, what it shows)
@@ -53,6 +55,7 @@ DOCS = [("README.md", "docs.html", "Overview"),
         ("advanced-install.md", "docs-advanced-install.html", "Advanced install"),
         ("after-install.md", "docs-after-install.html", "After installing"),
         ("gaming.md", "docs-gaming.html", "Gaming"),
+        ("kpm.md", "docs-kpm.html", "Installing apps (kpm)"),
         ("tools.md", "docs-tools.html", "KittyLinux tools"),
         ("system.md", "docs-system.html", "How it's set up"),
         ("kernel.md", "docs-kernel.html", "The kernel"),
@@ -254,8 +257,13 @@ def our_packages():
     return rows
 
 
-def page(name, title, body, description="A free operating system for games and everyday use, built on Arch Linux.", wide=False):
-    section = "docs.html" if name.startswith("docs") else name
+def description(package):
+    text = (ROOT / "packages" / package / "PKGBUILD").read_text(encoding="utf-8")
+    return re.search(r"^pkgdesc=[\"'](.*)[\"']$", text, re.M).group(1)
+
+
+def page(name, title, body, description="A free operating system for games and everyday use, built on Arch Linux.", wide=False, script=""):
+    section = "docs.html" if name.startswith("docs") else "apps.html" if name in ("kpm.html", "publish.html") else name
     nav = "".join(
         f'<a href="{href}"{" aria-current=page" if href == section else ""}>{label}</a>' for href, label in NAV)
     full_title = "KittyLinux" if name == "index.html" else f"{title} · KittyLinux"
@@ -283,7 +291,7 @@ def page(name, title, body, description="A free operating system for games and e
 <link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.className = "js"</script>
-<script src="site.js" defer></script>
+<script src="site.js" defer></script>{f'<script src="{script}" defer></script>' if script else ""}
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -297,10 +305,10 @@ def page(name, title, body, description="A free operating system for games and e
 </main>
 <div class="run" aria-hidden="true"><pre class="plain">{tux}</pre><pre class="plain">{cat}</pre></div>
 <footer class="foot"><div class="wrap"><div>
-  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="https://github.com/KittyLinux/kitty-usb">KittyUSB</a></li></ul></section>
-  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
   <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="{GITHUB}/discussions">Ask for help</a></li><li><a href="{GITHUB}/issues">Report a bug</a></li></ul></section>
-  <section><h2>Make it</h2><ul><li><a href="{GITHUB}">Source code</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="{GITHUB}">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
   </div>
   <p>KittyLinux is free software (<a href="{GITHUB}/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
 </div></footer>
@@ -470,11 +478,15 @@ def download_page(rel, new):
     data, editions = new
     old = ""
     if editions:
+        whole = [f'<a href="{e["github"][0]}">{html.escape(e["name"])}</a>' for e in editions.values() if len(e.get("github", [])) == 1]
+        split = [e["name"] for e in editions.values() if len(e.get("github", [])) > 1]
+        backup = ("If the Internet Archive is down, there are copies on GitHub: " + ", ".join(whole) + "."
+                  + (f' {" and ".join(split)} {"is" if len(split) == 1 else "are"} there in parts, which <a href="kittyusb.html">KittyUSB</a> puts together by itself.' if split else "")) if whole else ""
         iso = (editions.get("plasma") or next(iter(editions.values())))["iso"]
         sums = "".join(f'{e["sha256"]}  {e["iso"]}\n' for e in editions.values())
         top = f"""<p class="lead">KittyLinux {data["version"]}, {data["date"]}. For 64-bit Intel and AMD computers. Not sure? <a href="choose.html">Find your version</a>.</p>
 {edition_rows(new)}
-<p class="hint">The files are on the Internet Archive, a free library. When its downloads are slow, use the torrent: it downloads from everyone who has it.</p>
+<p><b>Download from this page or from our <a href="https://archive.org/search?query=kittylinux">Internet Archive</a> pages only.</b> When a download is slow, use the torrent: it comes from everyone who has the file. {backup}</p>
 <details><summary>SHA-256 checksums</summary><pre class="hash">{sums}</pre></details>"""
     elif rel:
         iso = rel["iso"]
@@ -490,7 +502,7 @@ def download_page(rel, new):
   {f'<p class="label">SHA-256</p><pre class="hash">{rel["sha256"]}</pre>' if rel["sha256"] else ""}
 </div>"""
     else:
-        iso = "kittylinux-b001-x86_64.iso"
+        iso = "kittylinux-b002-plasma-x86_64.iso"
         top = f'<div class="release"><p>Get the newest ISO and its checksum from the <a href="{RELEASES}">Releases page</a>.</p></div>'
     if not editions:
         old = f"""<section><h2>Coming with {data["next"]}: a version for each kind of computer</h2>
@@ -509,7 +521,7 @@ def download_page(rel, new):
 <section><h2>2. Write it to a USB stick</h2>
 <p>This erases the stick. It needs 4 GB or more.</p>
 <ul>
-  <li><b>Linux:</b> <a href="https://github.com/KittyLinux/kitty-usb">KittyUSB</a>, our own tool. It hides your computer's disks, so you can't erase the wrong one.</li>
+  <li><b>Linux:</b> <a href="kittyusb.html">KittyUSB</a>, our own tool. It hides your computer's disks, so you can't erase the wrong one.</li>
   <li><b>Windows and macOS:</b> <a href="https://etcher.balena.io">balenaEtcher</a>, or <a href="https://www.ventoy.net">Ventoy</a> on Windows.</li>
 </ul>
 <p>Or start the ISO in VirtualBox: type <b>Arch Linux (64-bit)</b>, 4 GB of memory, a 40 GB disk, and <b>Enable EFI</b> turned on.</p></section>
@@ -536,6 +548,192 @@ sudo bash kitty-repair.sh</code></pre>
 <p>Add a name for one version, like <code>./ci/build-iso.sh deck</code>. More in <a href="docs-building.html">Building KittyLinux</a>.</p></section>
 """
     return page("download.html", "Download", body, "Download KittyLinux, check the file, and install it.")
+
+
+def kittyusb_page():
+    shots = [("", "Newest KittyLinux", "KittyUSB, ready to write the newest KittyLinux to a USB stick"),
+             ("-editions", "Pick a version", "KittyUSB with the list of KittyLinux versions"),
+             ("-format", "Format only", "KittyUSB, ready to make an empty USB stick")]
+    pics = "".join(f'<img {"class=on" if i == 0 else ""} src="assets/kittyusb{n}.png" alt="{alt}" width="460" height="566">' for i, (n, _, alt) in enumerate(shots))
+    tabs = "".join(f'<button type="button" role="tab" aria-selected="{"true" if i == 0 else "false"}">{t}</button>' for i, (_, t, _) in enumerate(shots))
+    body = f"""
+<section class="hero"><div class="wrap">
+  <div>
+    <h1>Pick a stick. Press START.</h1>
+    <p class="lead">KittyUSB downloads the newest KittyLinux, checks it, writes it to your USB stick and reads it back. It also writes other Linux ISOs, and formats sticks.</p>
+    <div class="cta"><a class="btn primary" href="#install">Install KittyUSB</a><a class="btn" href="https://github.com/KittyLinux/kitty-usb">Source code</a></div>
+    <p class="hint">For any Linux. On Windows and macOS, use <a href="https://etcher.balena.io">balenaEtcher</a>.</p>
+  </div>
+  <div class="computer app"><div class="window">{pics}</div><div class="tabs" role="tablist" aria-label="What KittyUSB can do">{tabs}</div></div>
+</div><div class="curve"></div></section>
+
+<section><div class="wrap split">
+  <div><h2>It can't erase the wrong disk</h2>
+  <p class="lead">Writing an ISO wipes a whole drive. So KittyUSB is careful where it counts.</p></div>
+  <ul class="ticks">
+    <li>Only USB and removable drives are in the list. The disk your computer runs from never is.</li>
+    <li>You confirm the drive by its name and size before anything is erased.</li>
+    <li>It looks again right before writing, in case you swapped the stick.</li>
+    <li>The ISO must match its checksum, and the stick is read back afterwards.</li>
+  </ul>
+</div></section>
+
+<section class="alt" id="install"><div class="wrap"><h2>Install it</h2>
+<div class="cols">
+  <div><h3>KittyLinux</h3><pre><code>kpm install kitty-usb</code></pre>
+  <h3>Arch Linux</h3><pre><code>git clone https://github.com/KittyLinux/kitty-usb
+cd kitty-usb/packaging &amp;&amp; makepkg -si</code></pre></div>
+  <div><h3>Ubuntu and Debian</h3><pre><code>sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 udisks2 pipx
+pipx install --system-site-packages git+https://github.com/KittyLinux/kitty-usb</code></pre>
+  <h3>Fedora</h3><pre><code>sudo dnf install python3-gobject gtk4 libadwaita udisks2 pipx
+pipx install --system-site-packages git+https://github.com/KittyLinux/kitty-usb</code></pre></div>
+</div>
+<p>The window needs Ubuntu 24.04, Debian 13, Fedora 40 or newer. Older systems can use it in a terminal.</p></div></section>
+
+<section><div class="wrap split">
+  <div><h2>Or in a terminal</h2><p class="lead">The same checks, without a window. Good for servers and scripts.</p>
+  <p><a href="https://github.com/KittyLinux/kitty-usb#the-command-line">All options</a></p></div>
+  <pre><code>kitty-usb --list-drives
+kitty-usb --download latest --edition xfce
+kitty-usb --flash kittylinux.iso --device /dev/sdX
+kitty-usb --format --device /dev/sdX --fs exfat</code></pre>
+</div></section>
+"""
+    return page("kittyusb.html", "KittyUSB", body, "KittyUSB makes a KittyLinux USB stick on any Linux: it downloads, checks, writes and verifies. It formats sticks too.", wide=True)
+
+
+def apps_page(counts):
+    def n(name):
+        return f"{counts[name]:,}"
+    chips = "".join(f'<label><input type="radio" name="source" value="{v}"{" checked" if v == "all" else ""}><span>{t}</span></label>' for v, t in [
+        ("all", "Everywhere"), ("ours", "KittyLinux"), ("recipes", "Community"), ("arch", f"Arch ({n('arch')})"), ("aur", f"AUR ({n('aur')})"), ("flathub", f"Flathub ({n('flathub')})")])
+    body = f"""
+<section class="band store"><div class="wrap">
+  <h1>Apps for KittyLinux</h1>
+  <div id="store" hidden>
+    <input type="search" id="q" placeholder="Search apps and packages" aria-label="Search apps and packages" autocomplete="off" spellcheck="false">
+    <div class="opts" role="group" aria-label="Where to search">{chips}</div>
+    <p class="hint" id="status" role="status"></p>
+  </div>
+  <noscript><p class="lead">The store searches in your browser and needs JavaScript. In a terminal: <code>kpm search NAME</code></p></noscript>
+</div></section>
+<section><div class="wrap">
+  <ul id="results" hidden></ul>
+  <div id="front"></div>
+  <div class="jump two"><a href="publish.html"><b>Publish your app</b><span>Developers: put your own app in the store</span></a><a href="kpm.html"><b>What is kpm?</b><span>The tool behind the Install buttons, for KittyLinux and other Arch distros</span></a></div>
+</div></section>
+<dialog id="install"><h2></h2>
+  <p>On KittyLinux, or with <a href="kpm.html#get">kpm</a> installed:</p>
+  <p><a class="btn primary open" href="kpm.html">Open in kpm</a></p>
+  <p>Nothing happens? Run this in a terminal:</p>
+  <pre class="plain"><code></code></pre>
+  <p class="notice aur">Anyone can publish in the AUR, and nobody checks it. kpm shows you the recipe first: read it.</p>
+  <form method="dialog"><button type="button" class="btn copy-command">Copy</button> <button class="btn">Close</button></form>
+</dialog>
+"""
+    return page("apps.html", "Apps", body, "Search every package for KittyLinux: our own, community recipes, Arch Linux, the AUR and Flathub.", wide=True, script="apps.js")
+
+
+def publish_page():
+    kinds = [("appimage", "AppImage"), ("archive", "Ready-to-run archive (.tar.gz, .zip)"), ("python", "Python source"), ("make", "Source with a Makefile")]
+    opts = "".join(f'<label><input type="radio" name="kind" value="{v}"{" checked" if i == 0 else ""}><span>{t}</span></label>' for i, (v, t) in enumerate(kinds))
+    body = f"""
+<h1>Publish your app</h1>
+<p class="lead">Fill in the form, sign in with GitHub, and send it. A robot builds your app, a person looks at it, and then everyone can run <code>kpm install your-app</code>.</p>
+<ol class="flow"><li><b>Your file stays yours.</b> It's on your GitHub Releases or your website. The store only keeps the recipe that says where it is.</li>
+<li><b>No new account.</b> You sign in on GitHub, on their website. We never see a password. <a href="https://github.com/signup">Make a GitHub account</a></li>
+<li><b>Checked before it's in.</b> Usually a few days. You see every step in your request on GitHub.</li></ol>
+<noscript><p class="notice">The form needs JavaScript. You can also <a href="https://github.com/KittyLinux/kpm-packages#share-a-recipe">write the recipe yourself</a>.</p></noscript>
+<div class="quiz publish" hidden>
+<form id="recipe">
+  <fieldset><legend>What kind of file is it?</legend><div class="opts">{opts}</div></fieldset>
+  <label>App name in the store <input name="name" required pattern="[a-z0-9][a-z0-9._+-]*" placeholder="my-app" autocomplete="off"><small>Small letters, numbers and -</small></label>
+  <label>Version <input name="version" required pattern="[A-Za-z0-9._+]+" placeholder="1.0.0" autocomplete="off"></label>
+  <label>What does it do? <input name="about" required maxlength="80" placeholder="One short sentence"></label>
+  <label>Website <input name="site" type="url" required pattern="https://.*" placeholder="https://github.com/you/my-app"></label>
+  <label>Link to the file <input name="file" type="url" required pattern="https://.*" placeholder="https://github.com/you/my-app/releases/download/v1.0.0/my-app.AppImage"><small>It must stay the same file. For a new version, make a new link.</small></label>
+  <label>The same file on your computer <input name="local" type="file"><small>Only to work out its checksum here in your browser. It isn't uploaded.</small></label>
+  <label>SHA-256 checksum <input name="sum" required pattern="[0-9a-f]{{64}}" placeholder="Choose the file above, or paste it" autocomplete="off" spellcheck="false"></label>
+  <label data-kind="archive">The program inside the archive <input name="program" pattern="[A-Za-z0-9._+/-]+" placeholder="my-app/bin/my-app"></label>
+  <label>Licence <input name="license" required list="licenses" placeholder="GPL-3.0-or-later"><datalist id="licenses"><option>GPL-3.0-or-later<option>MIT<option>Apache-2.0<option>BSD-3-Clause<option>MPL-2.0<option>LicenseRef-proprietary</datalist></label>
+  <label>Packages it needs <input name="needs" pattern="[a-z0-9@._+ -]*" placeholder="gtk4 python"><small>Arch package names, with spaces. Empty is fine.</small></label>
+  <label>Your name <input name="maker" required maxlength="60" pattern="[^<>]+" placeholder="Shown in the store. It's public."></label>
+  <label class="check"><input type="checkbox" required> I made this app, or its licence lets me share it. I'll keep it up to date.</label>
+  <div class="cta"><button class="btn primary">Continue on GitHub</button><button class="btn" type="button" id="save">Save the recipe</button></div>
+  <p class="hint" id="problem" role="status"></p>
+</form>
+<aside class="recipe"><h2>Your recipe</h2><pre class="plain"><code id="out"></code></pre>
+<p class="hint">On GitHub: press <b>Fork this repository</b> if it asks, then <b>Propose changes</b> and <b>Create pull request</b>.</p></aside>
+</div>
+<section><h2>Later</h2><ul>
+<li><b>Your requests:</b> <a href="https://github.com/KittyLinux/kpm-packages/pulls/@me">see them on GitHub</a>. Reviewers answer there.</li>
+<li><b>A new version:</b> fill in the form again with the same name. GitHub then asks you to edit the recipe that is there: paste the new one.</li>
+<li><b>Take it out:</b> <a href="https://github.com/KittyLinux/kpm-packages/issues/new">ask us</a>, from the account that published it.</li>
+<li><b>The rules:</b> legal to share, no malware, no cracks or cheats, https links, real checksums. <a href="https://github.com/KittyLinux/kpm-packages#rules">All of them</a>.</li></ul></section>
+"""
+    return page("publish.html", "Publish your app", body, "Developers: put your app in the KittyLinux app store. Sign in with GitHub; no other account is needed.", script="publish.js")
+
+
+def kpm_page():
+    term = """<span class="p">~&gt; </span>kpm install kitty-usb
+
+<b>kitty-usb</b> is a community recipe, reviewed on GitHub.
+Its recipe is a script that runs on your computer.
+Look for downloads from strange places.
+Read the recipe now? [Y/n] y
+Build and install kitty-usb? [Y/n] y
+<span class="p">==&gt;</span> Building kitty-usb 0.1.1-1
+<span class="p">==&gt;</span> Installing kitty-usb
+
+<span class="p">~&gt; </span>kpm list
+<span class="p">kpm     </span>kitty-usb 0.1.1-1"""
+    body = f"""
+<section class="band"><div class="wrap split">
+  <div><h1>kpm finds it, wherever it is</h1>
+  <p class="lead">The Kitty Package Manager searches four places at once: our signed packages, community recipes, the AUR and Flathub. One command, one way to update.</p>
+  <pre class="plain"><code>kpm search music player
+kpm install NAME
+kpm remove NAME
+kpm update</code></pre></div>
+  <div class="term"><header><span>kitty</span><button type="button">Play again</button></header><pre class="plain">{term}</pre></div>
+</div></section>
+
+<section><div class="wrap"><h2>Where packages come from</h2>
+<p>kpm takes the first place that has a package, from top to bottom. Choose another one with <code>--from</code>.</p>
+<div class="scroll"><table><thead><tr><th>Name</th><th>What it is</th><th>Who checks it</th></tr></thead><tbody>
+<tr><td><b>repo</b></td><td>KittyLinux's and Arch Linux's own packages. Ready to run, and signed.</td><td>The Arch and KittyLinux maintainers</td></tr>
+<tr><td><b>kpm</b></td><td>Community apps for KittyLinux and other Arch distros. Ready-built with the kpm source, or your computer builds them.</td><td>A robot builds each one, and a person reads it before it's added</td></tr>
+<tr><td><b>aur</b></td><td>The Arch User Repository: tens of thousands of recipes. Your computer builds them.</td><td><b>You do.</b> kpm shows you the recipe first, and shows what changed at every update</td></tr>
+<tr><td><b>flathub</b></td><td>Apps in a sandbox. Good for closed-source apps.</td><td>Flathub</td></tr>
+</tbody></table></div></div></section>
+
+<section class="alt"><div class="wrap split">
+  <div><h2>Share a recipe</h2><p class="lead">Is an app missing? Write a recipe for it, and everyone on KittyLinux can install it.</p>
+  <div class="cta"><a class="btn primary" href="publish.html">Publish your app</a><a class="btn" href="https://github.com/KittyLinux/kpm-packages">Community recipes</a><a class="btn" href="docs-kpm.html">The kpm manual</a></div></div>
+  <ol class="steps">
+    <li><code>kpm new my-app</code> starts a recipe. Fill in where the app comes from and how to build it.</li>
+    <li><code>kpm check my-app</code> tells you what is missing.</li>
+    <li>Open a pull request. GitHub builds it in a clean system, and a maintainer reads it.</li>
+    <li>It's in: <code>kpm install my-app</code> works for everyone.</li>
+  </ol>
+</div></section>
+
+<section id="get"><div class="wrap"><h2>Get kpm</h2><div class="cols">
+  <div><h3>KittyLinux</h3><p>You have it from b002. On an older version, it comes with the next update:</p><pre><code>kitty-update</code></pre></div>
+  <div><h3>Arch, CachyOS, EndeavourOS, Manjaro and others</h3><p>This builds kpm on your computer, and asks before it changes a setting.</p>
+  <pre><code>curl -fLO {BASE_URL}/install-kpm.sh
+bash install-kpm.sh</code></pre><p class="hint">Later, <code>kpm update</code> updates kpm too. Remove it with <code>sudo pacman -Rs kpm</code>.</p>
+</div>
+</div></div></section>
+
+<section class="alt"><div class="wrap split">
+  <div><h2>Works with plain pacman too</h2><p class="lead">Turn on the kpm source, and community apps come ready-built and signed. They update with the rest of your system.</p>
+  <p><a href="docs-kpm.html#with-pacman">Add it by hand, without kpm</a></p></div>
+  <pre><code>kpm source add
+sudo pacman -Syu kpm/kitty-usb</code></pre>
+</div></section>
+"""
+    return page("kpm.html", "kpm", body, "kpm, the Kitty Package Manager: search, install and update from the repositories, community recipes, the AUR and Flathub.", wide=True)
 
 
 def news_page(news):
@@ -680,10 +878,17 @@ def main():
     news = read_news()
     rel = latest_release(args.offline)
     new = downloads()
+    version = {n: v for n, v in our_packages()}
+    ours = [[n, version[n], description(n)] for n in version if n != "calamares"]
+    counts = apps.write_lists(out, BASE_URL, ours, args.offline)
     pages = {
         "index.html": index_page(rel, news, new),
         "choose.html": choose_page(rel, new),
         "download.html": download_page(rel, new),
+        "kittyusb.html": kittyusb_page(),
+        "kpm.html": kpm_page(),
+        "apps.html": apps_page(counts),
+        "publish.html": publish_page(),
         "news.html": news_page(news),
         "credits.html": credits_page(),
         **docs_pages(),
@@ -693,7 +898,8 @@ def main():
     for name, text in pages.items():
         (out / name).write_text(text, encoding="utf-8")
     shutil.copy(SITE / "style.css", out / "style.css")
-    shutil.copy(SITE / "site.js", out / "site.js")
+    for name in ("site.js", "apps.js", "publish.js", "install-kpm.sh"):
+        shutil.copy(SITE / name, out / name)
     shutil.copy(SITE / "downloads.json", out / "downloads.json")
     shutil.copytree(SITE / "assets", out / "assets", dirs_exist_ok=True)
     shutil.copytree(IMAGES, out / "assets/shots", dirs_exist_ok=True)

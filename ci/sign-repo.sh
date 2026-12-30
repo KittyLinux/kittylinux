@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 REPO=${REPO:-$PWD/out/repo}
 PUBLISH=${PUBLISH:-$PWD/out/publish}
 PUBKEY=packages/kittylinux-keyring/kittylinux.asc
-NAME=kittylinux
+NAME=${NAME:-kittylinux}     # or kpm: the community packages (ci/community.sh)
 
 die() { echo "sign-repo: $*" >&2; exit 1; }
 [[ -n ${KITTY_SIGNING_KEY:-} ]] || die "KITTY_SIGNING_KEY is empty (the armored private signing key)"

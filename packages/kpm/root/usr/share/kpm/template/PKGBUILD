@@ -1,0 +1,23 @@
+# Maintainer: your name <https://github.com/you>
+# How to write a PKGBUILD: https://wiki.archlinux.org/title/PKGBUILD
+pkgname=@NAME@
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="What it does, in one short sentence"
+arch=('x86_64')                 # 'any' when nothing is compiled
+url="https://example.org/@NAME@"
+license=('GPL-3.0-or-later')
+depends=()                      # what it needs to run
+makedepends=()                  # what it needs only to build
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')             # run updpkgsums to fill this in
+
+build() {
+    cd "$pkgname-$pkgver"
+    make
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    make DESTDIR="$pkgdir" PREFIX=/usr install
+}

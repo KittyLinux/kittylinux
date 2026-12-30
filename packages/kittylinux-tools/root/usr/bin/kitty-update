@@ -125,6 +125,8 @@ main() {
         # "updated" from an AUR package with the same name: some take very long to build
         local own=() ignore=()
         mapfile -t own < <(pacman -Qqm 2>/dev/null | grep -E '^(kittylinux-.*|khwd|linux-kitty.*|limine-(mkinitcpio-hook|snapper-sync))$' || true)
+        # ...and neither must community recipes that kpm built
+        if command -v kpm >/dev/null; then mapfile -t -O "${#own[@]}" own < <(as_user kpm list --names-only 2>/dev/null | sed '/^$/d'); fi
         (( ${#own[@]} )) && ignore=(--ignore "$(IFS=,; echo "${own[*]}")")
         as_user paru -Syu "${noconfirm[@]}" "${ignore[@]}" || update_failed
     else
@@ -145,6 +147,22 @@ main() {
             warn "they weren't added; kitty-update will offer them again next time"
             extras_result="not added"
         fi
+    fi
+
+    # Community packages for pacman (kpm/NAME). Offered once: after "kpm source remove" it stays off.
+    if command -v kpm >/dev/null && ! grep -qxF kpm-source "$EXTRAS_DONE" 2>/dev/null; then
+        if as_user kpm source add >/dev/null 2>&1; then
+            as_root mkdir -p "${EXTRAS_DONE%/*}"
+            echo kpm-source | as_root tee -a "$EXTRAS_DONE" >/dev/null
+        fi
+    fi
+
+    # Community and AUR recipes that kpm built
+    if command -v kpm >/dev/null && [[ -n $TARGET_USER && $TARGET_USER != root ]]; then
+        step "Updating what kpm built"
+        local kpm_args=(--recipes)
+        (( yes )) && kpm_args+=(--yes)
+        as_user kpm update "${kpm_args[@]}" || warn "some recipes weren't updated. Try later: kpm update --recipes"
     fi
 
     # 3. Flatpaks

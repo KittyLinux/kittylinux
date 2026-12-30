@@ -96,14 +96,16 @@ and deletes them when it's done.
 | `Name sweep failed` | A package mentions a name it shouldn't. The message names the file |
 | Warnings about missing database files, `libfakeroot internal error` | Harmless |
 
-## Release on the Internet Archive
+## Release
 
-ISOs over 2 GB don't fit on GitHub, so releases go to the [Internet Archive](https://archive.org), which also
-makes a torrent for each one.
+The whole ISOs go to the [Internet Archive](https://archive.org), which also makes a torrent for each one. GitHub gets a
+copy as a backup, in parts when an ISO is 2 GiB or more.
 
 1. Build the ISOs, test them, and [sign each one](signing.md#sign-an-iso).
-2. Run `./ci/release-info.py`. It writes `website/downloads.json` and prints which files go on which page.
-3. Upload them at [archive.org/upload](https://archive.org/upload) with exactly those page addresses.
+2. Run `./ci/release-info.py`. It writes `website/downloads.json`, splits big ISOs into
+   `out/github/`, and prints which files go where.
+3. Upload the ISOs at [archive.org/upload](https://archive.org/upload) with exactly those page addresses, and
+   the copies to the GitHub release. The release text says to download from the website.
 4. When every link works, commit and push `website/downloads.json`. The website and KittyUSB then offer them.
 
 ## Test in a virtual machine

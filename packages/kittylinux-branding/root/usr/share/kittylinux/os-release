@@ -1,7 +1,7 @@
 NAME="KittyLinux"
-PRETTY_NAME="KittyLinux b001"
-VERSION="b001 (Beta 1)"
-VERSION_ID=b001
+PRETTY_NAME="KittyLinux b002"
+VERSION="b002 (Beta 2)"
+VERSION_ID=b002
 ID=kittylinux
 ID_LIKE=arch
 BUILD_ID=rolling

@@ -22,16 +22,29 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+## [b002]
+
+The second beta: an ISO for every kind of computer, and the Kitty Package Manager.
+
 ### Added
 
 - **Several ISOs from one builder:** a live Plasma ISO, a live Xfce ISO, a text-only ISO, and special ones:
   `nvidia`, `amd`, `deck`, `cinema` and `server`. Every one installs any desktop, or a plain SSH server. Build one with `./ci/build-iso.sh xfce`. See [The versions of KittyLinux](docs/editions.md).
+- **kpm, the Kitty Package Manager:** `kpm search` and `kpm install` look in the repositories, our new
+  [community recipes](https://github.com/KittyLinux/kpm-packages), the AUR and Flathub. See [the manual](docs/kpm.md).
+  `kitty-update` updates what kpm built.
+- **App store** on the website: every package from KittyLinux, the community, Arch, the AUR and Flathub, with an
+  Install button that opens kpm. Developers [publish their own apps](https://kittylinux.github.io/kittylinux/publish.html) with a form and their GitHub account.
+- **The kpm source:** community apps ready-built and signed, for plain pacman too: `pacman -S kpm/NAME`.
+- kpm also installs on other Arch distros, with `install-kpm.sh` or from our repository.
+- Website pages for [KittyUSB](https://kittylinux.github.io/kittylinux/kittyusb.html) and kpm.
 - **Gaming Mode and Cinema Mode** (`kittylinux-sessions`): the Deck edition starts in Steam, the Cinema edition
   in Kodi, both without a login screen. `kitty-session` switches to the desktop and back. Gaming Mode hasn't
   been tested on a real Steam Deck yet.
 - The graphical installer shows a real picture of every desktop and boot menu.
 - New website, with a questionnaire that finds the right version for a computer.
-- `ci/release-info.py` prepares a release on the Internet Archive and writes `downloads.json`, which the website
+- **Downloads are on the Internet Archive**, whole and with torrents. GitHub has copies, in parts when they are too big.
+- `ci/release-info.py` prepares a release and writes `downloads.json`, which the website
   and KittyUSB read.
 
 ### Changed

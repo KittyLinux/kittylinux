@@ -16,6 +16,8 @@ on:
       - ".github/workflows/website.yml"
   release:
     types: [published, edited, deleted]               # the Download page shows the newest ISO
+  schedule:
+    - cron: "37 4 * * *"                              # the app store's package lists, once a day
   workflow_dispatch:
 
 permissions:

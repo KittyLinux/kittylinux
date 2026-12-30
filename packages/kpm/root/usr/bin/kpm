@@ -1,0 +1,689 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+"""kpm, the Kitty Package Manager: one command for every place KittyLinux software comes from.
+
+  repo     the signed KittyLinux and Arch repositories (pacman)
+  kpm      community recipes, reviewed on GitHub: https://github.com/KittyLinux/kpm-packages
+  aur      the Arch User Repository: recipes by anyone, not reviewed
+  flathub  apps in a sandbox (flatpak)
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+VERSION = "0.1.0"
+RECIPES_URL = os.environ.get("KPM_RECIPES", "https://github.com/KittyLinux/kpm-packages.git")
+AUR = os.environ.get("KPM_AUR", "https://aur.archlinux.org")
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kpm"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "kpm" / "installed.json"
+TEMPLATE = Path(os.environ.get("KPM_TEMPLATE", "/usr/share/kpm/template"))
+SOURCES = ("repo", "kpm", "aur", "flathub")
+SOURCE_URL = os.environ.get("KPM_SOURCE", "https://github.com/KittyLinux/kittylinux-repo/releases/download/$repo")
+KEY_URL = "https://raw.githubusercontent.com/KittyLinux/kittylinux/main/packages/kittylinux-keyring/kittylinux.asc"
+KEY_FPR = "672F51FE57F9F8B97B3B19BA3AEC8F16CA9552C5"      # KittyLinux Release Key: docs/repository.md
+PACMAN_CONF = Path("/etc/pacman.conf")
+NAME = re.compile(r"^[a-zA-Z0-9@_][a-zA-Z0-9@._+-]*$")
+
+TTY = sys.stdout.isatty()
+PINK, CYAN, YELLOW, RED, DIM, BOLD, RESET = (
+    ("\033[38;2;255;95;175m", "\033[38;2;62;198;224m", "\033[33m", "\033[1;31m", "\033[2m", "\033[1m", "\033[0m") if TTY else ("",) * 7)
+
+
+class KpmError(Exception):
+    """A problem to show the user, without a traceback."""
+
+
+def step(text):
+    print(f"{PINK}==>{RESET} {text}", flush=True)
+
+
+def warn(text):
+    print(f"{YELLOW}Warning:{RESET} {text}", file=sys.stderr, flush=True)
+
+
+def run(*cmd, **kw):
+    """Runs a command the user sees. Raises KpmError when it fails."""
+    if subprocess.run(cmd, check=False, **kw).returncode != 0:
+        raise KpmError(f"this command failed: {' '.join(map(str, cmd[:6]))}")
+
+
+def output(*cmd, **kw):
+    """The text a command prints, and '' when it fails."""
+    env = dict(os.environ, LC_ALL="C")
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env, **kw)
+    except FileNotFoundError:
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def ask(question, default=True, yes=False):
+    if yes:
+        return True
+    try:
+        answer = input(f"{question} [{'Y/n' if default else 'y/N'}] ").strip().lower()
+    except EOFError:
+        print()
+        return False
+    return default if not answer else answer in ("y", "yes")
+
+
+# ---------------------------------------------------------------- what is installed
+
+def load_state():
+    try:
+        return json.loads(STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    new = STATE.with_suffix(".new")
+    new.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    new.replace(STATE)
+
+
+def installed_versions():
+    return dict(line.split(" ", 1) for line in output("pacman", "-Q").splitlines())
+
+
+def newer(new, old):
+    return output("vercmp", new, old).strip() == "1"
+
+
+# ---------------------------------------------------------------- recipes (.SRCINFO)
+
+def parse_srcinfo(text):
+    """A recipe's facts. PKGBUILDs are programs, so kpm never runs one just to read it."""
+    info = {"names": [], "depends": [], "makedepends": [], "checkdepends": [], "desc": "", "url": "", "epoch": "", "license": []}
+    for line in text.splitlines():
+        key, sep, value = (s.strip() for s in line.partition("="))
+        if not sep:
+            continue
+        key = key.removesuffix("_x86_64")
+        if key == "pkgname":
+            info["names"].append(value)
+        elif key in ("depends", "makedepends", "checkdepends", "license"):
+            info[key].append(value)
+        elif key == "pkgdesc":
+            info["desc"] = info["desc"] or value
+        elif key in ("pkgbase", "pkgver", "pkgrel", "epoch", "url"):
+            info.setdefault(key, "")
+            info[key] = info[key] or value
+    if not info["names"] or not info.get("pkgver"):
+        raise KpmError("this recipe has no usable .SRCINFO")
+    info["version"] = (f"{info['epoch']}:" if info["epoch"] else "") + f"{info['pkgver']}-{info.get('pkgrel') or 1}"
+    return info
+
+
+def recipes_folder(refresh=False):
+    """The community recipes, as a git checkout in the cache. None when they can't be reached."""
+    folder = CACHE / "recipes"
+    if not (folder / ".git").is_dir():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(folder, ignore_errors=True)
+        done = subprocess.run(["git", "clone", "--quiet", "--depth", "1", RECIPES_URL, str(folder)], check=False,
+                              stderr=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+        if done.returncode != 0 and not recipes_folder.warned:
+            recipes_folder.warned = True
+            warn("can't reach the community recipes. Is there internet?")
+    elif refresh:
+        done = subprocess.run(["git", "-C", str(folder), "fetch", "--quiet", "--depth", "1", "origin", "HEAD"], check=False,
+                              stderr=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+        if done.returncode == 0:
+            run("git", "-C", str(folder), "reset", "--quiet", "--hard", "FETCH_HEAD")
+        else:
+            warn("couldn't refresh the community recipes; using the saved copy")
+    return folder / "packages" if (folder / "packages").is_dir() else None
+
+
+recipes_folder.warned = False
+
+
+def recipes():
+    """name -> (folder, info) for every community recipe."""
+    found = {}
+    folder = recipes_folder()
+    for path in sorted(folder.glob("*/.SRCINFO")) if folder else []:
+        try:
+            info = parse_srcinfo(path.read_text(encoding="utf-8"))
+        except (OSError, KpmError):
+            continue
+        for name in info["names"]:
+            found[name] = (path.parent, info)
+    return found
+
+
+# ---------------------------------------------------------------- the AUR
+
+def aur_query(path, params=()):
+    url = f"{AUR}/rpc/v5/{path}" + ("?" + urllib.parse.urlencode(params) if params else "")
+    request = urllib.request.Request(url, headers={"User-Agent": f"kpm/{VERSION}"})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as answer:
+            data = json.load(answer)
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return None
+    return data.get("results") if data.get("type") != "error" else []
+
+
+def aur_info(names):
+    """name -> facts. Raises KpmError when the AUR can't be reached."""
+    names = list(names)
+    if not names:
+        return {}
+    results = aur_query("info", [("arg[]", n) for n in names])
+    if results is None:
+        raise KpmError("can't reach the AUR. Is there internet?")
+    return {r["Name"]: r for r in results}
+
+
+# ---------------------------------------------------------------- searching
+
+def search_repo(words):
+    text = output("pacman", "-Ss", *map(re.escape, words))
+    found = []
+    for head, desc in re.findall(r"^(\S+/\S+ .*)\n\s+(.*)$", text, re.M):
+        where, version = head.split()[:2]
+        repo, name = where.split("/", 1)
+        found.append({"source": "repo", "name": name, "version": version, "desc": desc, "note": repo})
+    return found
+
+
+def search_kpm(words):
+    ready = set(output("pacman", "-Slq", "kpm").split())       # already found ready-built, in the kpm source
+    return [{"source": "kpm", "name": n, "version": i["version"], "desc": i["desc"], "note": "community"}
+            for n, (_, i) in recipes().items() if n not in ready and all(w.lower() in f"{n} {i['desc']}".lower() for w in words)]
+
+
+def search_aur(words):
+    longest = max(words, key=len)
+    if len(longest) < 2:
+        return []
+    results = aur_query(f"search/{urllib.parse.quote(longest)}", [("by", "name-desc")])
+    if results is None:
+        warn("can't reach the AUR")
+    found = [r for r in results or [] if all(w.lower() in f"{r['Name']} {r['Description'] or ''}".lower() for w in words)]
+    found.sort(key=lambda r: -r["NumVotes"])
+    return [{"source": "aur", "name": r["Name"], "version": r["Version"], "desc": r["Description"] or "",
+             "note": f"{r['NumVotes']} votes" + (", out of date" if r.get("OutOfDate") else "")} for r in found]
+
+
+def search_flathub(words):
+    text = output("flatpak", "search", "--columns=application,version,name,description", " ".join(words))
+    found = []
+    for line in text.splitlines():
+        cols = line.split("\t")
+        if len(cols) >= 4 and "." in cols[0]:
+            found.append({"source": "flathub", "name": cols[0], "version": cols[1], "desc": f"{cols[2]}: {cols[3]}", "note": "sandboxed"})
+    return found
+
+
+def cmd_search(args):
+    have = installed_versions()
+    wanted = [args.source] if args.source else SOURCES
+    find = {"repo": search_repo, "kpm": search_kpm, "aur": search_aur, "flathub": search_flathub}
+    total = 0
+    for source in wanted:
+        found = find[source](args.words)
+        exact = " ".join(args.words).lower()
+        found.sort(key=lambda r: (r["name"].lower() != exact, not r["name"].lower().startswith(exact)))
+        total += len(found)
+        for r in found[:args.limit]:
+            mark = f" {CYAN}[installed]{RESET}" if r["name"] in have else ""
+            print(f"{PINK}{r['source']:<8}{RESET}{BOLD}{r['name']}{RESET} {r['version']} {DIM}({r['note']}){RESET}{mark}\n        {r['desc']}")
+        if len(found) > args.limit:
+            print(f"        {DIM}... and {len(found) - args.limit} more from {source}: kpm search --from {source} --limit 100 {' '.join(args.words)}{RESET}")
+    if not total:
+        raise KpmError("nothing found")
+
+
+# ---------------------------------------------------------------- where a package comes from
+
+def in_repos(names):
+    """The names pacman can install, also as something another package provides."""
+    return {n for n in names if output("pacman", "-Sp", "--print-format", "%n", "--", n)}
+
+
+def flathub_has(name):
+    return bool(output("flatpak", "remote-info", "flathub", name))
+
+
+def locate(names, source=None):
+    """name -> source, in the order repo, kpm, aur, flathub (or only the given source)."""
+    for n in names:
+        if not NAME.match(n):
+            raise KpmError(f"'{n}' isn't a package name")
+    where, left = {}, list(names)
+    order = [source] if source else SOURCES
+    for s in order:
+        if s == "repo":
+            hit = in_repos(left)
+        elif s == "kpm":
+            hit = {n for n in left if n in recipes()}
+        elif s == "aur":
+            hit = set(aur_info([n for n in left if "." not in n or s == source])) if left else set()
+        else:
+            hit = {n for n in left if n.count(".") >= 2 and flathub_has(n)}
+        where.update({n: s for n in hit if n in left})
+        left = [n for n in left if n not in where]
+    if left:
+        place = f" in {source}" if source else ""
+        raise KpmError(f"not found{place}: {', '.join(left)}. Try: kpm search {left[0]}")
+    return where
+
+
+# ---------------------------------------------------------------- building
+
+def fetch(name, source):
+    """Puts the recipe in the build cache. Returns (folder, info, id of this version of the recipe)."""
+    if source == "kpm":
+        origin, info = recipes()[name]
+        base = origin.name
+        folder = CACHE / "build" / f"kpm-{base}"
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.iterdir():        # keep downloads, replace the recipe itself
+            if old.is_file() and old.name in {p.name for p in origin.iterdir()} | {"PKGBUILD", ".SRCINFO"}:
+                old.unlink()
+        shutil.copytree(origin, folder, dirs_exist_ok=True)
+        ident = output("git", "-C", str(origin), "rev-parse", f"HEAD:packages/{base}").strip()
+        return folder, info, ident
+    base = aur_info([name])[name]["PackageBase"]
+    folder = CACHE / "build" / f"aur-{base}"
+    if (folder / ".git").is_dir():
+        run("git", "-C", str(folder), "fetch", "--quiet", "origin")
+        run("git", "-C", str(folder), "reset", "--quiet", "--hard", "origin/HEAD")
+    else:
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        run("git", "clone", "--quiet", f"{AUR}/{base}.git", str(folder))
+    info = parse_srcinfo((folder / ".SRCINFO").read_text(encoding="utf-8"))
+    return folder, info, output("git", "-C", str(folder), "rev-parse", "HEAD").strip()
+
+
+def review(name, source, folder, ident, args):
+    """Shows the recipe before it runs. Recipes run as you while building, and as root while installing."""
+    reviewed = CACHE / "reviewed" / f"{source}-{folder.name}"
+    known = reviewed / "ident"
+    files = [p for p in sorted(folder.iterdir()) if p.is_file() and (p.name == "PKGBUILD" or p.suffix in (".install", ".sh", ".patch", ".hook", ".service"))]
+    if known.is_file() and known.read_text(encoding="utf-8") == ident:
+        return
+    if args.yes and source == "kpm":        # these were reviewed on GitHub
+        print(f"    {name}: community recipe, reviewed on GitHub")
+    else:
+        who = "a community recipe, reviewed on GitHub" if source == "kpm" else "from the AUR: anyone can publish there, and nobody checks it for you"
+        print(f"\n{BOLD}{name}{RESET} is {who}.\nIts recipe is a script that runs on your computer. Look for downloads from strange places.")
+        if args.yes:
+            raise KpmError(f"{name} is new or changed, and AUR recipes need your eyes: run kpm without --yes")
+        if ask("Read the recipe now?"):
+            old = [reviewed / p.name for p in files]
+            text = []
+            for path, before in zip(files, old):
+                if before.is_file():
+                    text.append(output("sh", "-c", 'diff -u --label old --label new "$1" "$2"; true', "_", str(before), str(path)) or f"{path.name}: no change\n")
+                else:
+                    text.append(f"===== {path.name} =====\n{path.read_text(encoding='utf-8', errors='replace')}\n")
+            pager = os.environ.get("PAGER") or ("less" if shutil.which("less") else "cat")
+            subprocess.run(["sh", "-c", pager], input="\n".join(text), text=True, check=False)
+        if not ask(f"Build and install {name}?", default=source == "kpm"):
+            raise KpmError("nothing was installed")
+    reviewed.mkdir(parents=True, exist_ok=True)
+    for path in files:
+        shutil.copy(path, reviewed / path.name)
+    known.write_text(ident, encoding="utf-8")
+
+
+def missing(depends):
+    """The dependencies that aren't installed, without version conditions."""
+    text = subprocess.run(["pacman", "-T", *depends], capture_output=True, text=True, check=False).stdout if depends else ""
+    return [re.split(r"[<>=]", d)[0] for d in text.split()]
+
+
+def build(name, source, args, asked, chain=()):
+    if name in chain:
+        raise KpmError(f"these recipes need each other: {' -> '.join((*chain, name))}")
+    folder, info, ident = fetch(name, source)
+    review(name, source, folder, ident, args)
+    need = [d for d in missing(info["depends"] + info["makedepends"] + info["checkdepends"]) if d not in info["names"]]
+    others = [d for d in need if d not in in_repos(need)]
+    for dep, where in locate(others, None).items() if others else ():
+        step(f"{name} needs {dep}")
+        build(dep, where, args, asked=False, chain=(*chain, name))
+    step(f"Building {name} {info['version']}")
+    env = dict(os.environ, PKGDEST=str(CACHE / "packages"))
+    (CACHE / "packages").mkdir(parents=True, exist_ok=True)
+    flags = ["--noconfirm"] if args.yes else []
+    run("makepkg", "--syncdeps", "--rmdeps", "--cleanbuild", "--clean", "--force", "--needed", *flags, cwd=folder, env=env)
+    files = subprocess.run(["makepkg", "--packagelist"], cwd=folder, env=env, capture_output=True, text=True, check=False).stdout.split("\n")
+    wanted = [f for f in files if f and Path(f).is_file() and re.sub(r"-[^-]+-[^-]+-[^-]+$", "", Path(f).name) == name]
+    if not wanted:
+        raise KpmError(f"the recipe didn't make a package called {name}")
+    step(f"Installing {name}")
+    run("sudo", "pacman", "-U", *([] if asked else ["--asdeps"]), *flags, "--", *wanted)
+    state = load_state()
+    state[name] = {"source": source, "id": ident}
+    save_state(state)
+
+
+def cmd_install(args):
+    where = locate(args.names, args.source)
+    for source in SOURCES:
+        names = [n for n in args.names if where[n] == source]
+        if not names:
+            continue
+        if source == "repo":
+            step("From the signed repositories: " + " ".join(names))
+            run("sudo", "pacman", "-S", "--needed", *(["--noconfirm"] if args.yes else []), "--", *names)
+        elif source == "flathub":
+            step("From Flathub: " + " ".join(names))
+            run("flatpak", "install", *(["-y"] if args.yes else []), "flathub", *names)
+        else:
+            for n in names:
+                build(n, source, args, asked=True)
+
+
+def cmd_remove(args):
+    have = installed_versions()
+    flat = set(output("flatpak", "list", "--app", "--columns=application").split())
+    unknown = [n for n in args.names if n not in have and n not in flat]
+    if unknown:
+        raise KpmError(f"not installed: {', '.join(unknown)}")
+    yes = ["--noconfirm"] if args.yes else []
+    packages, apps = [n for n in args.names if n in have], [n for n in args.names if n not in have]
+    if packages:
+        run("sudo", "pacman", "-Rs", *yes, "--", *packages)
+        state = load_state()
+        save_state({n: v for n, v in state.items() if n not in packages})
+    if apps:
+        run("flatpak", "uninstall", *(["-y"] if args.yes else []), *apps)
+
+
+def outdated():
+    """(name, installed version, new version, source) for everything kpm built."""
+    have = installed_versions()
+    state = {n: v for n, v in load_state().items() if n in have}
+    recipes_folder(refresh=True)
+    community = recipes()
+    aur = aur_info(n for n, v in state.items() if v["source"] == "aur")
+    found = []
+    for name, entry in sorted(state.items()):
+        if entry["source"] == "kpm" and name in community:
+            version = community[name][1]["version"]
+        elif entry["source"] == "aur" and name in aur:
+            version = aur[name]["Version"]
+        else:
+            warn(f"{name} has no recipe any more: it stays as it is")
+            continue
+        if newer(version, have[name]):
+            found.append((name, have[name], version, entry["source"]))
+    return found
+
+
+def cmd_update(args):
+    if not args.recipes and shutil.which("kitty-update"):
+        # kitty-update takes the snapshot, updates everything and comes back here for the recipes
+        os.execvp("kitty-update", ["kitty-update", *(["--yes"] if args.yes else [])])
+    if not args.recipes:
+        run("sudo", "pacman", "-Syu", *(["--noconfirm"] if args.yes else []))
+    todo = outdated()
+    if not todo:
+        print("Everything kpm built is up to date.")
+        return
+    for name, old, new, source in todo:
+        print(f"  {name}  {old} -> {CYAN}{new}{RESET}  ({source})")
+    if not ask("Build these updates now?", yes=args.yes):
+        return
+    failed = []
+    for name, _, _, source in todo:
+        explicit = bool(output("pacman", "-Qqe", "--", name))
+        try:
+            build(name, source, args, asked=explicit)
+        except KpmError as error:
+            warn(f"{name}: {error}")
+            failed.append(name)
+    if failed:
+        raise KpmError(f"not updated: {', '.join(failed)}")
+
+
+def cmd_list(args):
+    have, state = installed_versions(), load_state()
+    if args.names_only:
+        # for kitty-update: paru must not replace these with AUR packages of the same name
+        print("\n".join(sorted(n for n, v in state.items() if n in have and v["source"] == "kpm")))
+        return
+    for name in sorted(n for n in state if n in have):
+        print(f"{PINK}{state[name]['source']:<8}{RESET}{name} {have[name]}")
+    if not any(n in have for n in state):
+        print("kpm hasn't built anything here yet. Packages from the repositories: pacman -Qe")
+
+
+def cmd_info(args):
+    name = args.name
+    source = locate([name], args.source)[name]
+    print(f"{PINK}Source:{RESET} {source}")
+    if source == "repo":
+        run("pacman", "-Si", "--", name)
+    elif source == "flathub":
+        run("flatpak", "remote-info", "flathub", name)
+    else:
+        if source == "kpm":
+            folder, info = recipes()[name]
+            facts = [("Name", name), ("Version", info["version"]), ("About", info["desc"]), ("Website", info["url"]), ("Needs", " ".join(info["depends"])),
+                     ("Recipe", f"{RECIPES_URL.removesuffix('.git')}/tree/main/packages/{folder.name}")]
+        else:
+            r = aur_info([name])[name]
+            facts = [("Name", name), ("Version", r["Version"]), ("About", r["Description"]), ("Website", r["URL"]), ("Votes", r["NumVotes"]),
+                     ("Maintainer", r["Maintainer"] or "nobody"), ("Recipe", f"{AUR}/packages/{name}")]
+        for key, value in facts:
+            print(f"{key + ':':<12}{value}")
+
+
+# ---------------------------------------------------------------- the kpm source for pacman
+
+def source_added():
+    return bool(re.search(r"^\[kpm\]", PACMAN_CONF.read_text(encoding="utf-8"), re.M))
+
+
+def cmd_source(args):
+    """Community packages, ready-built and signed, as a repository for pacman."""
+    if args.action == "status":
+        print("The kpm source is " + ("on: pacman -S kpm/NAME works." if source_added() else "off. Turn it on: kpm source add"))
+        return
+    text = PACMAN_CONF.read_text(encoding="utf-8")
+    if args.action == "remove":
+        if source_added():
+            new = re.sub(r"\n*(# Added by kpm[^\n]*\n)?\[kpm\]\n(?:(?!\[)[^\n]*\n?)*", "\n", text).rstrip("\n") + "\n"
+            write_conf(new)
+        print("The kpm source is off. Packages from it stay installed.")
+        return
+    if source_added():
+        print("The kpm source is already on.")
+        return
+    # pacman stops when a repository can't be reached, so only add it when it's there
+    try:
+        urllib.request.urlopen(SOURCE_URL.replace("$repo", "kpm") + "/kpm.db", timeout=20).close()
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise KpmError(f"can't reach the kpm source right now ({error}). Nothing was changed.") from error
+    trust_key()
+    write_conf(text.rstrip("\n") + f"\n\n# Added by kpm. To take it out: kpm source remove\n[kpm]\nServer = {SOURCE_URL}\n")
+    if subprocess.run(["sudo", "pacman", "-Sy"], check=False).returncode != 0:
+        # A source that doesn't work would stop every update, so take it out again
+        run("sudo", "cp", "--preserve=all", f"{PACMAN_CONF}.kpm-backup", str(PACMAN_CONF))
+        raise KpmError("the kpm source doesn't work right now, so it was taken out again. Try later.")
+    print("The kpm source is on: sudo pacman -S kpm/NAME, or kpm install NAME")
+
+
+def write_conf(text):
+    """Replaces /etc/pacman.conf and keeps the old one as pacman.conf.kpm-backup."""
+    run("sudo", "cp", "--preserve=all", str(PACMAN_CONF), f"{PACMAN_CONF}.kpm-backup")
+    done = subprocess.run(["sudo", "tee", str(PACMAN_CONF)], input=text, text=True, stdout=subprocess.DEVNULL, check=False)
+    if done.returncode != 0 or not output("pacman-conf", "--repo-list"):
+        run("sudo", "cp", "--preserve=all", f"{PACMAN_CONF}.kpm-backup", str(PACMAN_CONF))
+        raise KpmError("couldn't change /etc/pacman.conf. It is as it was.")
+
+
+def trust_key():
+    """Makes sure pacman trusts the KittyLinux key. Only a key with exactly our fingerprint is added."""
+    known = output("gpg", "--homedir", "/etc/pacman.d/gnupg", "--batch", "--with-colons", "--list-keys", KEY_FPR)
+    if re.search(r"^pub:[fu]:", known, re.M):
+        return
+    step("Adding the KittyLinux signing key")
+    file = CACHE / "kittylinux.asc"
+    CACHE.mkdir(parents=True, exist_ok=True)
+    try:
+        with urllib.request.urlopen(KEY_URL, timeout=20) as answer:
+            file.write_bytes(answer.read(100_000))
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise KpmError(f"couldn't download the key ({error}). Nothing was changed.") from error
+    listing = output("gpg", "--batch", "--with-colons", "--show-keys", str(file))
+    found = re.findall(r"^pub:.*\n(?:(?!pub:|sub:|fpr:).*\n)*fpr:+([0-9A-F]{40}):", listing, re.M)
+    if found != [KEY_FPR]:
+        raise KpmError("the downloaded key has the wrong fingerprint, so it isn't used. Please report this.")
+    run("sudo", "pacman-key", "--add", str(file))
+    run("sudo", "pacman-key", "--lsign-key", KEY_FPR)
+
+
+# ---------------------------------------------------------------- making recipes
+
+def cmd_new(args):
+    if not re.match(r"^[a-z0-9][a-z0-9._+-]*$", args.name):
+        raise KpmError("use small letters, numbers and - for the name")
+    folder = Path(args.name)
+    if folder.exists():
+        raise KpmError(f"{folder}/ already exists")
+    folder.mkdir()
+    text = (TEMPLATE / "PKGBUILD").read_text(encoding="utf-8").replace("@NAME@", args.name)
+    (folder / "PKGBUILD").write_text(text, encoding="utf-8")
+    print(f"Made {folder}/PKGBUILD. Fill it in, then:\n  cd {args.name}\n  updpkgsums                       fills in the checksums\n"
+          "  makepkg --printsrcinfo > .SRCINFO\n  kpm check .                      checks it\n  makepkg -si                      builds and installs it\n"
+          "Share it: https://github.com/KittyLinux/kpm-packages#share-a-recipe")
+
+
+def cmd_check(args):
+    """The rules for community recipes. The checks on GitHub run this too."""
+    bad = []
+    for path in map(Path, args.folders):
+        problems = []
+        try:
+            text = (path / "PKGBUILD").read_text(encoding="utf-8")
+            srcinfo = (path / ".SRCINFO").read_text(encoding="utf-8")
+            info = parse_srcinfo(srcinfo)
+        except FileNotFoundError as error:
+            hint = ": run makepkg --printsrcinfo > .SRCINFO" if str(error.filename).endswith(".SRCINFO") else ""
+            bad.append(f"{path}: there is no {Path(error.filename).name}{hint}")
+            continue
+        except (OSError, KpmError) as error:
+            bad.append(f"{path}: {error}")
+            continue
+        name = path.resolve().name
+        if info.get("pkgbase") != name:
+            problems.append(f"the folder must be called {info.get('pkgbase')}, like the package")
+        if in_repos(info["names"]) and not args.allow_existing:
+            problems.append("a package with this name is already in the repositories")
+        if not info["license"]:
+            problems.append("license=() is missing")
+        if not info["desc"]:
+            problems.append("pkgdesc is missing")
+        if not re.search(r"^# Maintainer: \S+", text, re.M):
+            problems.append("the first lines need '# Maintainer: your name'")
+        sources = re.findall(r"^\s*source(?:_x86_64)? = (.*)$", srcinfo, re.M)
+        sums = re.findall(r"^\s*(?:sha256|sha512|b2)sums(?:_x86_64)? = (.*)$", srcinfo, re.M)
+        for source in (s.split("::", 1)[-1] for s in sources):
+            if re.match(r"(http|ftp|git)://", source):
+                problems.append(f"not a secure link: {source}")
+            if source.startswith("git+") and not re.search(r"#(commit|tag)=", source):
+                problems.append(f"git sources need #tag= or #commit=: {source}")
+        plain = [s for s in sources if not s.split("::", 1)[-1].startswith("git+")]
+        if plain and (len(sums) < len(sources) or sums.count("SKIP") > len(sources) - len(plain)):
+            problems.append("every download needs a sha256, sha512 or b2 checksum (run updpkgsums)")
+        # These could push another package off someone's computer, through pacman's own updates
+        if re.search(r"^\s*(replaces|groups)(_x86_64)? = ", srcinfo, re.M):
+            problems.append("replaces=() and groups=() aren't allowed")
+        if any(re.match(r"(kittylinux|linux-kitty|khwd)", n) for n in info["names"]):
+            problems.append("names that start with kittylinux, linux-kitty or khwd are for KittyLinux itself")
+        for pattern, why in ((r"\bsudo\b", "sudo"), (r"\b(curl|wget)\b[^\n]*\|\s*(ba|z)?sh\b", "a download piped into a shell"), (r"\bpacman\s+-[SRU]", "pacman")):
+            if re.search(pattern, re.sub(r"^\s*#.*$", "", text, flags=re.M)):
+                problems.append(f"recipes must not use {why}")
+        fresh = subprocess.run(["makepkg", "--printsrcinfo"], cwd=path, capture_output=True, text=True, check=False)
+        if fresh.returncode != 0 or fresh.stdout.strip() != srcinfo.strip():
+            problems.append(".SRCINFO is old: run makepkg --printsrcinfo > .SRCINFO")
+        if problems:
+            bad.extend(f"{name}: {p}" for p in problems)
+        else:
+            print(f"{name}: OK")
+    if bad:
+        raise KpmError("\n  " + "\n  ".join(bad))
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="kpm", description="The Kitty Package Manager: apps from the KittyLinux and Arch repositories, community recipes, the AUR and Flathub.",
+                                     epilog="More: https://kittylinux.github.io/kittylinux/kpm.html")
+    parser.add_argument("--version", action="version", version=f"kpm {VERSION}")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
+
+    def add(name, function, text, **kw):
+        p = commands.add_parser(name, help=text, description=text, **kw)
+        p.set_defaults(function=function)
+        return p
+
+    def where(p):
+        p.add_argument("--from", dest="source", choices=SOURCES, help="only this source")
+
+    def yes(p):
+        p.add_argument("-y", "--yes", action="store_true", help="don't ask (new AUR recipes still need your eyes)")
+
+    p = add("search", cmd_search, "find packages everywhere")
+    p.add_argument("words", nargs="+")
+    p.add_argument("--limit", type=int, default=8, help="results per source (8)")
+    where(p)
+    p = add("install", cmd_install, "install packages")
+    p.add_argument("names", nargs="+")
+    where(p)
+    yes(p)
+    p = add("remove", cmd_remove, "remove packages, and what only they needed")
+    p.add_argument("names", nargs="+")
+    yes(p)
+    p = add("update", cmd_update, "update everything (runs kitty-update)")
+    p.add_argument("--recipes", action="store_true", help="only what kpm built")
+    yes(p)
+    p = add("info", cmd_info, "show details of a package")
+    p.add_argument("name")
+    where(p)
+    p = add("list", cmd_list, "show what kpm built")
+    p.add_argument("--names-only", action="store_true", help=argparse.SUPPRESS)
+    p = add("source", cmd_source, "ready-built community packages for pacman")
+    p.add_argument("action", choices=("add", "remove", "status"))
+    p = add("new", cmd_new, "start a recipe of your own")
+    p.add_argument("name")
+    p = add("check", cmd_check, "check a recipe before you share it")
+    p.add_argument("folders", nargs="+")
+    p.add_argument("--allow-existing", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+
+    if os.geteuid() == 0 and args.command not in ("search", "info", "list", "check", "source"):
+        raise KpmError("run kpm without sudo. It asks for your password when it needs it.")
+    args.function(args)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)     # "kpm search x | head" ends quietly
+    try:
+        main()
+    except KpmError as problem:
+        print(f"{RED}kpm:{RESET} {problem}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        sys.exit(130)

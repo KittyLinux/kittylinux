@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# Opens kpm: links from the app store (kpm://install/NAME) in a terminal window. A web page can only ask:
+# kpm shows what it will do, and nothing is installed without your yes and your password.
+set -euo pipefail
+
+link=${1:-}
+[[ $link =~ ^kpm://install/((repo|kpm|aur|flathub)/)?([a-zA-Z0-9@_][a-zA-Z0-9@._+-]{0,99})/?$ ]] ||
+    { echo "Not a kpm link: ${link:0:80}" >&2; exit 1; }
+from=${BASH_REMATCH[2]} name=${BASH_REMATCH[3]}
+
+# The words below are fixed, and the name can only hold letters, numbers and @._+-
+script='printf "A web page asks to install: \033[1m%s\033[0m\n\n" "$2"
+kpm info ${1:+--from "$1"} "$2" && { printf "\nInstall it? [y/N] "; read -r a; [[ $a == [yY]* ]] && kpm install ${1:+--from "$1"} "$2"; }
+printf "\nPress Enter to close this window."; read -r _'
+for terminal in kitty konsole xfce4-terminal gnome-terminal alacritty foot xterm; do
+    command -v "$terminal" >/dev/null || continue
+    case $terminal in
+        kitty|foot) exec "$terminal" bash -c "$script" kpm "$from" "$name" ;;
+        gnome-terminal) exec "$terminal" -- bash -c "$script" kpm "$from" "$name" ;;
+        xfce4-terminal) exec "$terminal" -x bash -c "$script" kpm "$from" "$name" ;;
+        *) exec "$terminal" -e bash -c "$script" kpm "$from" "$name" ;;
+    esac
+done
+echo "No terminal found. Run: kpm install $name" >&2
+exit 1

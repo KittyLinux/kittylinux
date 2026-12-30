@@ -3,7 +3,7 @@
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=kittylinux-branding
 pkgver=0.2.0
-pkgrel=3
+pkgrel=4
 pkgdesc="KittyLinux identity: os-release, logo, icons, boot splash, wallpapers, fastfetch and terminal look"
 arch=('any')
 url='https://github.com/KittyLinux/kittylinux'

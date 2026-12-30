@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+_kpm() {
+    local cur=${COMP_WORDS[COMP_CWORD]}
+    if (( COMP_CWORD == 1 )); then
+        mapfile -t COMPREPLY < <(compgen -W "search install remove update info list source new check" -- "$cur")
+    elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --from ]]; then
+        mapfile -t COMPREPLY < <(compgen -W "repo kpm aur flathub" -- "$cur")
+    elif [[ ${COMP_WORDS[1]} == install || ${COMP_WORDS[1]} == info ]]; then
+        mapfile -t COMPREPLY < <(pacman -Slq 2>/dev/null | grep -F -- "$cur" | grep "^$cur" | head -200)
+    elif [[ ${COMP_WORDS[1]} == remove ]]; then
+        mapfile -t COMPREPLY < <(compgen -W "$(pacman -Qqe 2>/dev/null)" -- "$cur")
+    fi
+}
+complete -F _kpm kpm

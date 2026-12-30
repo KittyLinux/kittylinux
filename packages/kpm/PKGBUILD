@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
+# Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
+pkgname=kpm
+pkgver=0.1.0
+pkgrel=3
+pkgdesc="Kitty Package Manager: search and install from the repositories, community recipes, the AUR and Flathub"
+arch=('any')
+url='https://kittylinux.github.io/kittylinux/kpm.html'
+license=('GPL-3.0-or-later')
+depends=('python' 'pacman' 'git' 'sudo')
+optdepends=('base-devel: build community and AUR recipes'
+            'flatpak: apps from Flathub'
+            'kittylinux-tools: kpm update takes a snapshot first')
+
+package() {
+    # Files come from root/ next to this PKGBUILD, laid out as they are installed
+    cp -a --no-preserve=ownership "$startdir/root/." "$pkgdir/"
+    find "$pkgdir" -type d -exec chmod 755 {} +
+    find "$pkgdir" -type f -perm -u+x -exec chmod 755 {} +
+    find "$pkgdir" -type f ! -perm -u+x -exec chmod 644 {} +
+}

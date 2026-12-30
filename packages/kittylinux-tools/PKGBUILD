@@ -3,7 +3,7 @@
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=kittylinux-tools
 pkgver=0.2.0
-pkgrel=9
+pkgrel=11
 pkgdesc="KittyLinux tools: kitty-update, kitty-news, kitty-suite and the Welcome app"
 arch=('any')
 url='https://github.com/KittyLinux/kittylinux'
@@ -14,6 +14,7 @@ depends=(
     'dialog'
     'fastfetch'
     'kittylinux-branding'
+    'kpm'
 )
 optdepends=(
     'python-gobject: graphical Welcome app'

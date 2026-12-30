@@ -7,9 +7,8 @@ package base. Our mascot is a kitty hugging Tux.
 > **Docs: [install guide](docs/install.md), [advanced (manual) install](docs/advanced-install.md),
 > [all docs](docs/README.md)**
 >
-> **Status: prototype.** The first ISO is out:
-> [download KittyLinux](https://github.com/KittyLinux/kittylinux/releases). It is tested in
-> VirtualBox; try it in a virtual machine before a real computer. The full plan is in
+> **Status: beta.** [Download KittyLinux from our website](https://kittylinux.github.io/kittylinux/download.html).
+> It is tested in virtual machines and on a few real computers; back up your files first. The full plan is in
 > [docs/SPEC.md](docs/SPEC.md), and progress follows the [roadmap](#roadmap).
 
 ## Help test it on a real PC
@@ -120,14 +119,27 @@ puts them on the ISO. You can also build only the packages: see [packages/README
 **Differences from the spec so far:** `khwd` is KittyLinux's own shell script instead of a fork of
 `chwd`; Heroic and Vesktop come from Flathub; `paru` is built from the AUR.
 
+Missing an app? [`kpm`](docs/kpm.md), the Kitty Package Manager, searches the repositories, our
+[community recipes](https://github.com/KittyLinux/kpm-packages), the AUR and Flathub. Browse them in the
+[app store](https://kittylinux.github.io/kittylinux/apps.html), or [publish your own app](https://kittylinux.github.io/kittylinux/publish.html).
+
 ## Downloads
 
 Packages and ISOs are signed with the **KittyLinux Release Key**, fingerprint
 `672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5` (see [Using the KittyLinux repository](docs/repository.md#the-signing-key)).
 
-Get the newest ISO from the
-[Releases page](https://github.com/KittyLinux/kittylinux/releases). Each ISO comes with a
-SHA-256 checksum. To verify a download:
+**Download from [our website](https://kittylinux.github.io/kittylinux/download.html) or our
+[Internet Archive](https://archive.org/search?query=kittylinux) pages.** They have every version, whole, with a torrent.
+[Which version is for me?](https://kittylinux.github.io/kittylinux/choose.html)
+
+The files under *Releases* here are a backup, and an ISO that is too big for GitHub is split into parts there
+(`.iso.001`, `.iso.002`). [KittyUSB](https://kittylinux.github.io/kittylinux/kittyusb.html) puts them together by itself. By hand:
+
+```bash
+cat kittylinux-*.iso.0* > kittylinux.iso
+```
+
+Each ISO comes with a SHA-256 checksum. To verify a download:
 
 ```bash
 sha256sum -c kittylinux-*.iso.sha256

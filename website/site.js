@@ -33,7 +33,7 @@ if (!still && "IntersectionObserver" in window) {
 // The computer on the home page: real pictures of each desktop
 const pc = one(".computer");
 if (pc) {
-  const tabs = all(".tabs button", pc), pics = all(".screen img", pc);
+  const tabs = all(".tabs button", pc), pics = all(".screen img, .window img", pc);
   let now = 0, timer;
   const show = i => {
     now = (i + tabs.length) % tabs.length;
@@ -54,7 +54,10 @@ if (pc) {
 // kitty-update, typed out
 const term = one(".term");
 if (term) {
-  const out = one("pre", term), lines = [...out.childNodes].map(n => n.cloneNode(true)), command = "kitty-update";
+  const out = one("pre", term), lines = [...out.childNodes].map(n => n.cloneNode(true));
+  // The first line is the command: typed. The rest is its output: printed.
+  const [command, ...rest] = lines[1].textContent.split("\n");
+  lines[1] = document.createTextNode("\n" + rest.join("\n"));
   let run = 0;
   const type = async () => {
     const me = ++run, wait = ms => new Promise(r => setTimeout(r, ms));
@@ -62,7 +65,7 @@ if (term) {
     const prompt = document.createElement("span"); prompt.className = "p"; prompt.textContent = "~> "; out.append(prompt);
     for (const c of command) { await wait(75); if (me !== run) return; out.append(c); }
     await wait(450);
-    for (const n of lines.slice(2)) { if (me !== run) return; out.append(n.cloneNode(true)); if (n.textContent.includes("\n")) await wait(n.textContent.length > 60 ? 260 : 130); }
+    for (const n of lines.slice(1)) { if (me !== run) return; out.append(n.cloneNode(true)); if (n.textContent.includes("\n")) await wait(n.textContent.length > 60 ? 260 : 130); }
     out.classList.remove("cursor");
   };
   const again = one("header button", term);
