@@ -6,3 +6,6 @@ primary-color='#1a1a1a'
 
 [org.gnome.desktop.screensaver]
 picture-uri='file:///usr/share/wallpapers/KittyLinux/contents/images/3840x2160.png'
+
+[org.gnome.login-screen]
+logo='/usr/share/pixmaps/kittylinux-login.png'

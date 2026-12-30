@@ -49,6 +49,7 @@ The second beta: an ISO for every kind of computer, and the Kitty Package Manage
 
 ### Changed
 
+- GNOME's login screen shows the KittyLinux logo.
 - Xfce, Hyprland, Sway and i3 have the KittyLinux wallpaper. On Xfce, a wallpaper you chose yourself stays.
 
 ## [b001] - 2026-12-29

@@ -93,9 +93,15 @@ Without the secret, the trigger only leaves a note and publishing waits for the 
 After `./ci/build-iso.sh`:
 
 ```
+./ci/sign-isos.sh
+```
+
+It checks each ISO of the current version against its checksum, signs it and verifies the signature. By hand, for one ISO:
+
+```
 cd out
-gpg --local-user "KittyLinux Release Key" --detach-sign kittylinux-b001-x86_64.iso
-gpg --verify kittylinux-b001-x86_64.iso.sig kittylinux-b001-x86_64.iso
+gpg --local-user "KittyLinux Release Key" --detach-sign kittylinux-b002-plasma-x86_64.iso
+gpg --verify kittylinux-b002-plasma-x86_64.iso.sig kittylinux-b002-plasma-x86_64.iso
 ```
 
 Upload the `.sig` with the ISO and its `.sha256`. The website's Download page links it automatically.

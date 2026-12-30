@@ -590,7 +590,7 @@ step_user() {
 KERNEL="" BOOTLOADER="" DESKTOP=""
 
 step_software() {
-    [[ -n $KERNEL ]] || preselect_edition
+    preselect_edition
     if compgen -G "$LOCAL_REPO/linux-kitty-[0-9]*.pkg.tar.zst" >/dev/null; then
         ask KERNEL --title "Kernel" --radiolist "Which kernel?" 14 74 4 \
             linux-kitty "KittyLinux kernel: BORE scheduler, for gaming (Default)" on \
@@ -627,7 +627,7 @@ step_software() {
 # What the edition decides, so it isn't asked
 preselect_edition() {
     [[ -n $EDITION_NAME ]] || return 0
-    if [[ -n $EDITION_KERNEL ]]; then KERNEL=$EDITION_KERNEL; fi
+    if [[ -z $KERNEL && -n $EDITION_KERNEL ]]; then KERNEL=$EDITION_KERNEL; fi
     if [[ -z $DESKTOP && ( $EDITION_ASK_DESKTOP == no || $AUTO == 1 ) ]]; then DESKTOP=$EDITION_DESKTOP; fi
 }
 
