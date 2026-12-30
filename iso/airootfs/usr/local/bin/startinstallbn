@@ -23,6 +23,11 @@ KITTY_PACKAGES=(kittylinux-branding kittylinux-settings kittylinux-ananicy-rules
 # Phase 3: with the signing key on the ISO, the new system gets updates from the online [kittylinux]
 # repository. An ISO built before the key existed has no keyring; then the new system has no online repo.
 KITTY_KEYRING=kittylinux-keyring
+# The edition of this ISO (iso/editions/: Deck, NVIDIA, Server, ...). The standard ISO has none.
+EDITION_FILE=/etc/kittylinux/edition
+EDITION_NAME="" EDITION_DESKTOP="" EDITION_ASK_DESKTOP=yes EDITION_KERNEL="" EDITION_SESSION="" EDITION_PACKAGES=()
+# shellcheck disable=SC1090
+[[ -r $EDITION_FILE ]] && source "$EDITION_FILE"
 BTRFS_OPTS="compress=zstd:3,noatime,space_cache=v2"
 MIN_ROOT_GIB=20
 
@@ -585,6 +590,7 @@ step_user() {
 KERNEL="" BOOTLOADER="" DESKTOP=""
 
 step_software() {
+    [[ -n $KERNEL ]] || preselect_edition
     if compgen -G "$LOCAL_REPO/linux-kitty-[0-9]*.pkg.tar.zst" >/dev/null; then
         ask KERNEL --title "Kernel" --radiolist "Which kernel?" 14 74 4 \
             linux-kitty "KittyLinux kernel: BORE scheduler, for gaming (Default)" on \
@@ -608,14 +614,42 @@ step_software() {
         BOOTLOADER=grub
     fi
 
-    ask DESKTOP --title "Desktop" --radiolist "Pick your desktop:" 17 74 7 \
-        plasma     "KDE Plasma Desktop (Recommended)" on \
-        gnome      "GNOME Desktop" off \
-        xfce       "Xfce Desktop" off \
-        hyprland   "Hyprland Wayland" off \
-        sway       "Sway Wayland" off \
-        i3         "i3 X11" off \
-        ssh-server "SSH Server (Terminal Only)" off
+    # The edition's own desktop is preselected (iso/editions/), Plasma without one
+    local entry list=()
+    for entry in "plasma|KDE Plasma Desktop (Recommended)" "gnome|GNOME Desktop" "xfce|Xfce Desktop" \
+        "hyprland|Hyprland Wayland" "sway|Sway Wayland" "i3|i3 X11" "ssh-server|SSH Server (Terminal Only)"; do
+        list+=("${entry%%|*}" "${entry#*|}")
+        if [[ ${entry%%|*} == "${EDITION_DESKTOP:-plasma}" ]]; then list+=(on); else list+=(off); fi
+    done
+    ask DESKTOP --title "Desktop" --radiolist "Pick your desktop:" 17 74 7 "${list[@]}"
+}
+
+# What the edition decides, so it isn't asked
+preselect_edition() {
+    [[ -n $EDITION_NAME ]] || return 0
+    if [[ -n $EDITION_KERNEL ]]; then KERNEL=$EDITION_KERNEL; fi
+    if [[ -z $DESKTOP && ( $EDITION_ASK_DESKTOP == no || $AUTO == 1 ) ]]; then DESKTOP=$EDITION_DESKTOP; fi
+}
+
+# NVIDIA's open driver needs a GTX 16, RTX 20 or newer (device id 1e00 and up), the same rule as khwd
+nvidia_supported() {
+    local id
+    for id in $(lspci -n 2>/dev/null | awk '$2 ~ /^03/ && $3 ~ /^10de:/ { print substr($3, 6) }'); do
+        (( 16#$id >= 16#1e00 )) && return 0
+    done
+    return 1
+}
+
+edition_packages() {
+    local pkg
+    for pkg in "${EDITION_PACKAGES[@]}"; do
+        case $pkg in
+            *nvidia*) nvidia_supported || continue ;;
+            # Gaming and Cinema Mode start from Plasma's login screen and switch to Plasma
+            kittylinux-sessions) [[ $DESKTOP == plasma ]] || continue ;;
+        esac
+        echo "$pkg"
+    done
 }
 
 desktop_packages() {
@@ -623,11 +657,11 @@ desktop_packages() {
         plasma)     echo plasma-desktop plasma-nm kwallet-pam plasma-pa powerdevil kscreen kitty dolphin sddm zenity xdg-desktop-portal-kde discover flatpak-kcm ;;
         gnome)      echo gnome-shell gnome-control-center nautilus kitty gdm zenity xdg-desktop-portal-gnome gnome-software ;;
         xfce)       echo xfce4 xfce4-goodies pavucontrol kitty lightdm lightdm-gtk-greeter network-manager-applet zenity xdg-desktop-portal-gtk ;;
-        hyprland)   echo hyprland kitty waybar wofi dunst dolphin xdg-desktop-portal-hyprland polkit-kde-agent zenity \
+        hyprland)   echo hyprland swaybg kitty waybar wofi dunst dolphin xdg-desktop-portal-hyprland polkit-kde-agent zenity \
                         noto-fonts otf-font-awesome libpulse pavucontrol brightnessctl playerctl network-manager-applet ;;
         sway)       echo sway swaybg kitty waybar wofi dunst grim xdg-desktop-portal-wlr polkit-kde-agent zenity \
                         noto-fonts otf-font-awesome libpulse pavucontrol brightnessctl playerctl network-manager-applet ;;
-        i3)         echo xorg-server xorg-xinit i3-wm i3status i3lock xss-lock dex kitty dmenu dunst zenity \
+        i3)         echo xorg-server xorg-xinit i3-wm i3status i3lock xss-lock dex feh kitty dmenu dunst zenity \
                         noto-fonts libpulse pavucontrol brightnessctl playerctl network-manager-applet ;;
         ssh-server) echo openssh ;;
     esac
@@ -692,7 +726,7 @@ Time zone:   $TIMEZONE\n\
 Language:    $LOCALE, keyboard $KEYMAP\n\
 Kernel:      $KERNEL\n\
 Bootloader:  $BOOTLOADER ($( ((UEFI)) && echo UEFI || echo BIOS ))\n\
-Desktop:     $DESKTOP\n\
+Desktop:     $DESKTOP${EDITION_NAME:+ (KittyLinux $EDITION_NAME)}\n\
 CPU level:   $CPU_LEVEL$virt_note\n\n\
 Install KittyLinux now?"
     if (( AUTO )); then
@@ -1010,7 +1044,7 @@ do_pacstrap() {
     local pkgs total count monitor="" rc=0 log_start
     [[ $BOOTLOADER == limine ]] && prepare_limine
     # shellcheck disable=SC2046  # word splitting is intended: package lists
-    mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages) $(vm_packages))
+    mapfile -t pkgs < <(filter_available $(base_packages) $(desktop_packages) $(edition_packages) $(vm_packages))
     # filter_available leaves out packages it can't find. Without these the new system can't start.
     local needed
     for needed in base "$KERNEL" linux-firmware btrfs-progs "$BOOTLOADER"; do
@@ -1068,6 +1102,7 @@ do_desktop_settings() {
             if [[ $DESKTOP == sway ]]; then
                 # Without "-c backlight", brightnessctl switches the Num Lock light on PCs without a backlight
                 sed -i -e 's|exec brightnessctl set|exec brightnessctl -c backlight set|' -e 's|^set \$term .*|set $term kitty|' -e 's|^set \$menu .*|set $menu wofi --show drun|' \
+                    -e 's|^output \* bg .*|output * bg /usr/share/wallpapers/KittyLinux/contents/images/1920x1080.png fill|' \
                     -e 's|^    status_command while date.*|    swaybar_command waybar|' "$MNT/etc/sway/config"
                 mkdir -p "$MNT/etc/sway/config.d"
                 printf '%s\n' '# Written by the KittyLinux installer' 'exec nm-applet --indicator' \
@@ -1081,6 +1116,7 @@ do_desktop_settings() {
 
 -- Added by the KittyLinux installer: the bar, the network icon and password windows
 hl.on("hyprland.start", function ()
+    hl.exec_cmd("swaybg -m fill -i /usr/share/wallpapers/KittyLinux/contents/images/1920x1080.png")
     hl.exec_cmd("waybar")
     hl.exec_cmd("nm-applet --indicator")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
@@ -1099,6 +1135,7 @@ bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl -c backlight se
 bindsym XF86AudioPlay exec --no-startup-id playerctl play-pause\
 bindsym XF86AudioNext exec --no-startup-id playerctl next\
 bindsym XF86AudioPrev exec --no-startup-id playerctl previous' "$f"
+                echo 'exec --no-startup-id feh --no-fehbg --bg-fill /usr/share/wallpapers/KittyLinux/contents/images/1920x1080.png' >>"$f"
             done
             if ! grep -q '^order += "volume' "$MNT/etc/i3status.conf"; then
                 sed -i '/^order += "battery all"/i order += "volume master"' "$MNT/etc/i3status.conf"
@@ -1212,9 +1249,11 @@ EOF
     # writes the entries (limine-update).
     inchroot /usr/bin/mkinitcpio -P
 
-    # Graphics drivers (khwd package)
-    inchroot khwd -a --noconfirm \
-        || warn "The graphics drivers weren't fully installed. After the first start, run: sudo khwd -a"
+    # Graphics drivers (khwd package). A server without a desktop doesn't need them.
+    if [[ $DESKTOP != ssh-server ]]; then
+        inchroot khwd -a --noconfirm \
+            || warn "The graphics drivers weren't fully installed. After the first start, run: sudo khwd -a"
+    fi
 
     # Virtual machines: guest tools, and no suspend. Sleeping a VM often breaks the keyboard and
     # mouse after waking, which leaves you stuck at the lock screen unable to type your password.
@@ -1260,6 +1299,21 @@ EOF
         plasma|gnome|xfce) inchroot systemctl set-default graphical.target ;;
         *) inchroot systemctl set-default multi-user.target ;;
     esac
+
+    if [[ -n $EDITION_NAME ]]; then
+        install -Dm644 "$EDITION_FILE" "$MNT/etc/kittylinux/edition"
+        if [[ " ${EDITION_PACKAGES[*]} " == *" nvidia-open-dkms "* ]] && ! nvidia_supported; then
+            warn "This computer has no NVIDIA card that the new driver supports (GTX 16, RTX 20 or newer), so the open-source driver is used."
+        fi
+        # Gaming Mode or Cinema Mode instead of a login screen (kittylinux-sessions)
+        if [[ -n $EDITION_SESSION && $DESKTOP != plasma ]]; then
+            warn "KittyLinux $EDITION_NAME starts in its own mode only with KDE Plasma. With this desktop it starts normally."
+        elif [[ -n $EDITION_SESSION ]]; then
+            inchroot /usr/lib/kittylinux/set-session setup "$USERNAME" "$EDITION_SESSION"
+            inchroot systemctl enable kittylinux-session-home.service
+        fi
+    fi
+    if inchroot pacman -Q bluez &>/dev/null; then inchroot systemctl enable bluetooth.service; fi
 
     # Leftover helper scripts we never ship (spec 2.7)
     rm -f "$MNT"/usr/bin/*-bugreport.sh "$MNT"/usr/bin/paste-* 2>/dev/null || true

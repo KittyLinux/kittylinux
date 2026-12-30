@@ -4,11 +4,15 @@
 #
 # Builds the KittyLinux live ISO into ./out. Run from the repo root on an Arch-based system:
 #   sudo pacman -S --needed archiso
-#   ./ci/build-iso.sh
+#   ./ci/build-iso.sh            the standard ISO, with every desktop
+#   ./ci/build-iso.sh deck       an edition from iso/editions/ (deck, nvidia, amd, cinema, server, ...)
 # No root needed (tested with archiso 92). With sudo it works too, and then uses pacman's own package cache.
 set -Eeuo pipefail
 
 cd "$(dirname "$0")/.."
+EDITION=${1:-}
+[[ -z $EDITION || ( $EDITION =~ ^[a-z]+$ && -r iso/editions/$EDITION.conf ) ]] || {
+    echo "No edition '$EDITION'. There are: $(cd iso/editions && printf '%s ' ./*.conf | sed 's/\.conf//g; s|\./||g')" >&2; exit 2; }
 command -v mkarchiso >/dev/null || { echo "Install archiso first: sudo pacman -S --needed archiso" >&2; exit 1; }
 
 if [[ $EUID -eq 0 ]]; then
@@ -42,7 +46,7 @@ if [[ -n ${LOCAL_PACKAGES:-} ]]; then
     as_user cp "$LOCAL_PACKAGES"/*.pkg.tar.zst "$REPO/"
     as_user repo-add --quiet "$REPO/kittylinux.db.tar.zst" "$LOCAL_PACKAGES"/*.pkg.tar.zst
 fi
-compgen -G "$REPO/calamares-[0-9]*.pkg.tar.zst" >/dev/null \
+[[ $EDITION == server ]] || compgen -G "$REPO/calamares-[0-9]*.pkg.tar.zst" >/dev/null \
     || { echo "No calamares package in $REPO (is it published yet, and is there internet?)" >&2; exit 1; }
 
 # The live system installs kittylinux-branding, so iso/airootfs must not hold its files too
@@ -58,6 +62,8 @@ clash=$(cd packages/kittylinux-branding/root && find . \( -type f -o -type l \) 
 PROFILE=$PWD/work-profile
 rm -rf "$PROFILE"
 cp -a iso "$PROFILE"
+[[ -z $EDITION ]] || ./ci/apply-edition.sh "$PROFILE" "$EDITION"
+rm -rf "$PROFILE/editions"
 mkdir -p "$PROFILE/airootfs/opt/kittylinux/repo"
 cp -a "$REPO"/. "$PROFILE/airootfs/opt/kittylinux/repo/"
 # The KittyLinux Handbook (advanced and extreme installs: kitty-handbook, kitty-check)
@@ -101,6 +107,7 @@ remove "$WORK"
 # The version names the ISO (kittylinux-b001-x86_64.iso). An earlier build of the same version is replaced.
 KITTY_VERSION=$(./ci/set-version.sh)
 [[ -n $KITTY_VERSION ]] || { echo "No version in kittylinux-branding's os-release" >&2; exit 1; }
+KITTY_VERSION+=${EDITION:+-$EDITION}
 export KITTY_VERSION
 rm -f out/kittylinux-"$KITTY_VERSION"-x86_64.iso*
 mkarchiso -v -w "$WORK" -o ./out "$PROFILE"
@@ -112,7 +119,6 @@ iso=$(ls -t out/kittylinux-*.iso | head -n1)
 echo
 echo "Built $iso ($(( $(stat -c %s "$iso") / 1048576 )) MiB)"
 if (( $(stat -c %s "$iso") >= 2147483648 )); then
-    echo "It's too big to publish: GitHub allows less than 2048 MiB per file. Remove something from iso/packages.x86_64." >&2
-    exit 1
+    echo "Too big for GitHub (less than 2048 MiB per file): publish this one on the Internet Archive only."
 fi
 echo "Test it in a VM:  run_archiso -u -i $iso"

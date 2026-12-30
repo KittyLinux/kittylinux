@@ -6,6 +6,8 @@ install it, use it, fix it and build it.
 ## Start here
 
 - [Installing KittyLinux](install.md): download, make a USB stick, run the installer, dual boot.
+- [The versions of KittyLinux](editions.md): live Plasma, live Xfce or text only, and versions for
+  NVIDIA, AMD, Steam Deck, cinema and servers.
 - [Advanced install (manual)](advanced-install.md): set up KittyLinux by hand, command by
   command, the way the installer does it. For people who want full control.
 - [The KittyLinux Handbook](handbook/README.md): the **advanced install**. Every step explained,

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# Switches between Gaming or Cinema Mode and the desktop:
+#   kitty-session desktop    go to the desktop (until the computer restarts)
+#   kitty-session home       go back to Gaming or Cinema Mode
+set -euo pipefail
+case ${1:-} in
+    desktop|home) ;;
+    *) echo "Usage: kitty-session desktop|home" >&2; exit 2 ;;
+esac
+sudo -n /usr/lib/kittylinux/set-session "$1"
+# End this session: SDDM then starts the one just chosen
+if [[ -n ${KDE_FULL_SESSION:-} ]]; then
+    qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/null || loginctl terminate-session "${XDG_SESSION_ID:-}"
+elif pgrep -u "$EUID" -x steam >/dev/null; then
+    steam -shutdown >/dev/null 2>&1 || loginctl terminate-session "${XDG_SESSION_ID:-}"
+else
+    loginctl terminate-session "${XDG_SESSION_ID:-}"
+fi

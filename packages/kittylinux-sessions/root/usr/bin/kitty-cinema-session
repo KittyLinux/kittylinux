@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# Cinema Mode: Kodi, started by SDDM (kittylinux-cinema.desktop). Leaving Kodi goes to the desktop.
+set -uo pipefail
+LOG=${XDG_STATE_HOME:-$HOME/.local/state}/kittylinux/cinema-session.log
+mkdir -p "${LOG%/*}"
+exec >"$LOG" 2>&1
+# No screen blanking during films
+command -v xset >/dev/null && xset s off -dpms
+kodi-standalone
+echo "Kodi ended ($?)"
+sudo -n /usr/lib/kittylinux/set-session desktop

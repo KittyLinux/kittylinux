@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# Chooses what starts without a login screen. Run as root (sudo allows it for administrators).
+#   set-session setup USER SESSION   turn it on, used by the installer
+#   set-session desktop              Plasma, until the computer restarts
+#   set-session home                 back to the session chosen at setup
+#   set-session off                  show the login screen again
+set -euo pipefail
+
+CONF=/etc/sddm.conf.d/zz-kittylinux-session.conf
+HOME_SESSION=/etc/kittylinux/session        # "USER SESSION"
+
+write() { # USER SESSION
+    printf '# Written by kittylinux-sessions (set-session)\n[Autologin]\nUser=%s\nSession=%s\nRelogin=true\n' "$1" "$2" >"$CONF.new"
+    chmod 644 "$CONF.new"
+    mv "$CONF.new" "$CONF"
+}
+
+[[ $EUID -eq 0 ]] || { echo "Run as root" >&2; exit 1; }
+case ${1:-} in
+    setup)
+        [[ ${2:-} =~ ^[a-z_][a-z0-9_-]*$ && ${3:-} =~ ^kittylinux-(gaming|cinema)$ ]] || { echo "Usage: set-session setup USER SESSION" >&2; exit 2; }
+        mkdir -p /etc/sddm.conf.d /etc/kittylinux
+        echo "$2 $3" >"$HOME_SESSION"
+        write "$2" "$3" ;;
+    desktop|home)
+        [[ -r $HOME_SESSION ]] || { echo "Not set up on this computer" >&2; exit 1; }
+        read -r user session <"$HOME_SESSION"
+        [[ $1 == desktop ]] && session=plasma
+        write "$user" "$session" ;;
+    off) rm -f "$CONF" "$HOME_SESSION" ;;
+    *) sed -n '5,10p' "$0" | sed 's/^# \?//' >&2; exit 2 ;;
+esac

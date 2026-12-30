@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Return to Gaming or Cinema Mode
+Comment=Leaves the desktop
+Exec=kitty-session home
+Icon=kittylinux
+Categories=System;

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Cinema Mode
+Comment=Kodi in full screen
+Exec=/usr/bin/kitty-cinema-session
+Type=Application
+DesktopNames=Kodi

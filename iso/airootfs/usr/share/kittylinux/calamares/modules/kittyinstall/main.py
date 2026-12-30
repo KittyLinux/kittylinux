@@ -67,6 +67,18 @@ def parent_disk(partition):
     return next(("/dev/" + line.split()[0] for line in out.splitlines() if line.split()[1:] == ["disk"]), "")
 
 
+def edition(key, default, path="/etc/kittylinux/edition"):
+    """A setting from the edition file on this ISO (iso/editions/), for questions it leaves out."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line.startswith(key + "="):
+                    return (shlex.split(line.split("=", 1)[1]) or [default])[0]
+    except OSError:
+        pass
+    return default
+
+
 def answers(gs):
     """The answers file for startinstallbn. Raises ValueError with a message for the user."""
     uefi = os.path.isdir("/sys/firmware/efi/efivars")
@@ -99,9 +111,9 @@ def answers(gs):
         "TIMEZONE": f"{gs.value('locationRegion')}/{gs.value('locationZone')}",
         "LOCALE": locale.split()[0].replace("utf8", "UTF-8"),
         "KEYMAP": console_keymap(layout, variant), "XKB_LAYOUT": layout, "XKB_VARIANT": variant,
-        "KERNEL": gs.value("packagechooser_kernel") or "linux-kitty",
+        "KERNEL": gs.value("packagechooser_kernel") or edition("EDITION_KERNEL", "linux-kitty"),
         "BOOTLOADER": (gs.value("packagechooser_bootloader") or "limine") if uefi else "grub",
-        "DESKTOP": gs.value("packagechooser_desktop") or "plasma",
+        "DESKTOP": gs.value("packagechooser_desktop") or edition("EDITION_DESKTOP", "plasma"),
         "CONFIRM_ERASE": "yes", "SKIP_USERS": "yes", "KEEP_MOUNTED": "yes", "REBOOT_AFTER": "no",
     }
     return "".join(f"{key}={shlex.quote(str(value))}\n" for key, value in values.items())

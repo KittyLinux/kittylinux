@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+[Unit]
+Description=Start in Gaming or Cinema Mode again after a restart
+ConditionPathExists=/etc/kittylinux/session
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/kittylinux/set-session home
+
+[Install]
+WantedBy=graphical.target

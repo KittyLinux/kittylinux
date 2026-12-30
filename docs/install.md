@@ -71,7 +71,8 @@ In GNOME Boxes, virt-manager or QEMU, use UEFI firmware and a VirtIO disk (it sh
 2. Open the boot menu. The key depends on the maker: often **F12**, **F11**, **F8** or **Esc**.
    On many laptops it's **F12**. Or pick the stick in the UEFI settings (often **F2** or **Del**).
 3. Pick the **UEFI** entry for the stick if there are two.
-4. In the KittyLinux menu, choose **KittyLinux live/install**.
+4. In the KittyLinux menu, choose a desktop to try: **Xfce** for older computers, **KDE Plasma** with 4 GB of
+   memory or more. Nothing on your computer changes yet. **Text mode** has the text installer.
 
 If the computer refuses to start the stick, turn off **Secure Boot** in the UEFI settings for now.
 
@@ -94,7 +95,18 @@ tethering.
 
 ## 5. Run the installer
 
-Type this and press **Enter**:
+**On the live desktop,** open **Install KittyLinux** and go through its pages:
+
+1. **Welcome, Location, Keyboard:** language, time zone and keyboard.
+2. **Desktop, Kernel, Boot menu:** each choice has a picture. The recommended one is already selected.
+3. **Partitions:** *Erase disk* uses the whole drive. *Install alongside* keeps your other system. Tick
+   **Encrypt system** to lock KittyLinux with a passphrase.
+4. **Users:** your name, the computer's name and the passwords.
+5. **Summary:** check it, then choose **Install Now**. Nothing is written to the disk before this.
+
+The questions below explain the choices in more detail. When it's done, restart and take out the stick.
+
+**In text mode,** type this and press **Enter**:
 
 ```
 startinstallbn
@@ -111,7 +123,7 @@ First it asks **how** you want to install:
 | **Advanced** | The installer closes, and you install by hand with the [KittyLinux Handbook](handbook/README.md), which explains every step. `kitty-check` checks your work. |
 | **Extreme** | The same, but with only a [list of goals](handbook/extreme.md): no explanations, and `kitty-check --extreme` only says PASS or FAIL. Good luck. |
 
-The rest of this page is about the guided install, which asks these questions:
+The rest of this page is about the guided install. The graphical installer has the same choices:
 
 ### Disk
 

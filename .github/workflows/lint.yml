@@ -24,7 +24,7 @@ jobs:
             echo iso/profiledef.sh
             echo packages/kittylinux-branding/kittylinux-branding.install
             echo packages/kittylinux-keyring/kittylinux-keyring.install
-            for f in iso/airootfs/usr/local/bin/* iso/airootfs/usr/share/kittylinux/installer/desktops/kitty-power-menu packages/*/root/usr/bin/* packages/*/root/usr/share/kittylinux/apply-os-release; do
+            for f in iso/airootfs/usr/local/bin/* iso/airootfs/usr/share/kittylinux/installer/desktops/kitty-power-menu packages/*/root/usr/bin/* packages/*/root/usr/share/kittylinux/apply-os-release packages/kittylinux-sessions/root/usr/lib/kittylinux/set-session packages/kittylinux-sessions/root/usr/lib/kittylinux/steam-compat/*; do
               [ -L "$f" ] && continue
               case ${f##*/} in choose-mirror|livecd-sound) continue ;; esac
               head -1 "$f" | grep -qE '^#!.*(ba)?sh' && echo "$f"
@@ -60,4 +60,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m py_compile packages/kittylinux-tools/root/usr/bin/kitty-welcome-gui packages/kittylinux-tools/root/usr/bin/kitty-wifi branding/export.py website/build.py tests/vm-install.py iso/airootfs/usr/share/kittylinux/calamares/modules/*/main.py
+      - run: python3 -m py_compile packages/kittylinux-tools/root/usr/bin/kitty-welcome-gui packages/kittylinux-tools/root/usr/bin/kitty-wifi branding/export.py website/build.py ci/release-info.py tests/vm-install.py iso/airootfs/usr/share/kittylinux/calamares/modules/*/main.py

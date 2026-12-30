@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 KittyLinux contributors
+#
+# Gaming Mode: Steam's full-screen interface in gamescope, started by SDDM (kittylinux-gaming.desktop)
+set -uo pipefail
+
+LOG=${XDG_STATE_HOME:-$HOME/.local/state}/kittylinux/gaming-session.log
+FAILS=${XDG_RUNTIME_DIR:-/tmp}/kittylinux-gaming-fails
+mkdir -p "${LOG%/*}"
+exec >"$LOG" 2>&1
+
+# Steam looks for a few SteamOS commands (switch to the desktop, system updates)
+export PATH=/usr/lib/kittylinux/steam-compat:$PATH
+export XDG_CURRENT_DESKTOP=gamescope
+steam=(steam -gamepadui -steamos3)
+case $(cat /sys/class/dmi/id/product_name 2>/dev/null) in
+    Jupiter|Galileo) steam+=(-steampal -steamdeck) ;;   # Steam Deck LCD and OLED
+esac
+options=(--steam --xwayland-count 2 --default-touch-mode 4 --hide-cursor-delay 3000)
+command -v mangoapp >/dev/null && options+=(--mangoapp)
+
+start=$SECONDS
+gamescope "${options[@]}" -- "${steam[@]}"
+echo "gamescope ended ($?) after $((SECONDS - start)) s"
+
+# If it ends right away three times, something is wrong (no Vulkan driver, for example). Go to the
+# desktop instead of trying forever.
+if (( SECONDS - start < 20 )); then
+    fails=$(( $(cat "$FAILS" 2>/dev/null || echo 0) + 1 ))
+    echo "$fails" >"$FAILS"
+    if (( fails >= 3 )); then
+        rm -f "$FAILS"
+        sudo -n /usr/lib/kittylinux/set-session desktop
+    fi
+    sleep 2
+else
+    rm -f "$FAILS"
+fi

@@ -22,6 +22,22 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+### Added
+
+- **Several ISOs from one builder:** a live Plasma ISO, a live Xfce ISO, a text-only ISO, and special ones:
+  `nvidia`, `amd`, `deck`, `cinema` and `server`. Every one installs any desktop, or a plain SSH server. Build one with `./ci/build-iso.sh xfce`. See [The versions of KittyLinux](docs/editions.md).
+- **Gaming Mode and Cinema Mode** (`kittylinux-sessions`): the Deck edition starts in Steam, the Cinema edition
+  in Kodi, both without a login screen. `kitty-session` switches to the desktop and back. Gaming Mode hasn't
+  been tested on a real Steam Deck yet.
+- The graphical installer shows a real picture of every desktop and boot menu.
+- New website, with a questionnaire that finds the right version for a computer.
+- `ci/release-info.py` prepares a release on the Internet Archive and writes `downloads.json`, which the website
+  and KittyUSB read.
+
+### Changed
+
+- Xfce, Hyprland, Sway and i3 have the KittyLinux wallpaper. On Xfce, a wallpaper you chose yourself stays.
+
 ## [b001] - 2026-12-29
 
 The first beta: a graphical installer, Wi-Fi without a terminal, and fixes for real computers.

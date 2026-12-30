@@ -27,13 +27,28 @@ GITHUB = f"https://github.com/{REPO}"
 BASE_URL = "https://kittylinux.github.io/kittylinux"
 RELEASES = f"{GITHUB}/releases"
 
-NAV = [("index.html", "Home"), ("download.html", "Download"), ("docs.html", "Docs"),
+NAV = [("index.html", "Home"), ("choose.html", "Which version?"), ("docs.html", "Docs"),
        ("news.html", "News"), ("credits.html", "Credits")]
+
+IMAGES = ROOT / "iso/airootfs/usr/share/kittylinux/calamares/images"    # real pictures, also in the installer
+# Editions (iso/editions/): id -> (name, who it's for, what the USB stick starts, picture, what it shows)
+EDITIONS = {
+    "plasma": ("KDE Plasma", "Most computers with 4 GB of memory or more", "KDE Plasma", "desktop-plasma", "The KDE Plasma desktop"),
+    "xfce": ("Xfce", "Older computers, or 2 to 4 GB of memory", "Xfce", "desktop-xfce", "The Xfce desktop"),
+    "text": ("Text", "People who like a terminal, and very small USB sticks", "None: a root terminal", "desktop-ssh-server", "A terminal on KittyLinux"),
+    "nvidia": ("NVIDIA", "GeForce GTX 16, RTX 20 and newer", "KDE Plasma, with NVIDIA's driver", "desktop-plasma", "The KDE Plasma desktop"),
+    "amd": ("AMD", "Radeon graphics cards and Ryzen processors with graphics", "KDE Plasma", "desktop-plasma", "The KDE Plasma desktop"),
+    "deck": ("Deck", "Steam Deck and other handhelds", "KDE Plasma. Installed: Steam's Gaming Mode", "desktop-plasma", "The KDE Plasma desktop"),
+    "cinema": ("Cinema", "A PC under the TV", "KDE Plasma. Installed: Kodi", "session-cinema", "Kodi's main menu"),
+    "server": ("Server", "Servers without a screen", "A root terminal. Installed: SSH, no desktop", "desktop-ssh-server", "A terminal on a KittyLinux server"),
+}
+DESKTOPS = [("plasma", "KDE Plasma"), ("xfce", "Xfce"), ("gnome", "GNOME"), ("hyprland", "Hyprland"), ("sway", "Sway"), ("i3", "i3")]
 
 DOCS_DIR = ROOT / "docs"
 # docs/<file>.md -> page on the site, in sidebar order. SPEC.md stays on GitHub (too long for a page).
 DOCS = [("README.md", "docs.html", "Overview"),
         ("install.md", "docs-install.html", "Installing"),
+        ("editions.md", "docs-editions.html", "Which version"),
         ("testing.md", "docs-testing.html", "Test it on your PC"),
         ("advanced-install.md", "docs-advanced-install.html", "Advanced install"),
         ("after-install.md", "docs-after-install.html", "After installing"),
@@ -221,70 +236,34 @@ def latest_release(offline):
     }
 
 
-def installer_screen():
-    """The installer's real waiting screen (one frame), as coloured HTML."""
-    script = ROOT / "iso/airootfs/usr/local/bin/startinstallbn"
-    src = script.read_text(encoding="utf-8")
-    src = re.sub(r'^main "\$@"\s*$', "", src, flags=re.M)        # load functions, don't run
-    tip = next((i for i, t in enumerate(re.findall(r'^\s*"(\w+)\|', src.split("TIPS=(", 1)[1].split("\n)", 1)[0], re.M))
-                if t == "perf"), 0)
-    frame = tip * 40 + 13      # the tip changes every 40 frames; 13 puts the cat mid-run
-    shell = src + f'''
-STEP_NO=4; STEP_COUNT=7
-draw_screen {frame} 46 "Installing packages" "Downloading: 412 of 898 MiB"
-'''
-    try:
-        out = subprocess.run(["bash", "-c", shell], capture_output=True, text=True, timeout=20,
-                             env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "TERM": "dumb",
-                                  "COLUMNS": "74", "LANG": "C.UTF-8"}).stdout
-    except Exception as e:
-        print("note: no installer screen:", e)
-        return ""
-    return ansi_to_html(out)
+def downloads():
+    """website/downloads.json: the ISOs on the Internet Archive (ci/release-info.sh writes it). KittyUSB
+    reads the same file from the website. No editions in it: nothing of the new kind is released yet."""
+    data = json.loads((SITE / "downloads.json").read_text(encoding="utf-8"))
+    return data, {e["id"]: e for e in data["editions"]}
 
 
-def ansi_to_html(text):
-    text = re.sub(r"\x1b\[[0-9;?]*[A-Za-ln-z]", "", text)      # cursor and clear codes; keep colours (m)
-    out, open_span = [], False
-    for part in re.split(r"(\x1b\[[0-9;]*m)", text):
-        m = re.fullmatch(r"\x1b\[([0-9;]*)m", part)
-        if not m:
-            out.append(html.escape(part))
-            continue
-        codes = m.group(1).split(";") if m.group(1) else ["0"]
-        if open_span:
-            out.append("</span>")
-            open_span = False
-        style = []
-        j = 0
-        while j < len(codes):
-            c = codes[j]
-            if c == "1":
-                style.append("font-weight:700")
-            elif c == "2":
-                style.append("opacity:.6")
-            elif c == "38" and j + 4 < len(codes) + 1 and codes[j + 1] == "2":
-                style.append("color:rgb({},{},{})".format(*codes[j + 2:j + 5]))
-                j += 4
-            j += 1
-        if style:
-            out.append(f'<span style="{";".join(style)}">')
-            open_span = True
-    if open_span:
-        out.append("</span>")
-    lines = "".join(out).split("\n")
-    while lines and not lines[0].strip():
-        lines.pop(0)
-    return "\n".join(l.rstrip() for l in lines).strip("\n")
+def our_packages():
+    """Name and version of KittyLinux's own packages, from their PKGBUILDs."""
+    rows = []
+    for path in sorted((ROOT / "packages").glob("*/PKGBUILD")):
+        # PKGBUILDs are shell scripts, and some compute their version
+        out = subprocess.run(["bash", "-c", 'source "$1" 2>/dev/null; echo "$pkgver-$pkgrel"', "_", str(path)],
+                             capture_output=True, text=True, check=False).stdout.strip()
+        rows.append((path.parent.name, out))
+    return rows
 
 
-# ---------------------------------------------------------------- pages
-
-def page(name, title, body, description="A fast, friendly Linux for gaming, built on Arch."):
+def page(name, title, body, description="A free operating system for games and everyday use, built on Arch Linux.", wide=False):
     section = "docs.html" if name.startswith("docs") else name
     nav = "".join(
         f'<a href="{href}"{" aria-current=page" if href == section else ""}>{label}</a>' for href, label in NAV)
     full_title = "KittyLinux" if name == "index.html" else f"{title} · KittyLinux"
+    if not wide:
+        body = f'<div class="page">\n{body}\n</div>'
+    # The cat and the penguin from the installer's waiting screen run along the footer
+    cat = html.escape(" /\\_/\\\n( o.o )___\n > ^ <___)~\n  || ||")
+    tux = html.escape("   .--.\n  |o_o |\n  /|:_/|\\\n   ^^ ^^")
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -292,7 +271,7 @@ def page(name, title, body, description="A fast, friendly Linux for gaming, buil
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(full_title)}</title>
 <meta name="description" content="{html.escape(description)}">
-<meta name="theme-color" content="#1a1a1a">
+<meta name="theme-color" content="#17151c">
 <meta property="og:title" content="{html.escape(full_title)}">
 <meta property="og:description" content="{html.escape(description)}">
 <meta property="og:image" content="{BASE_URL}/assets/social-card.png">
@@ -301,21 +280,30 @@ def page(name, title, body, description="A fast, friendly Linux for gaming, buil
 <link rel="icon" type="image/png" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="28" height="28"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
-  <nav>{nav}<a href="{GITHUB}">Source</a></nav>
-</header>
-<main>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav>{nav}<a class="get" href="download.html"{" aria-current=page" if name == "download.html" else ""}>Download</a></nav>
+</div></header>
+<main id="main">
 {body}
 </main>
-<footer>
-  <p>KittyLinux is free software (<a href="{GITHUB}/blob/main/LICENSE">GPL-3.0-or-later</a>). Artwork CC BY-SA 4.0.</p>
-  <p>Not affiliated with or endorsed by Arch Linux, CachyOS, Valve or Roblox.
-     · <a href="{GITHUB}/discussions">Help</a> · <a href="{GITHUB}/issues">Report a bug</a> · <a href="news.xml">RSS</a></p>
-</footer>
+<div class="run" aria-hidden="true"><pre class="plain">{tux}</pre><pre class="plain">{cat}</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="https://github.com/KittyLinux/kitty-usb">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="{GITHUB}/discussions">Ask for help</a></li><li><a href="{GITHUB}/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="{GITHUB}">Source code</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="{GITHUB}/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
 </body>
 </html>
 """
@@ -325,188 +313,227 @@ def human_size(n):
     return f"{n / 1024**3:.1f} GB" if n >= 1024**3 else f"{n / 1024**2:.0f} MB"
 
 
-def download_button(rel, cls="btn primary"):
+def download_button(rel, new):
+    """The main button: the standard ISO from downloads.json, or the newest release on GitHub."""
+    data, editions = new
+    if editions:
+        e = editions.get("plasma") or next(iter(editions.values()))
+        return (f'<a class="btn primary" href="{e["url"]}">Download {data["version"]}</a><a class="btn" href="choose.html">Which version?</a>',
+                f'{human_size(e["size"])}, for 64-bit PCs. <a href="download.html">Other versions, torrents and checksums</a>')
     if rel:
-        return (f'<a class="{cls}" href="{rel["iso_url"]}">Download {html.escape(rel["name"])}</a>'
-                f'<span class="hint">{human_size(rel["size"])} · x86-64 · <a href="download.html">verify &amp; install</a></span>')
-    return f'<a class="{cls}" href="{RELEASES}">Download KittyLinux</a><span class="hint">x86-64 · <a href="download.html">verify &amp; install</a></span>'
+        return (f'<a class="btn primary" href="{rel["iso_url"]}">Download {html.escape(rel["tag"].removeprefix("iso-"))}</a><a class="btn" href="choose.html">Which version?</a>',
+                f'{human_size(rel["size"])}, for 64-bit PCs. <a href="download.html">Check and install it</a>')
+    return (f'<a class="btn primary" href="{RELEASES}">Download</a><a class="btn" href="choose.html">Which version?</a>', 'For 64-bit PCs.')
 
 
-def index_page(rel, news, screen):
-    latest = news[0] if news else None
-    news_line = (f'<a class="newsline" href="news.html#{latest["slug"]}"><b>News</b> {html.escape(latest["title"])}'
-                 f' <span>{latest["date"]:%d %b %Y}</span></a>') if latest else ""
-    features = [
-        ("⚡", "Fast out of the box", "KittyLinux's own kernel with the BORE scheduler, compressed swap in RAM, process tuning and the newest graphics drivers. No tweaking needed."),
-        ("🎮", "Ready for games", "One click installs Steam, Heroic, Lutris, Wine, Gamescope, MangoHud and GameMode. Roblox works through Sober and Vinegar."),
-        ("🔒", "Secure and private", "Firewall on from the first boot, optional full-disk encryption, and no telemetry, accounts or ads."),
-        ("📸", "Undo a bad update", "Btrfs with Snapper: <code>kitty-update</code> takes a snapshot before every update."),
-        ("🖥️", "Your desktop", "KDE Plasma (recommended), GNOME, Xfce, Hyprland, Sway, i3, or a server with no desktop."),
-        ("🐾", "Friendly tools", "A Welcome app, automatic graphics drivers (<code>kitty-hwd</code>), app bundles (<code>kitty-suite</code>) and news before updates (<code>kitty-news</code>)."),
-    ]
-    cards = "".join(f'<article class="card"><div class="icon" aria-hidden="true">{i}</div><h3>{t}</h3><p>{d}</p></article>'
-                    for i, t, d in features)
-    term = (f'''<figure class="shot terminal"><div class="bar"><i></i><i></i><i></i><span>startinstallbn</span></div>
-<pre>{screen}</pre><figcaption>The installer keeps you company with a running cat, a progress bar and tips.</figcaption></figure>''') if screen else ""
+ICONS = {
+    "pad": '<path class="d" d="M14 16h20c6 0 9 5 10 12 1 6-1 9-4 9-4 0-6-7-9-7H17c-3 0-5 7-9 7-3 0-5-3-4-9 1-7 4-12 10-12z"/><path d="M16 20v7M12.500 23.500h7M31 21v.1M35 25v.1"/>',
+    "undo": '<path class="d" d="M10 24a14 14 0 1 0 5-10.700"/><path d="M16 5l-2 9 9 1M24 16v9l6 4"/>',
+    "chip": '<path class="d" d="M13 13h22v22H13z"/><path d="M19 19h10v10H19zM18 13V7M24 13V7M30 13V7M18 41v-6M24 41v-6M30 41v-6M13 18H7M13 24H7M13 30H7M41 18h-6M41 24h-6M41 30h-6"/>',
+    "laptop": '<path class="d" d="M11 11h26v19H11z"/><path d="M5 36h38l-3-6H8z"/>',
+    "lock": '<path class="d" d="M12 21h24v18H12z"/><path d="M17 21v-6a7 7 0 0 1 14 0v6M24 28v5"/>',
+    "box": '<path class="d" d="M24 6l16 8v19l-16 9-16-9V14z"/><path d="M8 14l16 9 16-9M24 23v19"/>',
+}
+
+
+def index_page(rel, news, new):
+    data, editions = new
+    buttons, hint = download_button(rel, new)
+    # The first picture loads at once, the others when they are shown
+    pics = "".join(f'<img {"class=on src" if i == 0 else "loading=lazy data-src"}="assets/shots/desktop-{d}.jpg" alt="{n} on KittyLinux" width="1280" height="720">' for i, (d, n) in enumerate(DESKTOPS))
+    tabs = "".join(f'<button type="button" role="tab" aria-selected="{"true" if i == 0 else "false"}">{n}</button>' for i, (_, n) in enumerate(DESKTOPS))
+    tiles = "".join(f'<a class="tile in-view" href="{url}"><svg viewBox="0 0 48 48" aria-hidden="true">{ICONS[icon]}</svg><h3>{title}</h3><p>{text}</p></a>' for icon, title, text, url in [
+        ("pad", "Games", "One button in the Welcome app installs Steam, Heroic, Lutris, Wine and MangoHud. Roblox runs through Sober.", "docs-gaming.html"),
+        ("undo", "Updates you can undo", "<code>kitty-update</code> saves a snapshot first. If something breaks, start yesterday's system from the boot menu.", "docs-after-install.html"),
+        ("chip", "The right driver", "The installer finds your graphics card and installs its driver: AMD, Intel or NVIDIA.", "docs-tools.html#khwd"),
+        ("laptop", "Old computers too", "The Xfce version runs on a 2010 MacBook Air with 2 GB of memory.", "choose.html"),
+        ("lock", "Yours alone", "The firewall is on, the disk can be encrypted, and nothing is sent home. There is no account to make.", "docs-system.html"),
+        ("box", "Always current", "Built on Arch Linux, so new versions of your programs arrive within days. You install once.", "docs-kernel.html"),
+    ])
+    rows = "".join(f'<li><time datetime="{n["date"]:%Y-%m-%d}">{n["date"]:%d %b %Y}</time><a href="news.html#{n["slug"]}">{html.escape(n["title"])}</a></li>' for n in news[:5])
+    packages = "".join(f'<tr><td><a href="{GITHUB}/tree/main/packages/{n}">{n}</a></td><td class="num">{v}</td></tr>' for n, v in our_packages() if n not in ("kittylinux-keyring", "kittylinux-mirrorlist", "kittylinux-firefox-defaults", "kittylinux-gaming-meta"))
+    term = """<span class="p">~&gt; </span>kitty-update
+<span class="p">==&gt;</span> Checking the news
+No unread news.
+<span class="p">==&gt;</span> Taking a snapshot before the update
+<span class="p">==&gt;</span> Updating the signing keys
+<span class="p">==&gt;</span> Updating packages
+:: Starting full system upgrade...
+upgrading linux-kitty...
+upgrading mesa...
+upgrading kittylinux-tools...
+<span class="p">==&gt;</span> Updating Flatpaks
+
+<span class="p">==&gt;</span> Done
+  Snapshot:   <span class="g">taken</span>
+  Flatpaks:   updated
+  KittyLinux: <span class="c">a003 -&gt; b001</span>
+  <span class="c">Reboot needed:</span> the kernel was updated"""
     body = f"""
-<section class="hero">
-  <img class="logo" src="assets/logo.png" alt="The KittyLinux mascot: a black kitty hugging Tux the penguin" width="391" height="440">
+<section class="hero"><div class="wrap">
   <div>
-    <h1>Linux that's <span class="kitty">fast</span>, <span class="linux">friendly</span> and ready to play.</h1>
-    <p class="lead">KittyLinux is a free operating system built on Arch Linux, tuned for performance and gaming,
-       with a simple installer and helpful tools. Our mascot is a kitty hugging Tux.</p>
-    <div class="cta">{download_button(rel)}</div>
-    {news_line}
+    <h1>Your computer, ready to play.</h1>
+    <p class="lead">KittyLinux is a free operating system for games and everyday use. It sets up your graphics card,
+       saves a snapshot before every update, and runs on a new gaming PC as well as a laptop from 2010.</p>
+    <div class="cta">{buttons}</div>
+    <p class="hint">{hint}</p>
   </div>
-</section>
-
-<section class="notice">
-  <strong>Prototype.</strong> KittyLinux is in its first phase: it installs and works, and it's tested in VirtualBox,
-  but not on much real hardware yet. Try it in a virtual machine first, and back up before installing it on a computer.
-</section>
-
-<section>
-  <h2>Why KittyLinux</h2>
-  <div class="grid">{cards}</div>
-</section>
-
-<section class="shots">
-  <h2>Take a look</h2>
-  <div class="shots-row">
-    <figure class="shot"><img src="assets/welcome-app.png" alt="The Welcome app: install app bundles, learn about KittyLinux and get help" width="720" height="820" loading="lazy">
-      <figcaption>After your first login, the Welcome app installs games and apps in one click.</figcaption></figure>
-    {term}
+  <div class="computer">
+    <img class="peek" src="assets/logo.png" alt="The KittyLinux mascot: a black kitty hugging Tux" width="391" height="440">
+    <div class="screen">{pics}</div><div class="stand"></div>
+    <div class="tabs" role="tablist" aria-label="Desktops">{tabs}</div>
   </div>
-  <figure class="shot wide"><img src="assets/wallpaper.png" alt="The KittyLinux wallpaper: the kitty and Tux on a dark background with a pink and cyan glow" width="960" height="540" loading="lazy">
-    <figcaption>The KittyLinux desktop wallpaper, also on the login and lock screens.</figcaption></figure>
-</section>
+</div><div class="curve"></div></section>
 
-<section>
-  <h2>Three steps</h2>
-  <ol class="steps">
-    <li><b>Download</b> the ISO and write it to a USB stick, or open it in a virtual machine.</li>
-    <li><b>Boot it and type <code>startinstallbn</code>.</b> Pick a disk, a desktop and a password.</li>
-    <li><b>Log in.</b> The Welcome app sets up games and apps. Keep it fresh with <code>kitty-update</code>.</li>
-  </ol>
-  <p class="center"><a class="btn" href="download.html">Download and install guide</a></p>
-</section>
+<section style="padding-top:20px"><div class="wrap"><div class="jump">
+  <a href="choose.html"><b>Find your version</b><span>Six questions about your computer</span></a>
+  <a href="docs-install.html"><b>Install it</b><span>USB stick, disk, first login: 20 to 40 minutes</span></a>
+  <a href="download.html#repair"><b>Update an old install</b><span>A script that also repairs broken keys</span></a>
+</div></div></section>
 
-<section>
-  <h2>Coming next</h2>
-  <p>KittyLinux's own <code>linux-kitty</code> kernel and Proton-Kitty, package repositories with builds optimised for your CPU,
-     booting into older snapshots, signed downloads, and new tools like KittyUSB. Follow along on
-     <a href="{GITHUB}">GitHub</a> or in the <a href="news.html">news</a>.</p>
-</section>
+<section><div class="wrap"><div class="tiles">{tiles}</div></div></section>
+
+<section class="band"><div class="wrap split">
+  <div><h2>One command updates everything</h2>
+    <p class="lead">News first, then a snapshot, then your packages and Flatpak apps. It stops when an update needs you to do something.</p>
+    <p><a href="docs-tools.html#kitty-update">What each step does</a></p></div>
+  <div class="term"><header><span>kitty</span><button type="button">Play again</button></header><pre class="plain">{term}</pre></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap split">
+  <figure class="boot"><img src="assets/shots/boot-limine.jpg" alt="The Limine boot menu with KittyLinux and a Snapshots entry" width="1280" height="720" loading="lazy"></figure>
+  <div><h2>A bad day? Start an earlier one</h2>
+    <p class="lead">Open <b>Snapshots</b> in the boot menu and pick a time when all was well. Your own files stay as they are.</p>
+    <p><a href="docs-troubleshooting.html#undo-a-bad-update">How to go back</a></p></div>
+</div></section>
+
+<section><div class="wrap cols">
+  <div><h2>News</h2><ul class="rows">{rows}</ul><p><a href="news.html">All news</a></p></div>
+  <div><h2>Our packages</h2><table><tbody>{packages}</tbody></table><p><a href="docs-repository.html">How they are built and signed</a></p></div>
+</div></section>
 """
-    return page("index.html", "Home", body)
+    return page("index.html", "Home", body, wide=True)
 
 
-def download_page(rel):
-    if rel:
-        sha = (f'<p class="label">SHA-256</p><pre class="hash">{rel["sha256"]}</pre>' if rel["sha256"] else "")
-        files = f"""
-<div class="release">
-  <div>
-    <h2>{html.escape(rel["name"])}</h2>
-    <p class="meta">Released {rel["date"]} · {human_size(rel["size"])} · x86-64 (64-bit PC) · <a href="{rel["url"]}">release notes</a></p>
-  </div>
-  <div class="cta">{download_button(rel)}</div>
-  <ul class="files">
-    <li><a href="{rel["iso_url"]}">{html.escape(rel["iso"])}</a></li>
-    {f'<li><a href="{rel["sums_url"]}">{html.escape(rel["iso"])}.sha256</a> (checksum)</li>' if rel["sums_url"] else ""}
-    {f'<li><a href="{rel["sig_url"]}">{html.escape(rel["iso"])}.sig</a> (GPG signature)</li>' if rel["sig_url"] else ""}
-  </ul>
-  {sha}
-</div>"""
+def edition_rows(new):
+    data, editions = new
+    rows = []
+    for key, (name, who, desktop, _, _) in EDITIONS.items():
+        e = editions.get(key)
+        if e:
+            get = f'<a href="{e["url"]}">Download</a> ({human_size(e["size"])})' + (f'<br><a href="{e["torrent"]}">Torrent</a>' if e.get("torrent") else "") + (f' · <a href="{e["sig"]}">Signature</a>' if e.get("sig") else "")
+        else:
+            get = f'<span class="state">Coming with {data["next"]}</span>'
+        rows.append(f"<tr><td><b>{name}</b></td><td>{who}</td><td>{desktop}</td><td>{get}</td></tr>")
+    return ('<div class="scroll"><table><thead><tr><th>Version</th><th>For</th><th>Starts with</th><th>Get it</th></tr></thead><tbody>'
+            + "".join(rows) + "</tbody></table></div>")
+
+
+def choose_page(rel, new):
+    data, editions = new
+    info = {k: {"name": n, "picture": f"assets/shots/{pic}.jpg", "alt": alt,
+                **({"url": editions[k]["url"], "torrent": editions[k].get("torrent", ""), "size": human_size(editions[k]["size"])} if k in editions else {})}
+            for k, (n, _, _, pic, alt) in EDITIONS.items()}
+
+    def options(name, items, chosen):
+        return '<div class="opts">' + "".join(
+            f'<label><input type="radio" name="{name}" value="{v}"{" checked" if v == chosen else ""}><span>{t}</span></label>' for v, t in items) + "</div>"
+    fallback = {"url": rel["iso_url"], "size": human_size(rel["size"]), "name": rel["tag"].removeprefix("iso-")} if rel else None
+    body = f"""
+<h1>Which version is for you?</h1>
+<p class="lead">Answer what you know. The recommendation changes as you go, and nothing you enter leaves this page.</p>
+<div class="quiz">
+<form id="quiz" onsubmit="return false">
+  <p><button class="btn" id="detect" type="button" hidden>Fill in what my browser knows</button> <span class="hint" id="found" role="status"></span></p>
+  <fieldset><legend>What is it for?</legend>{options("kind", [("pc", "Desktop or laptop"), ("deck", "Steam Deck or handheld"), ("tv", "PC under the TV"), ("server", "Server")], "pc")}</fieldset>
+  <fieldset><legend>Which processor?</legend>{options("cpu", [("new", "Intel or AMD, 2013 or newer"), ("old", "Intel or AMD, older"), ("arm", "Apple M1 or newer, or another ARM chip")], "new")}
+    <details><summary>Where do I see this?</summary><p>Windows: <b>Settings → System → About</b> shows the processor, its speed in GHz and the memory (RAM). On a Mac: <b>Apple menu → About This Mac</b>. On Linux: run <code>lscpu</code> and <code>free -h</code>.</p></details></fieldset>
+  <fieldset data-hide="server deck"><legend>How fast is it?</legend><div class="slide"><input type="range" id="ghz" name="ghz" min="1" max="5" step="0.1" value="2.8" aria-label="Processor speed in GHz"><output for="ghz">2.8 GHz</output></div>
+    <div class="slide"><input type="range" id="cores" name="cores" min="1" max="16" step="1" value="4" aria-label="Processor cores"><output for="cores">4 cores</output></div></fieldset>
+  <fieldset><legend>How much memory (RAM)?</legend>{options("ram", [("1", "Less than 2 GB"), ("2", "2 GB"), ("3", "3 GB"), ("4", "4 GB"), ("8", "8 GB"), ("16", "16 GB or more")], "8")}</fieldset>
+  <fieldset data-hide="server deck"><legend>Which graphics?</legend>{options("gpu", [("intel", "Intel"), ("amd", "AMD Radeon"), ("nvidia", "NVIDIA GTX 16, RTX or newer"), ("nvidia-old", "Older NVIDIA"), ("unknown", "I don't know")], "unknown")}</fieldset>
+  <fieldset data-hide="server deck tv"><legend>Will you play games?</legend>{options("games", [("yes", "Yes"), ("no", "Not really")], "yes")}</fieldset>
+</form>
+<aside class="answer" aria-live="polite" hidden><div class="pic"><img src="assets/shots/desktop-plasma.jpg" alt="" width="1280" height="720"></div>
+  <div class="in"><h2></h2><ul></ul><div class="cta"></div><p class="hint"></p></div></aside>
+</div>
+<section><h2>All versions</h2>
+<p>They are the same system. What differs is what the USB stick starts and which drivers it brings. <b>Every one of them installs KDE Plasma, GNOME, Xfce, Hyprland, Sway, i3 or a plain SSH server.</b></p>
+{edition_rows(new)}
+<p><a href="docs-editions.html">What is different in each version</a></p></section>
+<script type="application/json" id="editions">{json.dumps({"next": data["next"], "fallback": fallback, "editions": info}).replace("<", chr(92) + "u003c")}</script>
+"""
+    return page("choose.html", "Which version?", body, "Answer a few questions about your computer and find the KittyLinux version that fits it.")
+
+
+def download_page(rel, new):
+    data, editions = new
+    old = ""
+    if editions:
+        iso = (editions.get("plasma") or next(iter(editions.values())))["iso"]
+        sums = "".join(f'{e["sha256"]}  {e["iso"]}\n' for e in editions.values())
+        top = f"""<p class="lead">KittyLinux {data["version"]}, {data["date"]}. For 64-bit Intel and AMD computers. Not sure? <a href="choose.html">Find your version</a>.</p>
+{edition_rows(new)}
+<p class="hint">The files are on the Internet Archive, a free library. When its downloads are slow, use the torrent: it downloads from everyone who has it.</p>
+<details><summary>SHA-256 checksums</summary><pre class="hash">{sums}</pre></details>"""
+    elif rel:
         iso = rel["iso"]
+        top = f"""<p class="lead">For 64-bit Intel and AMD computers.</p>
+<div class="release">
+  <h2>{html.escape(rel["name"])}</h2>
+  <p class="meta">{rel["date"]} · {human_size(rel["size"])} · <a href="{rel["url"]}">What's in it</a></p>
+  <div class="cta"><a class="btn primary" href="{rel["iso_url"]}">Download the ISO</a></div>
+  <ul class="files">
+    {f'<li><a href="{rel["sums_url"]}">Checksum</a> (.sha256)</li>' if rel["sums_url"] else ""}
+    {f'<li><a href="{rel["sig_url"]}">Signature</a> (.sig)</li>' if rel["sig_url"] else ""}
+  </ul>
+  {f'<p class="label">SHA-256</p><pre class="hash">{rel["sha256"]}</pre>' if rel["sha256"] else ""}
+</div>"""
     else:
-        files = f'<div class="release"><p>Get the newest ISO and its checksum from the <a href="{RELEASES}">Releases page</a>.</p></div>'
         iso = "kittylinux-b001-x86_64.iso"
+        top = f'<div class="release"><p>Get the newest ISO and its checksum from the <a href="{RELEASES}">Releases page</a>.</p></div>'
+    if not editions:
+        old = f"""<section><h2>Coming with {data["next"]}: a version for each kind of computer</h2>
+<p>The same system, with another live desktop, driver or start screen. Until then, the ISO above does it all: it starts Xfce or Plasma and installs any desktop.</p>
+{edition_rows(new)}</section>"""
     body = f"""
 <h1>Download KittyLinux</h1>
-<p class="lead">Free, forever. One ISO for installing on any 64-bit PC, or trying in a virtual machine.</p>
-{files}
+{top}
+<div class="notice"><b>KittyLinux is new.</b> It has been tested in virtual machines and on a few real computers. Back up your files before you install it.</div>
 
-<section class="notice"><strong>Prototype.</strong> Tested in VirtualBox, not yet on much real hardware.
-Try a virtual machine first, and back up your files before installing on a computer, especially with
-<em>Install alongside</em>.</section>
-
-<section>
-<h2>What you need</h2>
-<ul>
-  <li>A 64-bit PC (x86-64). UEFI is best; older BIOS PCs work too.</li>
-  <li>At least 4 GB of RAM (8 GB or more for gaming) and 40 GB of disk space.</li>
-  <li>An internet connection during the install.</li>
-  <li>A USB stick of 4 GB or more (its contents will be erased), or a virtual machine.</li>
-</ul>
-</section>
-
-<section>
-<h2>1. Check your download</h2>
-<p>Put the ISO and its <code>.sha256</code> file in the same folder, then run:</p>
+<section><h2>1. Check the download</h2>
+<p>With the ISO and its <code>.sha256</code> file in one folder:</p>
 <pre><code>sha256sum -c {html.escape(iso)}.sha256</code></pre>
-<p>It should print <code>{html.escape(iso)}: OK</code>. If it doesn't, download it again.
-GPG-signed releases are coming; until then, only download KittyLinux from this site or our
-<a href="{RELEASES}">GitHub Releases page</a>.</p>
-</section>
+<p>It must say <code>OK</code>. You can also <a href="docs-repository.html#check-an-isos-signature">check the signature</a>.</p></section>
 
-<section>
-<h2>2. Make a USB stick</h2>
+<section><h2>2. Write it to a USB stick</h2>
+<p>This erases the stick. It needs 4 GB or more.</p>
 <ul>
-  <li><b>Any system:</b> <a href="https://www.ventoy.net">Ventoy</a> (copy the ISO onto the stick) or
-      <a href="https://etcher.balena.io">balenaEtcher</a>.</li>
-  <li><b>Linux, in a terminal:</b> find your stick with <code>lsblk</code>, then (replace <code>sdX</code>,
-      and be sure: this erases that disk)
-<pre><code>sudo dd if={html.escape(iso)} of=/dev/sdX bs=4M status=progress oflag=sync</code></pre></li>
-  <li><b>Coming soon:</b> KittyUSB, our own USB maker for any Linux.</li>
+  <li><b>Linux:</b> <a href="https://github.com/KittyLinux/kitty-usb">KittyUSB</a>, our own tool. It hides your computer's disks, so you can't erase the wrong one.</li>
+  <li><b>Windows and macOS:</b> <a href="https://etcher.balena.io">balenaEtcher</a>, or <a href="https://www.ventoy.net">Ventoy</a> on Windows.</li>
 </ul>
-</section>
+<p>Or start the ISO in VirtualBox: type <b>Arch Linux (64-bit)</b>, 4 GB of memory, a 40 GB disk, and <b>Enable EFI</b> turned on.</p></section>
 
-<section>
-<h2>Or try it in VirtualBox</h2>
-<ol>
-  <li>Create a new VM: type Linux, Arch Linux (64-bit), 4 GB of RAM or more, a 40 GB disk.</li>
-  <li>In <b>Settings → System</b>, turn on <b>Enable EFI</b>.</li>
-  <li>In <b>Settings → Storage</b>, put the KittyLinux ISO in the optical drive, then start the VM.</li>
+<section><h2>3. Install</h2>
+<ol class="steps">
+  <li>Start the computer from the stick: often <kbd>F12</kbd>, <kbd>F8</kbd> or <kbd>Esc</kbd> right after you turn it on (<kbd>Option</kbd> on a Mac).</li>
+  <li>Try the desktop. When you like it, open <b>Install KittyLinux</b> and answer its questions. Nothing is written until you press <b>Install Now</b>.</li>
+  <li>Restart, take out the stick and log in.</li>
 </ol>
-</section>
-
-<section>
-<h2>3. Install</h2>
-<ol>
-  <li>Boot from the USB stick (often <kbd>F12</kbd>, <kbd>F8</kbd> or <kbd>Esc</kbd> at power-on) and choose
-      <b>KittyLinux live/install</b>.</li>
-  <li>Type <code>startinstallbn</code> and press <kbd>Enter</kbd>.</li>
-  <li>Choose: erase the disk, install alongside Windows or another system, or partition by hand. Then
-      encryption, your user, the kernel, the bootloader and the desktop.</li>
-  <li>Check the summary, type <code>YES</code>, and wait for the cat to finish running.</li>
-  <li>Reboot, remove the USB stick, and log in. The Welcome app takes it from there.</li>
-</ol>
-<p>Every question the installer asks is explained in the <a href="docs-install.html">install guide</a>.
-Want to type each command yourself? Follow the <a href="docs-advanced-install.html">advanced (manual) install</a>.</p>
-<p>Stuck? See <a href="docs-troubleshooting.html">Troubleshooting</a>, ask in <a href="{GITHUB}/discussions">Discussions</a> or <a href="{GITHUB}/issues">report a bug</a>
-(the installer can save its log to a USB stick).</p>
-</section>
-
-<section id="repair">
-<h2>Already have KittyLinux?</h2>
-<p>You don't need a new ISO. Run <code>kitty-update</code> to get the newest version of everything.</p>
-<p>Is your install from an old release, or does the update fail with errors about keys or signatures? The repair script
-checks which release you have, repairs what is wrong, and updates it:</p>
+<p>The <a href="docs-install.html">install guide</a> explains every question. Rather type each command yourself? There is an <a href="docs-advanced-install.html">advanced install</a>.</p></section>
+{old}
+<section id="repair"><h2>Already have KittyLinux?</h2>
+<p>You don't need a new ISO. <code>kitty-update</code> brings you to the newest version.</p>
+<p>Does the update fail, or is your install from an old release? This script finds out which release you have, repairs the keys, the repository and the clock, and updates it:</p>
 <pre><code>curl -fLO {BASE_URL}/kitty-repair.sh
 sudo bash kitty-repair.sh</code></pre>
-<p class="center"><a class="btn" href="kitty-repair.sh" download>Download kitty-repair.sh</a></p>
-<p>It takes a snapshot first and keeps your files and settings. Add <code>--check</code> to only look.
-<a href="docs-tools.html#kitty-repair">What it does, step by step</a>.</p>
-</section>
+<p>It takes a snapshot first and keeps your files. Add <code>--check</code> to only look. <a href="docs-tools.html#kitty-repair">What it does, step by step</a>.</p></section>
 
-<section>
-<h2>Build it yourself</h2>
-<p>On Arch Linux or a relative: install <code>archiso</code>, then</p>
+<section><h2>Build your own ISO</h2>
+<p>On Arch Linux or a relative, install <code>archiso</code>, then:</p>
 <pre><code>git clone {GITHUB}.git &amp;&amp; cd kittylinux
 ./ci/build-iso.sh</code></pre>
-<p>The ISO lands in <code>out/</code>. See <a href="docs-building.html">Building KittyLinux</a>.</p>
-</section>
+<p>Add a name for one version, like <code>./ci/build-iso.sh deck</code>. More in <a href="docs-building.html">Building KittyLinux</a>.</p></section>
 """
     return page("download.html", "Download", body, "Download KittyLinux, check the file, and install it.")
 
@@ -542,6 +569,9 @@ def credits_page():
         ("KDE Plasma", "https://kde.org", "the recommended desktop"),
         ("kitty, fish and fastfetch", "https://sw.kovidgoyal.net/kitty/", "the terminal, shell and system info"),
         ("Valve Proton, Wine, MangoHud, GameMode", "https://github.com/ValveSoftware/Proton", "gaming"),
+        ("gamescope", "https://github.com/ValveSoftware/gamescope", "Gaming Mode in the Deck version"),
+        ("Kodi", "https://kodi.tv", "Cinema Mode"),
+        ("Cantarell", "https://gitlab.gnome.org/GNOME/cantarell-fonts", "this website's font (SIL Open Font License)"),
         ("Sober and VinegarHQ", "https://vinegarhq.org", "Roblox on Linux"),
         ("paru and ananicy-cpp", "https://github.com/Morganamilo/paru", "AUR helper and process tuning"),
     ]
@@ -604,14 +634,14 @@ def docs_pages():
 
 def not_found_page():
     body = """
-<section class="hero small">
-  <img class="logo" src="assets/logo.png" alt="" width="196" height="220">
-  <div><h1>404: this kitty wandered off</h1>
+<section class="lost">
+  <img src="assets/logo.png" alt="" width="180" height="203">
+  <div><h1>This kitty wandered off</h1>
   <p class="lead">The page isn't here. Try the <a href="index.html">home page</a> or the <a href="download.html">download</a>.</p></div>
 </section>"""
     # 404.html is served for any missing path, so its links must be absolute
     return page("404.html", "Not found", body).replace('href="', 'href="/kittylinux/').replace(
-        'src="assets/', 'src="/kittylinux/assets/').replace('href="/kittylinux/http', 'href="http')
+        'src="', 'src="/kittylinux/').replace('href="/kittylinux/#main', 'href="#main').replace('href="/kittylinux/http', 'href="http')
 
 
 def rss(news):
@@ -649,9 +679,11 @@ def main():
 
     news = read_news()
     rel = latest_release(args.offline)
+    new = downloads()
     pages = {
-        "index.html": index_page(rel, news, installer_screen()),
-        "download.html": download_page(rel),
+        "index.html": index_page(rel, news, new),
+        "choose.html": choose_page(rel, new),
+        "download.html": download_page(rel, new),
         "news.html": news_page(news),
         "credits.html": credits_page(),
         **docs_pages(),
@@ -661,7 +693,11 @@ def main():
     for name, text in pages.items():
         (out / name).write_text(text, encoding="utf-8")
     shutil.copy(SITE / "style.css", out / "style.css")
-    shutil.copytree(SITE / "assets", out / "assets")
+    shutil.copy(SITE / "site.js", out / "site.js")
+    shutil.copy(SITE / "downloads.json", out / "downloads.json")
+    shutil.copytree(SITE / "assets", out / "assets", dirs_exist_ok=True)
+    shutil.copytree(IMAGES, out / "assets/shots", dirs_exist_ok=True)
+    shutil.copy(SITE / "assets/session-cinema.jpg", out / "assets/shots/session-cinema.jpg")
     # The repair script for older installs: the same file as in the kittylinux-tools package
     shutil.copy(ROOT / "packages/kittylinux-tools/root/usr/bin/kitty-repair", out / "kitty-repair.sh")
     (out / ".nojekyll").write_text("")          # plain files, no Jekyll processing

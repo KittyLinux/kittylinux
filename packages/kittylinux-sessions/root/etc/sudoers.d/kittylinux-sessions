@@ -1,0 +1,2 @@
+# Administrators can switch between Gaming or Cinema Mode and the desktop without a password
+%wheel ALL=(root) NOPASSWD: /usr/lib/kittylinux/set-session desktop, /usr/lib/kittylinux/set-session home

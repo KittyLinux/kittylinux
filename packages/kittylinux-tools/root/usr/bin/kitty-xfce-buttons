@@ -3,7 +3,8 @@
 # Copyright (C) 2026 KittyLinux contributors
 #
 # Adds the volume button (the volume keys only work with it) and the battery indicator to the Xfce
-# panel of accounts made before the installer did it. Runs at login, and does its work only once per
+# panel of accounts made before the installer did it, and sets the KittyLinux wallpaper when none was
+# chosen. Runs at login, and does its work only once per
 # account, so buttons you remove stay removed. "kitty-xfce-buttons --force" does it again.
 set -euo pipefail
 
@@ -48,5 +49,34 @@ if (( ${#new[@]} )); then
     query -p "$panel" --force-array "${args[@]}"
     xfce4-panel --restart
 fi
+
+# Xfce keeps a wallpaper for each screen and workspace, and has no setting for all of them
+wallpaper=/usr/share/wallpapers/KittyLinux/contents/images/1920x1080.png
+if [[ -f $wallpaper ]] && ! xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -q '/last-image$'; then
+    mapfile -t screens < <(python3 -c '
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, Gtk
+Gtk.init_check()
+for monitor in Gdk.Display.get_default().get_monitors():
+    print(monitor.get_connector())' 2>/dev/null || true)
+    # xfdesktop only notices changes once it has fully started, so set it then, and once more a little
+    # later on a slow computer. Resetting first makes sure it sees a change.
+    for _ in {1..60}; do pgrep -u "$EUID" -x xfdesktop >/dev/null && break; sleep 0.5; done
+    for pause in 3 5; do
+        sleep "$pause"
+        for screen in "${screens[@]}"; do
+            for workspace in 0 1 2 3; do
+                key=/backdrop/screen0/monitor$screen/workspace$workspace/last-image
+                # Stop if the user picked another one in the meantime
+                current=$(xfconf-query -c xfce4-desktop -p "$key" 2>/dev/null || true)
+                [[ -z $current || $current == "$wallpaper" ]] || continue
+                xfconf-query -c xfce4-desktop -p "$key" --reset 2>/dev/null || true
+                xfconf-query -c xfce4-desktop -p "$key" -n -t string -s "$wallpaper" || true
+            done
+        done
+    done
+fi
+
 mkdir -p "${done_file%/*}"
 touch "$done_file"

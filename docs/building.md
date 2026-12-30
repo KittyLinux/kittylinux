@@ -70,6 +70,12 @@ This:
 It takes 10 to 30 minutes. The ISO lands in `out/`, named after the version, like
 `out/kittylinux-b001-x86_64.iso`. Building the same version again replaces it.
 
+To build one [edition](editions.md), add its name:
+
+```
+./ci/build-iso.sh deck
+```
+
 To raise the version before a new release (`a` is alpha, `b` beta, `r` release):
 
 ```
@@ -89,6 +95,16 @@ and deletes them when it's done.
 | `target not found: ...` | A package in `iso/packages.x86_64` was renamed or removed in Arch. Remove or rename it |
 | `Name sweep failed` | A package mentions a name it shouldn't. The message names the file |
 | Warnings about missing database files, `libfakeroot internal error` | Harmless |
+
+## Release on the Internet Archive
+
+ISOs over 2 GB don't fit on GitHub, so releases go to the [Internet Archive](https://archive.org), which also
+makes a torrent for each one.
+
+1. Build the ISOs, test them, and [sign each one](signing.md#sign-an-iso).
+2. Run `./ci/release-info.py`. It writes `website/downloads.json` and prints which files go on which page.
+3. Upload them at [archive.org/upload](https://archive.org/upload) with exactly those page addresses.
+4. When every link works, commit and push `website/downloads.json`. The website and KittyUSB then offer them.
 
 ## Test in a virtual machine
 

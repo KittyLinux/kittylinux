@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Steam asks this for system updates. KittyLinux updates with kitty-update: 7 means "nothing to update"
+exit 7

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Gaming Mode
+Comment=Steam in full screen, for a controller
+Exec=/usr/bin/kitty-gaming-session
+Type=Application
+DesktopNames=gamescope
