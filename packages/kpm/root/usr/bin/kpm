@@ -613,8 +613,8 @@ def cmd_check(args):
             problems.append("replaces=() and groups=() aren't allowed")
         if any(re.match(r"(kittylinux|linux-kitty|khwd)", n) for n in info["names"]):
             problems.append("names that start with kittylinux, linux-kitty or khwd are for KittyLinux itself")
-        for pattern, why in ((r"\bsudo\b", "sudo"), (r"\b(curl|wget)\b[^\n]*\|\s*(ba|z)?sh\b", "a download piped into a shell"), (r"\bpacman\s+-[SRU]", "pacman")):
-            if re.search(pattern, re.sub(r"^\s*#.*$", "", text, flags=re.M)):
+        for pattern, why in ((r"(^|[;&|(`]|\b(then|do|else)\b)\s*sudo\s", "sudo"), (r"\b(curl|wget)\b[^\n]*\|\s*(ba|z)?sh\b", "a download piped into a shell"), (r"\bpacman\s+-[SRU]", "pacman")):
+            if re.search(pattern, re.sub(r"^\s*#.*$", "", text, flags=re.M), re.M):
                 problems.append(f"recipes must not use {why}")
         fresh = subprocess.run(["makepkg", "--printsrcinfo"], cwd=path, capture_output=True, text=True, check=False)
         if fresh.returncode != 0 or fresh.stdout.strip() != srcinfo.strip():
