@@ -13,16 +13,18 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 RECIPES_URL = os.environ.get("KPM_RECIPES", "https://github.com/KittyLinux/kpm-packages.git")
 AUR = os.environ.get("KPM_AUR", "https://aur.archlinux.org")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kpm"
@@ -194,10 +196,13 @@ def aur_info(names):
 
 def search_repo(words):
     text = output("pacman", "-Ss", *map(re.escape, words))
-    found = []
+    found, seen = [], set()
     for head, desc in re.findall(r"^(\S+/\S+ .*)\n\s+(.*)$", text, re.M):
         where, version = head.split()[:2]
         repo, name = where.split("/", 1)
+        if name in seen:            # pacman takes the first repository that has it
+            continue
+        seen.add(name)
         found.append({"source": "repo", "name": name, "version": version, "desc": desc, "note": repo})
     return found
 
@@ -259,6 +264,21 @@ def in_repos(names):
 
 def flathub_has(name):
     return bool(output("flatpak", "remote-info", "flathub", name))
+
+
+def real_name(name, pool):
+    """"kittyusb" for "kitty-usb": the one package whose name differs only in - _ . or capitals."""
+    plain = lambda n: re.sub(r"[-_.]", "", n.lower())  # noqa: E731
+    found = {n for n in pool if plain(n) == plain(name)}
+    if name in found or len(found) != 1:
+        return name
+    print(f"{name} is called {CYAN}{min(found)}{RESET}")
+    return min(found)
+
+
+def known_names():
+    """Names from the signed repositories and our reviewed recipes. Never the AUR: a near miss there can be a trap."""
+    return set(output("pacman", "-Slq").split()) | set(recipes())
 
 
 def locate(names, source=None):
@@ -378,6 +398,8 @@ def build(name, source, args, asked, chain=()):
 
 
 def cmd_install(args):
+    if args.source in (None, "repo", "kpm"):
+        args.names = [real_name(n, known_names()) for n in args.names]
     where = locate(args.names, args.source)
     for source in SOURCES:
         names = [n for n in args.names if where[n] == source]
@@ -396,6 +418,7 @@ def cmd_install(args):
 
 def cmd_remove(args):
     have = installed_versions()
+    args.names = [real_name(n, have) for n in args.names]
     flat = set(output("flatpak", "list", "--app", "--columns=application").split())
     unknown = [n for n in args.names if n not in have and n not in flat]
     if unknown:
@@ -470,7 +493,7 @@ def cmd_list(args):
 
 
 def cmd_info(args):
-    name = args.name
+    name = real_name(args.name, known_names()) if args.source in (None, "repo", "kpm") else args.name
     source = locate([name], args.source)[name]
     print(f"{PINK}Source:{RESET} {source}")
     if source == "repo":
@@ -555,6 +578,383 @@ def trust_key():
     run("sudo", "pacman-key", "--lsign-key", KEY_FPR)
 
 
+# ---------------------------------------------------------------- the store page of a recipe
+
+CATEGORIES = ("Games", "Create", "Media", "Internet", "Office", "Develop", "System", "Other")
+GITHUB_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
+PICTURE = re.compile(r"^https://[A-Za-z0-9._~:/?&=%+-]+$")
+
+
+def store_facts(text):
+    """The store page, from the comments at the top of a PKGBUILD: "# GitHub: name", "# App: Title", ..."""
+    facts = {"screenshot": []}
+    for line in text.splitlines():
+        if not line.startswith("#"):
+            break
+        m = re.match(r"^# (Maintainer|GitHub|App|Category|Icon|Screenshot): (.*)$", line)
+        if m:
+            key, value = m[1].lower(), m[2].strip()
+            if key == "screenshot":
+                facts[key].append(value)
+            else:
+                facts.setdefault(key, value)
+    return facts
+
+
+def store_problems(text):
+    facts, bad = store_facts(text), []
+    if not GITHUB_NAME.match(facts.get("github", "")):
+        bad.append("the first lines need '# GitHub: your-github-name' (kpm dev link does it for you)")
+    if facts.get("category", "Other") not in CATEGORIES:
+        bad.append(f"# Category: must be one of {', '.join(CATEGORIES)}")
+    if len(facts.get("app", "")) > 40:
+        bad.append("# App: the title can have 40 letters")
+    for link in [facts[k] for k in ("icon",) if facts.get(k)] + facts["screenshot"]:
+        if not PICTURE.match(link):
+            bad.append(f"not a usable picture link (it must start with https://): {link[:60]}")
+    if len(facts["screenshot"]) > 5:
+        bad.append("5 screenshots are the most")
+    return bad
+
+
+# ---------------------------------------------------------------- developer tools (kpm dev)
+
+STORE_REPO = os.environ.get("KPM_STORE_REPO", "KittyLinux/kpm-packages")
+STORE_PAGE = "https://kittylinux.github.io/kittylinux/app.html?from=recipes&name="
+
+
+def github_name():
+    """The GitHub account that gh is signed in to. gh keeps the sign-in; kpm never sees a password."""
+    if not shutil.which("gh"):
+        raise KpmError("the developer tools aren't installed yet. Run: kpm dev setup")
+    name = output("gh", "api", "user", "--jq", ".login").strip()
+    if not GITHUB_NAME.match(name):
+        raise KpmError("no GitHub account is linked yet. Run: kpm dev login")
+    return name
+
+
+def recipe_folder(name):
+    folder = Path(name)
+    if not (folder / "PKGBUILD").is_file():
+        raise KpmError(f"there is no PKGBUILD in {folder}/. Start one: kpm dev new NAME")
+    return folder
+
+
+def refresh_srcinfo(folder):
+    done = subprocess.run(["makepkg", "--printsrcinfo"], cwd=folder, capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise KpmError(f"makepkg can't read this PKGBUILD:\n{done.stderr.strip()}")
+    (folder / ".SRCINFO").write_text(done.stdout, encoding="utf-8")
+
+
+def link_owner(folder, me):
+    """Writes "# GitHub: me" into the recipe. Never takes over a recipe that names somebody else."""
+    file = folder / "PKGBUILD"
+    text = file.read_text(encoding="utf-8")
+    owner = store_facts(text).get("github", "")
+    if owner.lower() == me.lower():
+        return
+    if owner and owner != "your-github-name":
+        raise KpmError(f"this app belongs to {owner} on GitHub, and you are {me}")
+    text = re.sub(r"^# GitHub:.*\n", "", text, count=1, flags=re.M)
+    lines = text.splitlines(keepends=True)
+    at = next((i + 1 for i, line in enumerate(lines) if line.startswith("# Maintainer:")), 0)
+    lines.insert(at, f"# GitHub: {me}\n")
+    file.write_text("".join(lines), encoding="utf-8")
+    print(f"Linked {folder.resolve().name} to github.com/{me}")
+
+
+def dev_setup(_args):
+    step("Installing the developer tools")
+    run("sudo", "pacman", "-S", "--needed", *([] if sys.stdin.isatty() else ["--noconfirm"]), "base-devel", "pacman-contrib", "namcap", "github-cli", "git")
+    print("Ready. Next: kpm dev login, then kpm dev make")
+
+
+def dev_login(_args):
+    if not shutil.which("gh"):
+        raise KpmError("run this first: kpm dev setup")
+    if not output("gh", "api", "user", "--jq", ".login").strip():
+        print("Your browser opens GitHub. Sign in there; kpm never sees your password.")
+        run("gh", "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web")
+    print(f"Linked to github.com/{github_name()}. To unlink: gh auth logout")
+
+
+RULES = """By sending an app you agree that:
+  - you made it, or its licence lets you share it
+  - it has no malware, cracks, cheats or hidden downloads
+  - your GitHub name, your recipe and the name in it are public
+  - you keep it up to date, and we can take it out when it breaks these rules"""
+
+KINDS = {
+    "AppImage": ("x86_64", "options=('!strip')\n", ["fuse2"], """package() {
+    install -Dm755 "$pkgname-$pkgver.AppImage" "$pkgdir/opt/$pkgname/$pkgname.AppImage"
+    install -d "$pkgdir/usr/bin"
+    ln -s "/opt/$pkgname/$pkgname.AppImage" "$pkgdir/usr/bin/$pkgname"
+    printf '%s\\n' '[Desktop Entry]' 'Type=Application' "Name=$pkgname" "Comment=$pkgdesc" \\
+        "Exec=$pkgname" 'Categories=Utility;' |
+        install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/$pkgname.desktop"
+}"""),
+    "Ready-to-run archive (.tar.gz, .zip)": ("x86_64", "options=('!strip')\n", [], """package() {
+    install -d "$pkgdir/opt/$pkgname" "$pkgdir/usr/bin"
+    bsdtar -xf "${source[0]%%::*}" -C "$pkgdir/opt/$pkgname"
+    chmod -R go=rX,u+w "$pkgdir/opt/$pkgname"
+    chmod 755 "$pkgdir/opt/$pkgname/@PROGRAM@"
+    ln -s "/opt/$pkgname/@PROGRAM@" "$pkgdir/usr/bin/$pkgname"
+}"""),
+    "Python source": ("any", "makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')\n", ["python"], """build() {
+    cd "$srcdir"/*/
+    python -m build --wheel --no-isolation
+}
+
+package() {
+    cd "$srcdir"/*/
+    python -m installer --destdir="$pkgdir" dist/*.whl
+}"""),
+    "Source with a Makefile": ("x86_64", "", [], """build() {
+    cd "$srcdir"/*/
+    make PREFIX=/usr
+}
+
+package() {
+    cd "$srcdir"/*/
+    make PREFIX=/usr DESTDIR="$pkgdir" install
+}"""),
+}
+
+
+def question(text, pattern=r".*", hint="", default="", problem="That doesn't fit. Try again."):
+    """Asks until the answer fits the pattern."""
+    if hint:
+        print(f"{DIM}{hint}{RESET}")
+    while True:
+        try:
+            answer = input(f"{BOLD}{text}{RESET}{f' [{default}]' if default else ''}: ").strip() or default
+        except EOFError as end:
+            raise KpmError("stopped: there were no more answers") from end
+        if re.fullmatch(pattern, answer) and answer.isprintable():
+            return answer
+        print(f"{YELLOW}{problem}{RESET}")
+
+
+def choose(text, options, default=1):
+    for n, option in enumerate(options, 1):
+        print(f"  {n}) {option}")
+    return options[int(question(text, "|".join(str(n) for n in range(1, len(options) + 1)), default=str(default))) - 1]
+
+
+def dev_make(args):
+    """Asks about the app, writes its recipe, and offers to test and publish it."""
+    me = github_name()
+    print(f"{PINK}Let's put your app in the store.{RESET} Press Enter to take the answer in [ ].\n")
+    name = args.name or question("Short name", r"[a-z0-9][a-z0-9._+-]*", "What people type: kpm install NAME. Small letters, numbers and -.")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._+-]*", name):
+        raise KpmError("use small letters, numbers and - for the name")
+    if name in recipes():
+        raise KpmError(f"{name} is already in the store. To raise its version: kpm dev update {name}")
+    if in_repos([name]):
+        raise KpmError(f"there is already a package called {name}. Choose another name")
+    folder = Path(name)
+    if folder.exists():
+        raise KpmError(f"{folder}/ already exists here")
+    title = question("Title in the store", r".{1,40}", default=name)
+    about = question("What does it do?", r".{3,80}", "One short sentence.")
+    print()
+    category = choose("Category", CATEGORIES, len(CATEGORIES))
+    print()
+    kind = choose("What kind of file is it?", list(KINDS))
+    arch, extra, needs, body = KINDS[kind]
+    version = question("Version", r"[A-Za-z0-9._+~]+", default="1.0.0")
+    address = r"https://[A-Za-z0-9._~:/?#@!&*+,;=%-]+"
+    link = question("Link to the file", address, "The download link of exactly this version, like a file in your GitHub release.", problem="It must start with https:// and have no spaces.")
+    guess = re.match(r"https://github\.com/[^/]+/[^/]+", link)
+    site = question("Website", address, default=guess[0] if guess else "", problem="It must start with https://")
+    if "@PROGRAM@" in body:
+        body = body.replace("@PROGRAM@", question("The program inside the archive", r"(?!/)(?!.*\.\.)[A-Za-z0-9._+/-]+", "Like my-app/bin/my-app"))
+    licence = question("Licence", r"[A-Za-z0-9.+-]+", "Like MIT or GPL-3.0-or-later. For a closed app: LicenseRef-proprietary")
+    needs += question("Packages it needs", r"[a-z0-9@._+ -]*", "Arch package names with spaces between them. Empty is fine.").split()
+    pictures = r"(https://[A-Za-z0-9._~:/?&=%+-]+)?"
+    icon = question("Link to an icon", pictures, "png, jpg or webp. Empty is fine.")
+    shots = question("Links to screenshots", rf"({pictures}\s*)*", "Up to 5, with spaces between them. Empty is fine.").split()[:5]
+    maker = question("Your name in the store", r"[^<>]{1,60}", "It's public. A nickname is fine.", default=me)
+
+    ending = re.search(r"\.(tar\.[a-z0-9]+|[A-Za-z0-9]+)$", re.split(r"[?#]", link)[0])
+    file = "$pkgname-$pkgver" + (".AppImage" if kind == "AppImage" else ending[0] if ending else ".file")
+    lines = [f"# Maintainer: {maker}", f"# GitHub: {me}", f"# App: {title}", f"# Category: {category}"]
+    lines += [f"# Icon: {icon}"] if icon else []
+    lines += [f"# Screenshot: {s}" for s in shots]
+    lines += [f"pkgname={name}", f"pkgver={version}", "pkgrel=1", f"pkgdesc={shlex.quote(about)}", f"arch=('{arch}')", f"url={shlex.quote(site)}",
+              f"license=({shlex.quote(licence)})", f"depends=({' '.join(shlex.quote(n) for n in dict.fromkeys(needs))})",
+              f'{extra}source=("{file}::{link.replace(version, "$pkgver")}")']
+    lines += ['noextract=("${source[0]%%::*}")'] if arch == "x86_64" and extra else []
+    lines += ["sha256sums=('SKIP')", "", body, ""]
+    folder.mkdir()
+    (folder / "PKGBUILD").write_text("\n".join(lines), encoding="utf-8")
+    step("Downloading your file, to work out its checksum")
+    done = subprocess.run(["updpkgsums"], cwd=folder, check=False)
+    if done.returncode != 0:
+        raise KpmError(f"couldn't download it. Check the link in {folder}/PKGBUILD, then: kpm dev test {folder}")
+    refresh_srcinfo(folder)
+    print(f"\n{(folder / 'PKGBUILD').read_text(encoding='utf-8')}\n{PINK}This is your recipe:{RESET} {folder}/PKGBUILD")
+    here = argparse.Namespace(folder=str(folder))
+    if ask("Build it and try it on this computer first?"):
+        dev_test(here)
+        if not ask(f"Does {title} work?"):
+            print(f"Change {folder}/PKGBUILD, then: kpm dev test {folder}")
+            return
+    dev_publish(here)
+
+
+def dev_link(args):
+    folder = recipe_folder(args.folder)
+    link_owner(folder, github_name())
+    refresh_srcinfo(folder)
+
+
+def dev_new(args):
+    cmd_new(args)
+    if shutil.which("gh") and output("gh", "api", "user", "--jq", ".login").strip():
+        link_owner(Path(args.name), github_name())
+
+
+def dev_test(args):
+    folder = recipe_folder(args.folder)
+    refresh_srcinfo(folder)
+    step("Building and installing it on this computer")
+    run("makepkg", "--syncdeps", "--cleanbuild", "--clean", "--force", "--install", cwd=folder)
+    info = parse_srcinfo((folder / ".SRCINFO").read_text(encoding="utf-8"))
+    print(f"Installed. Try it, then take it off again with: kpm remove {info['names'][0]}")
+
+
+def dev_update(args):
+    """Gets the published recipe and raises its version. Asks for what isn't given."""
+    asked = not args.version
+    if not args.name:
+        mine = my_apps(github_name())
+        if not mine:
+            raise KpmError("you have no apps in the store yet. Make one: kpm dev make")
+        args.name = choose("Which app?", [n for n, _ in mine])
+    if asked:
+        recipes_folder(refresh=True)
+        if args.name not in recipes():
+            raise KpmError(f"{args.name} isn't in the store")
+        print(f"{args.name} is {recipes()[args.name][1]['version']} in the store.")
+        args.version = question("New version", r"[A-Za-z0-9._+~]+")
+    if not re.match(r"^[A-Za-z0-9._+~]+$", args.version):
+        raise KpmError("a version can only have letters, numbers and . _ + ~")
+    recipes_folder(refresh=True)
+    if args.name not in recipes():
+        raise KpmError(f"{args.name} isn't in the store")
+    origin, _ = recipes()[args.name]
+    folder = Path(origin.name)
+    if folder.exists():
+        raise KpmError(f"{folder}/ already exists here")
+    shutil.copytree(origin, folder)
+    file = folder / "PKGBUILD"
+    text = re.sub(r"^pkgver=.*$", f"pkgver={args.version}", file.read_text(encoding="utf-8"), count=1, flags=re.M)
+    file.write_text(re.sub(r"^pkgrel=.*$", "pkgrel=1", text, count=1, flags=re.M), encoding="utf-8")
+    step("Getting the new checksums")
+    if subprocess.run(["updpkgsums"], cwd=folder, check=False).returncode != 0:
+        raise KpmError(f"couldn't download version {args.version}. Is it on your website? Check the link in {folder}/PKGBUILD")
+    refresh_srcinfo(folder)
+    if asked:
+        here = argparse.Namespace(folder=str(folder))
+        if ask("Build it and try it on this computer first?"):
+            dev_test(here)
+            if not ask("Does it work?"):
+                return
+        dev_publish(here)
+        return
+    print(f"{folder}/ is ready. Next: kpm dev test {folder}, then kpm dev publish {folder}")
+
+
+def dev_publish(args):
+    folder, me = recipe_folder(args.folder), github_name()
+    link_owner(folder, me)
+    refresh_srcinfo(folder)
+    cmd_check(argparse.Namespace(folders=[str(folder)], allow_existing=True))
+    info = parse_srcinfo((folder / ".SRCINFO").read_text(encoding="utf-8"))
+    base = info["pkgbase"]
+    before = recipes_folder(refresh=True)
+    old = before / base / "PKGBUILD" if before else None
+    if old and old.is_file():
+        owner = store_facts(old.read_text(encoding="utf-8")).get("github", "")
+        if owner and owner.lower() != me.lower():
+            raise KpmError(f"{base} in the store belongs to {owner}")
+    files = [p for p in sorted(folder.iterdir()) if p.is_file() and not p.is_symlink() and p.stat().st_size < 200_000
+             and not re.search(r"\.pkg\.tar|\.log$|\.(tar\.\w+|zip|AppImage|tgz)$", p.name)]
+    verb = "Update" if old and old.is_file() else "Add"
+    print(f"\nThis sends a public request to github.com/{STORE_REPO}, as {me}:\n  {verb} {base} {info['version']}\n  Files: {', '.join(p.name for p in files)}")
+    print(f"\n{RULES}")
+    if not ask("Do you agree, and send it?", default=False):
+        raise KpmError("nothing was sent")
+
+    number = output("gh", "api", "user", "--jq", ".id").strip()
+    branch, work = f"app-{base}", CACHE / "publish" / base
+    shutil.rmtree(work, ignore_errors=True)
+    work.parent.mkdir(parents=True, exist_ok=True)
+    run("git", "clone", "--quiet", RECIPES_URL, str(work))
+    target = work / "packages" / base
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    for path in files:
+        shutil.copyfile(path, target / path.name)
+    run("git", "-C", str(work), "add", "--all", f"packages/{base}")
+    if not output("git", "-C", str(work), "status", "--porcelain").strip():
+        print("The store already has exactly this version.")
+        return
+    # GitHub's private address, so nobody's real email ends up in public
+    run("git", "-C", str(work), "-c", f"user.name={me}", "-c", f"user.email={number}+{me}@users.noreply.github.com",
+        "commit", "--quiet", "-m", f"{verb} {base} {info['version']}")
+    run("gh", "repo", "fork", STORE_REPO, "--clone=false")
+    fork = os.environ.get("KPM_FORK", f"https://github.com/{me}/{STORE_REPO.split('/')[1]}.git")
+    for attempt in range(6):          # GitHub needs a moment to make the fork
+        done = subprocess.run(["git", "-C", str(work), "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
+                               "push", "--quiet", "--force", fork, f"HEAD:refs/heads/{branch}"], check=False)
+        if done.returncode == 0:
+            break
+        time.sleep(5)
+    else:
+        raise KpmError("couldn't send it to your GitHub account. Try again later")
+    link = output("gh", "pr", "list", "--repo", STORE_REPO, "--author", "@me", "--head", branch, "--state", "open", "--json", "url", "--jq", ".[0].url").strip()
+    if not link:
+        link = output("gh", "pr", "create", "--repo", STORE_REPO, "--head", f"{me}:{branch}", "--title", f"{verb} {base} {info['version']}",
+                      "--body", f"{info['desc']}\n\n{info['url']}\n\nSent with kpm dev publish.").strip()
+    if not link:
+        raise KpmError("your recipe is on GitHub, but opening the request failed. Run this again")
+    print(f"Sent: {link}\nGitHub builds it now, then a person reads it. See how it goes: kpm dev status\nIts page, once it's in: {STORE_PAGE}{info['names'][0]}")
+
+
+def my_apps(me):
+    return [(n, i) for n, (folder, i) in sorted(recipes().items())
+            if store_facts((folder / "PKGBUILD").read_text(encoding="utf-8")).get("github", "").lower() == me.lower()]
+
+
+def downloads():
+    """name -> downloads from the kpm source, which the website counts once a day."""
+    try:
+        with urllib.request.urlopen("https://kittylinux.github.io/kittylinux/apps/downloads.json", timeout=10) as answer:
+            return {n: int(a["total"]) for n, a in json.load(answer)["apps"].items()}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def dev_status(_args):
+    me = github_name()
+    recipes_folder(refresh=True)
+    mine, counts = my_apps(me), downloads()
+    print(f"{PINK}In the store, by {me}:{RESET}" + ("" if mine else " nothing yet"))
+    for name, info in mine:
+        print(f"  {name} {info['version']}, {counts.get(name, 0)} downloads  {STORE_PAGE}{name}")
+    found = json.loads(output("gh", "pr", "list", "--repo", STORE_REPO, "--author", "@me", "--state", "all", "--limit", "10",
+                              "--json", "title,state,url,statusCheckRollup") or "[]")
+    print(f"{PINK}Your requests:{RESET}" + ("" if found else " none"))
+    for r in found:
+        results = {c.get("conclusion") or c.get("state") or "" for c in r["statusCheckRollup"] or []}
+        checks = "checks failed" if results & {"FAILURE", "ERROR"} else "checks running" if "" in results or "PENDING" in results else "checks passed" if results else "waiting"
+        state = {"OPEN": checks, "MERGED": "in the store", "CLOSED": "closed"}.get(r["state"], r["state"])
+        print(f"  {r['title']}: {state}  {r['url']}")
+
+
 # ---------------------------------------------------------------- making recipes
 
 def cmd_new(args):
@@ -567,8 +967,7 @@ def cmd_new(args):
     text = (TEMPLATE / "PKGBUILD").read_text(encoding="utf-8").replace("@NAME@", args.name)
     (folder / "PKGBUILD").write_text(text, encoding="utf-8")
     print(f"Made {folder}/PKGBUILD. Fill it in, then:\n  cd {args.name}\n  updpkgsums                       fills in the checksums\n"
-          "  makepkg --printsrcinfo > .SRCINFO\n  kpm check .                      checks it\n  makepkg -si                      builds and installs it\n"
-          "Share it: https://github.com/KittyLinux/kpm-packages#share-a-recipe")
+          "  kpm dev test .                   builds it and installs it here\n  kpm dev publish .                sends it to the store")
 
 
 def cmd_check(args):
@@ -590,7 +989,9 @@ def cmd_check(args):
         name = path.resolve().name
         if info.get("pkgbase") != name:
             problems.append(f"the folder must be called {info.get('pkgbase')}, like the package")
-        if in_repos(info["names"]) and not args.allow_existing:
+        # Community packages are in the kpm source: only names in other repositories are a problem
+        community = set(output("pacman", "-Slq", "kpm").split())
+        if not args.allow_existing and in_repos([n for n in info["names"] if n not in community]):
             problems.append("a package with this name is already in the repositories")
         if not info["license"]:
             problems.append("license=() is missing")
@@ -598,6 +999,7 @@ def cmd_check(args):
             problems.append("pkgdesc is missing")
         if not re.search(r"^# Maintainer: \S+", text, re.M):
             problems.append("the first lines need '# Maintainer: your name'")
+        problems += store_problems(text)
         sources = re.findall(r"^\s*source(?:_x86_64)? = (.*)$", srcinfo, re.M)
         sums = re.findall(r"^\s*(?:sha256|sha512|b2)sums(?:_x86_64)? = (.*)$", srcinfo, re.M)
         for source in (s.split("::", 1)[-1] for s in sources):
@@ -670,6 +1072,22 @@ def main():
     p = add("check", cmd_check, "check a recipe before you share it")
     p.add_argument("folders", nargs="+")
     p.add_argument("--allow-existing", action="store_true", help=argparse.SUPPRESS)
+    p = commands.add_parser("dev", help="tools for developers: make, test and publish an app", description="Make, test and publish an app in the KittyLinux store.")
+    dev = p.add_subparsers(dest="tool", metavar="TOOL", required=True)
+    for name, function, text, words in (
+            ("setup", dev_setup, "install the developer tools", ()),
+            ("login", dev_login, "link your GitHub account", ()),
+            ("make", dev_make, "answer questions, and get a finished recipe", ("name?",)),
+            ("new", dev_new, "start an empty recipe, to write yourself", ("name",)),
+            ("link", dev_link, "make a recipe yours", ("folder",)),
+            ("test", dev_test, "build a recipe and install it here", ("folder",)),
+            ("publish", dev_publish, "send a recipe to the store", ("folder",)),
+            ("status", dev_status, "your apps and requests", ()),
+            ("update", dev_update, "bring a new version of your app to the store", ("name?", "version?"))):
+        t = dev.add_parser(name, help=text, description=text)
+        t.set_defaults(function=function)
+        for word in words:
+            t.add_argument(word.rstrip("?"), nargs="?" if word.endswith("?") else None)
     args = parser.parse_args()
 
     if os.geteuid() == 0 and args.command not in ("search", "info", "list", "check", "source"):

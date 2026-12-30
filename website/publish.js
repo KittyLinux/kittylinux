@@ -50,8 +50,9 @@ package() {
     const file = kind.file || `$pkgname-$pkgver${end}`;
     const needs = [...new Set([...kind.needs, ...(v.needs || "").split(/\s+/).filter(Boolean)])];
     const version = v.version || "1.0.0";
-    out.textContent = `# Maintainer: ${(v.maker || "your name").replace(/[<>\n]/g, "")}
-pkgname=${v.name || "my-app"}
+    const line = (key, text) => (text ? `# ${key}: ${text.replace(/[<>\n\r]/g, "")}\n` : "");
+    const shots = (v.shots || "").split(/\s+/).filter(Boolean).slice(0, 5);
+    out.textContent = `${line("Maintainer", v.maker || "your name")}${line("GitHub", v.github || "your-github-name")}${line("App", v.title || v.name || "my-app")}${line("Category", v.category)}${line("Icon", v.icon)}${shots.map(x => line("Screenshot", x)).join("")}pkgname=${v.name || "my-app"}
 pkgver=${version}
 pkgrel=1
 pkgdesc=${quote(v.about || "")}
@@ -64,6 +65,7 @@ ${v.kind === "appimage" || v.kind === "archive" ? 'noextract=("${source[0]%%::*}
 
 ${kind.body}
 `;
+    if ([v.icon, ...shots].filter(Boolean).some(x => !/^https:\/\/[A-Za-z0-9._~:/?&=%+-]+$/.test(x))) return "Picture links must start with https:// and have no special letters.";
     if (v.file && !link) return "The link has letters that a recipe can't use. Try a simpler one.";
     return "";
   };

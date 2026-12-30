@@ -22,6 +22,14 @@ Notable changes to KittyLinux. Newest first.
 
 ## [Unreleased]
 
+### Added
+
+- **`kpm dev`**, tools for developers: `make` asks about an app and writes its recipe, `update` brings a new version,
+  `status` shows requests and downloads. Apps are linked to a GitHub account, and only that account can change them.
+- **A page for every app and developer** in the store, with icon, screenshots and downloads.
+- kpm understands names like `kittyusb` for `kitty-usb`.
+- `ci/upload-archive.sh` uploads a release to the Internet Archive.
+
 ## [b002]
 
 The second beta: an ISO for every kind of computer, and the Kitty Package Manager.

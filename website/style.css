@@ -220,3 +220,12 @@ dialog { border: 0; border-top: 6px solid var(--pink); border-radius: 4px; paddi
 .recipe { position: sticky; top: 82px; } .recipe pre { font-size: 12.5px; max-height: 62vh; overflow: auto; }
 @media (max-width: 860px) { .flow, .jump.two { grid-template-columns: 1fr; } .flow li { border-right: 0; border-bottom: 1px solid var(--line); } #results li { grid-template-columns: 1fr auto; } #results .src { grid-column: 1 / -1; justify-self: start; } .recipe { position: static; } }
 #results li > div { min-width: 0; } #results li a, #results small { overflow-wrap: anywhere; }
+
+/* One app, one developer */
+a.app { text-decoration: none; } .app-head { display: grid; grid-template-columns: 128px 1fr; gap: 30px; align-items: start; margin: 14px 0 34px; } .app-head img, .app-head i { width: 128px; height: 128px; object-fit: contain; } .app-head i { display: grid; place-items: center; background: var(--accent); color: var(--bg); border-radius: 22px; font: 800 3.6rem Cantarell; } .app-head h1 { margin: 0 0 .2em; overflow-wrap: anywhere; } .app-head .lead { margin: 0; } #developer .app-head img { border-radius: 50%; }
+.shots { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; margin: 0 0 30px; scroll-snap-type: x proximity; } .shots a { flex: none; scroll-snap-align: start; } .shots img { height: 320px; width: auto; max-width: none; border-radius: 4px; display: block; background: var(--panel); min-width: 120px; }
+#app dl { display: grid; grid-template-columns: minmax(90px, 150px) 1fr; margin: 0 0 40px; border-top: 1px solid var(--line); } #app dt, #app dd { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } #app dt { color: var(--muted); }
+.publish label select { display: block; width: 100%; font: inherit; font-weight: 400; padding: 10px 12px; margin-top: 4px; border: 2px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); }
+@media (max-width: 860px) { .app-head { grid-template-columns: 72px 1fr; gap: 16px; } .app-head img, .app-head i { width: 72px; height: 72px; font-size: 2rem; border-radius: 12px; } .shots img { height: 220px; } }
+.bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 26px; vertical-align: middle; } .bars i { width: 6px; background: var(--accent); }
+#app > section, #developer > section { margin: 0 0 44px; }

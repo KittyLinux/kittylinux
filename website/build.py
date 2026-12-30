@@ -263,7 +263,7 @@ def description(package):
 
 
 def page(name, title, body, description="A free operating system for games and everyday use, built on Arch Linux.", wide=False, script=""):
-    section = "docs.html" if name.startswith("docs") else "apps.html" if name in ("kpm.html", "publish.html") else name
+    section = "docs.html" if name.startswith("docs") else "apps.html" if name in ("kpm.html", "publish.html", "app.html", "developer.html") else name
     nav = "".join(
         f'<a href="{href}"{" aria-current=page" if href == section else ""}>{label}</a>' for href, label in NAV)
     full_title = "KittyLinux" if name == "index.html" else f"{title} · KittyLinux"
@@ -602,6 +602,25 @@ kitty-usb --format --device /dev/sdX --fs exfat</code></pre>
     return page("kittyusb.html", "KittyUSB", body, "KittyUSB makes a KittyLinux USB stick on any Linux: it downloads, checks, writes and verifies. It formats sticks too.", wide=True)
 
 
+INSTALL_DIALOG = """<dialog id="install"><h2></h2>
+  <p>On KittyLinux, or with <a href="kpm.html#get">kpm</a> installed:</p>
+  <p><a class="btn primary open" href="kpm.html">Open in kpm</a></p>
+  <p>Nothing happens? Run this in a terminal:</p>
+  <pre class="plain"><code></code></pre>
+  <p class="notice aur">Anyone can publish in the AUR, and nobody checks it. kpm shows you the recipe first: read it.</p>
+  <form method="dialog"><button type="button" class="btn copy-command">Copy</button> <button class="btn">Close</button></form>
+</dialog>
+"""
+
+
+def app_pages():
+    """The shells for one app and one developer; apps.js fills them in."""
+    wait = '<p class="lead">Loading...</p><noscript><p>This page needs JavaScript. In a terminal: <code>kpm info NAME</code></p></noscript>'
+    back = '<p><a href="apps.html">All apps</a></p>'
+    return (page("app.html", "App", f'{back}<div id="app">{wait}</div>{INSTALL_DIALOG}', "An app for KittyLinux.", script="apps.js"),
+            page("developer.html", "Developer", f'{back}<div id="developer">{wait}</div>{INSTALL_DIALOG}', "A developer in the KittyLinux app store.", script="apps.js"))
+
+
 def apps_page(counts):
     def n(name):
         return f"{counts[name]:,}"
@@ -622,19 +641,12 @@ def apps_page(counts):
   <div id="front"></div>
   <div class="jump two"><a href="publish.html"><b>Publish your app</b><span>Developers: put your own app in the store</span></a><a href="kpm.html"><b>What is kpm?</b><span>The tool behind the Install buttons, for KittyLinux and other Arch distros</span></a></div>
 </div></section>
-<dialog id="install"><h2></h2>
-  <p>On KittyLinux, or with <a href="kpm.html#get">kpm</a> installed:</p>
-  <p><a class="btn primary open" href="kpm.html">Open in kpm</a></p>
-  <p>Nothing happens? Run this in a terminal:</p>
-  <pre class="plain"><code></code></pre>
-  <p class="notice aur">Anyone can publish in the AUR, and nobody checks it. kpm shows you the recipe first: read it.</p>
-  <form method="dialog"><button type="button" class="btn copy-command">Copy</button> <button class="btn">Close</button></form>
-</dialog>
-"""
+{INSTALL_DIALOG}"""
     return page("apps.html", "Apps", body, "Search every package for KittyLinux: our own, community recipes, Arch Linux, the AUR and Flathub.", wide=True, script="apps.js")
 
 
 def publish_page():
+    cats = "".join(f"<option{' selected' if c == 'Other' else ''}>{c}" for c in ("Games", "Create", "Media", "Internet", "Office", "Develop", "System", "Other"))
     kinds = [("appimage", "AppImage"), ("archive", "Ready-to-run archive (.tar.gz, .zip)"), ("python", "Python source"), ("make", "Source with a Makefile")]
     opts = "".join(f'<label><input type="radio" name="kind" value="{v}"{" checked" if i == 0 else ""}><span>{t}</span></label>' for i, (v, t) in enumerate(kinds))
     body = f"""
@@ -657,6 +669,11 @@ def publish_page():
   <label data-kind="archive">The program inside the archive <input name="program" pattern="[A-Za-z0-9._+/-]+" placeholder="my-app/bin/my-app"></label>
   <label>Licence <input name="license" required list="licenses" placeholder="GPL-3.0-or-later"><datalist id="licenses"><option>GPL-3.0-or-later<option>MIT<option>Apache-2.0<option>BSD-3-Clause<option>MPL-2.0<option>LicenseRef-proprietary</datalist></label>
   <label>Packages it needs <input name="needs" pattern="[a-z0-9@._+ -]*" placeholder="gtk4 python"><small>Arch package names, with spaces. Empty is fine.</small></label>
+  <label>Title in the store <input name="title" maxlength="40" placeholder="My App"></label>
+  <label>Category <select name="category">{cats}</select></label>
+  <label>Link to an icon <input name="icon" type="url" pattern="https://.*" placeholder="https://.../icon.png"><small>png, jpg or webp, up to 2 MB. We keep a copy.</small></label>
+  <label>Links to screenshots <input name="shots" placeholder="https://.../one.png https://.../two.png"><small>Up to 5, with spaces between them</small></label>
+  <label>Your GitHub name <input name="github" required pattern="[A-Za-z0-9](?:[A-Za-z0-9-]{{0,37}}[A-Za-z0-9])?" placeholder="you" autocomplete="off"><small>This links the app to your account: from then on, only you can change it.</small></label>
   <label>Your name <input name="maker" required maxlength="60" pattern="[^<>]+" placeholder="Shown in the store. It's public."></label>
   <label class="check"><input type="checkbox" required> I made this app, or its licence lets me share it. I'll keep it up to date.</label>
   <div class="cta"><button class="btn primary">Continue on GitHub</button><button class="btn" type="button" id="save">Save the recipe</button></div>
@@ -665,9 +682,15 @@ def publish_page():
 <aside class="recipe"><h2>Your recipe</h2><pre class="plain"><code id="out"></code></pre>
 <p class="hint">On GitHub: press <b>Fork this repository</b> if it asks, then <b>Propose changes</b> and <b>Create pull request</b>.</p></aside>
 </div>
+<section class="cols"><div><h2>Or from your terminal</h2><p>kpm has tools for developers. They do the same, and test your app on your own computer first. Get <a href="kpm.html#get">kpm</a>, then:</p></div>
+<pre><code>kpm dev setup      # once
+kpm dev login      # link your GitHub account
+kpm dev make       # it asks, and writes the recipe
+kpm dev update     # a new version of your app
+kpm dev status     # requests and downloads</code></pre></section>
 <section><h2>Later</h2><ul>
 <li><b>Your requests:</b> <a href="https://github.com/KittyLinux/kpm-packages/pulls/@me">see them on GitHub</a>. Reviewers answer there.</li>
-<li><b>A new version:</b> fill in the form again with the same name. GitHub then asks you to edit the recipe that is there: paste the new one.</li>
+<li><b>A new version:</b> <code>kpm dev update</code> asks for the version, tests it and sends it. Without kpm, <a href="https://github.com/KittyLinux/kpm-packages/tree/main/packages">edit your recipe on GitHub</a>.</li>
 <li><b>Take it out:</b> <a href="https://github.com/KittyLinux/kpm-packages/issues/new">ask us</a>, from the account that published it.</li>
 <li><b>The rules:</b> legal to share, no malware, no cracks or cheats, https links, real checksums. <a href="https://github.com/KittyLinux/kpm-packages#rules">All of them</a>.</li></ul></section>
 """
@@ -711,9 +734,9 @@ kpm update</code></pre></div>
   <div><h2>Share a recipe</h2><p class="lead">Is an app missing? Write a recipe for it, and everyone on KittyLinux can install it.</p>
   <div class="cta"><a class="btn primary" href="publish.html">Publish your app</a><a class="btn" href="https://github.com/KittyLinux/kpm-packages">Community recipes</a><a class="btn" href="docs-kpm.html">The kpm manual</a></div></div>
   <ol class="steps">
-    <li><code>kpm new my-app</code> starts a recipe. Fill in where the app comes from and how to build it.</li>
-    <li><code>kpm check my-app</code> tells you what is missing.</li>
-    <li>Open a pull request. GitHub builds it in a clean system, and a maintainer reads it.</li>
+    <li><code>kpm dev login</code> links your GitHub account, and <code>kpm dev make</code> asks about your app and writes the recipe.</li>
+    <li>It builds your app and installs it on your computer, so you can try it.</li>
+    <li>You agree to the rules, and it sends your app. GitHub builds it in a clean system, and a maintainer reads it.</li>
     <li>It's in: <code>kpm install my-app</code> works for everyone.</li>
   </ol>
 </div></section>
@@ -889,6 +912,8 @@ def main():
         "kpm.html": kpm_page(),
         "apps.html": apps_page(counts),
         "publish.html": publish_page(),
+        "app.html": app_pages()[0],
+        "developer.html": app_pages()[1],
         "news.html": news_page(news),
         "credits.html": credits_page(),
         **docs_pages(),

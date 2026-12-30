@@ -2,14 +2,15 @@
 # Maintainer: KittyLinux contributors <https://github.com/KittyLinux>
 # Built by ci/build-packages.sh (spec section 5). Version rules: CHANGELOG.md.
 pkgname=kpm
-pkgver=0.1.0
-pkgrel=3
+pkgver=0.2.0
+pkgrel=1
 pkgdesc="Kitty Package Manager: search and install from the repositories, community recipes, the AUR and Flathub"
 arch=('any')
 url='https://kittylinux.github.io/kittylinux/kpm.html'
 license=('GPL-3.0-or-later')
 depends=('python' 'pacman' 'git' 'sudo')
 optdepends=('base-devel: build community and AUR recipes'
+            'github-cli: publish your own apps (kpm dev setup installs it)'
             'flatpak: apps from Flathub'
             'kittylinux-tools: kpm update takes a snapshot first')
 

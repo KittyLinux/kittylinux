@@ -2,7 +2,9 @@
 _kpm() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     if (( COMP_CWORD == 1 )); then
-        mapfile -t COMPREPLY < <(compgen -W "search install remove update info list source new check" -- "$cur")
+        mapfile -t COMPREPLY < <(compgen -W "search install remove update info list source new check dev" -- "$cur")
+    elif (( COMP_CWORD == 2 )) && [[ ${COMP_WORDS[1]} == dev ]]; then
+        mapfile -t COMPREPLY < <(compgen -W "setup login make new link test publish status update" -- "$cur")
     elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --from ]]; then
         mapfile -t COMPREPLY < <(compgen -W "repo kpm aur flathub" -- "$cur")
     elif [[ ${COMP_WORDS[1]} == install || ${COMP_WORDS[1]} == info ]]; then

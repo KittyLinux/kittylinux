@@ -14,3 +14,5 @@ complete -c kpm -n "__fish_seen_subcommand_from remove" -a "(pacman -Qqe 2>/dev/
 complete -c kpm -n "__fish_seen_subcommand_from new check" -F
 complete -c kpm -n __fish_use_subcommand -a source -d "Ready-built packages for pacman"
 complete -c kpm -n "__fish_seen_subcommand_from source" -a "add remove status"
+complete -c kpm -n __fish_use_subcommand -a dev -d "Tools for developers"
+complete -c kpm -n "__fish_seen_subcommand_from dev" -a "setup login make new link test publish status update"

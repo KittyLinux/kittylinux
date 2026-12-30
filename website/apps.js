@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 KittyLinux contributors
-// The app store: searches the package lists in the browser. What you type never leaves this page.
+// The app store (apps.html), one app (app.html) and one developer (developer.html). Everything is looked up in
+// the browser, in lists from this website. What you type never leaves this page.
 "use strict";
 {
   const $ = s => document.querySelector(s), box = $("#q"), results = $("#results"), front = $("#front"), status = $("#status");
@@ -25,35 +26,37 @@
   };
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
 
+  const title = (source, r) => (source === "flathub" ? r[3] : source === "recipes" ? r[5] || r[0] : r[0]);
+  const link = (source, name) => `app.html?${new URLSearchParams({ from: source, name })}`;
+  const face = (icon, name) => (icon ? el("img", { src: icon, alt: "", width: 56, height: 56, loading: "lazy" }) : el("i", { textContent: name[0].toUpperCase() }));
+  const card = (href, icon, name, about) => el("a", { className: "app", href }, face(icon, name), el("b", { textContent: name }), el("span", { textContent: about }));
+  const cards = (heading, items) => el("section", {}, el("h2", { textContent: heading }), el("div", { className: "apps" }, ...items));
+  const args = new URLSearchParams(location.search);
+  // One bar for each day
+  const chart = days => { const d = Object.entries(days || {}), top = Math.max(1, ...d.map(x => x[1]));
+    return el("span", { className: "bars", role: "img", ariaLabel: `${d.reduce((a, x) => a + x[1], 0)} in the last 30 days` }, ...d.map(([day, n]) => { const b = el("i", { title: `${day}: ${n}` }); b.style.height = `${Math.max(6, (n / top) * 100)}%`; return b; })); };
+
+  if (box) {
   // The front of the store
-  load("featured").then(groups => {
-    for (const [category, apps] of groups) {
-      const grid = el("div", { className: "apps" });
-      for (const [pkg, name, about, icon] of apps) {
-        const b = el("button", { type: "button", className: "app" },
-          icon ? el("img", { src: icon, alt: "", width: 56, height: 56, loading: "lazy" }) : el("i", { textContent: name[0] }),
-          el("b", { textContent: name }), el("span", { textContent: about }));
-        b.onclick = () => install(pkg, name, pkg.split(".").length > 2 ? "flathub" : "");
-        grid.append(b);
-      }
-      front.append(el("section", {}, el("h2", { textContent: category }), grid));
-    }
+  Promise.all([load("featured"), load("recipes")]).then(([groups, recipes]) => {
+    if (recipes.length) front.append(cards("From the community", recipes.slice(0, 8).map(r => card(link("recipes", r[0]), r[8], title("recipes", r), r[2]))));
+    for (const [category, apps] of groups) front.append(cards(category, apps.map(([pkg, name, about, icon]) => card(link(pkg.split(".").length > 2 ? "flathub" : "arch", pkg), icon, name, about))));
   });
 
   const score = (row, words, whole, flat) => {
-    const name = (flat ? row[3] : row[0]).toLowerCase(), text = `${row[0].toLowerCase()} ${name} ${(row[2] || "").toLowerCase()}`;
+    const name = (flat ? row[3] : row[0]).toLowerCase(), text = `${row[0]} ${name} ${row[2] || ""} ${row[5] || ""} ${row[6] || ""}`.toLowerCase();
     if (!words.every(w => text.includes(w))) return 0;
     const joined = flat ? whole : whole.replaceAll(" ", "-");
     return name === joined ? 1000 : name.startsWith(joined) ? 500 - name.length : words.every(w => name.includes(w)) ? 200 - name.length : 50;
   };
   const row = (source, r) => {
-    const [name, version, about] = r, title = source === "flathub" ? r[3] : name;
-    const facts = [version, source === "flathub" ? name : "", source === "aur" ? `${r[3]} votes` : "", source === "aur" && r[4] ? "out of date" : "", source === "recipes" && r[3] ? `by ${r[3]}` : ""].filter(Boolean).join(" · ");
+    const [name, version, about] = r, shown = title(source, r);
+    const facts = [version, shown !== name ? name : "", source === "aur" ? `${r[3]} votes` : "", source === "aur" && r[4] ? "out of date" : "", source === "recipes" && r[3] ? `by ${r[3]}` : ""].filter(Boolean).join(" · ");
     const b = el("button", { type: "button", className: "btn", textContent: "Install" });
-    b.onclick = () => install(name, title, from[source]);
-    b.setAttribute("aria-label", `Install ${title} from ${label[source]}`);
+    b.onclick = () => install(name, shown, from[source]);
+    b.setAttribute("aria-label", `Install ${shown} from ${label[source]}`);
     return el("li", {}, el("span", { className: `src ${source}`, textContent: label[source] }),
-      el("div", {}, el("a", { href: page[source](encodeURIComponent(name), r), textContent: title }), el("small", { textContent: facts }), el("p", { textContent: about })), b);
+      el("div", {}, el("a", { href: link(source, name), textContent: shown }), el("small", { textContent: facts }), el("p", { textContent: about })), b);
   };
 
   let turn = 0, shown = 40;
@@ -86,4 +89,48 @@
   const chosen = document.querySelector(`input[name=source][value="${CSS.escape(start.get("from") || "all")}"]`); if (chosen) chosen.checked = true;
   $("#store").hidden = false;
   if (location.search) search();
+  }
+
+  // One app
+  const app = $("#app");
+  if (app) (async () => {
+    const source = Object.hasOwn(label, args.get("from")) ? args.get("from") : "arch", name = args.get("name") || "";
+    const [list, details, groups, counts] = await Promise.all([load(source), load("details"), load("featured"), load("downloads")]);
+    const r = list.find(x => x[0] === name);
+    if (!r) { app.replaceChildren(el("h1", { textContent: "This app isn't in the store" }), el("p", {}, el("a", { href: "apps.html", textContent: "Back to all apps" }))); return; }
+    const mine = source === "recipes", shown = title(source, r), more = (mine && details.apps?.[name]) || {};
+    const known = groups.flatMap(g => g[1]).find(x => x[0] === name), who = mine ? r[6] : "";
+    document.title = `${known?.[1] || shown} · KittyLinux`;
+    const go = el("button", { type: "button", className: "btn primary", textContent: "Install" }); go.onclick = () => install(name, known?.[1] || shown, from[source]);
+    const site = mine && /^https:\/\//.test(r[4]) ? el("a", { className: "btn", href: r[4], textContent: "Website", rel: "nofollow ugc" }) : "";
+    const facts = el("dl"), fact = (k, v) => { if (v) facts.append(el("dt", { textContent: k }), el("dd", {}, v)); };
+    fact("From", { ours: "KittyLinux's own packages", recipes: "The community. A person read its recipe", arch: `Arch Linux (${r[3]})`, aur: "The AUR. Nobody checked its recipe: read it before you install", flathub: "Flathub, in a sandbox" }[source]);
+    if (who) fact("Developer", el("a", { href: `developer.html?name=${encodeURIComponent(who)}`, textContent: r[3] || who }));
+    fact("Version", r[1]); fact("Name", name);
+    if (mine && counts.apps?.[name]) fact("Downloads", el("span", {}, `${counts.apps[name].total.toLocaleString("en")} with pacman or kpm `, chart(counts.apps[name].days)));
+    if (mine) { fact("Category", r[7]); fact("Licence", (more.license || []).join(", ")); fact("Needs", (more.depends || []).join(", ")); }
+    if (source === "aur") { fact("Votes", String(r[3])); if (r[4]) fact("Note", "Marked as out of date"); }
+    fact(mine || source === "aur" || source === "ours" ? "Recipe" : "More", el("a", { href: page[source](encodeURIComponent(more.base || name), r), textContent: { ours: "On GitHub", recipes: "On GitHub", arch: "On archlinux.org", aur: "On the AUR", flathub: "On Flathub" }[source] }));
+    if (mine) fact("Problem?", el("a", { href: `https://github.com/KittyLinux/kpm-packages/issues/new?${new URLSearchParams({ title: `${name}: ` })}`, textContent: "Report this app" }));
+    const shots = el("div", { className: "shots" }, ...(more.shots || []).map((src, i) => el("a", { href: src }, el("img", { src, alt: `${shown}, screenshot ${i + 1}`, loading: "lazy" }))));
+    app.replaceChildren(el("div", { className: "app-head" }, face(known?.[3] || (mine ? r[8] : ""), known?.[1] || shown),
+      el("div", {}, el("h1", { textContent: known?.[1] || shown }), el("p", { className: "lead", textContent: r[2] }), el("div", { className: "cta" }, go, site))), ...(more.shots?.length ? [shots] : []), facts);
+    const others = who ? list.filter(x => x[6] === who && x[0] !== name) : [];
+    if (others.length) app.append(cards(`More from ${r[3] || who}`, others.map(x => card(link("recipes", x[0]), x[8], title("recipes", x), x[2]))));
+  })();
+
+  // One developer
+  const dev = $("#developer");
+  if (dev) (async () => {
+    const [list, details, counts] = await Promise.all([load("recipes"), load("details"), load("downloads")]), name = (args.get("name") || "").toLowerCase();
+    const apps = list.filter(x => x[6] && x[6].toLowerCase() === name);
+    if (!apps.length) { dev.replaceChildren(el("h1", { textContent: "No apps from this developer" }), el("p", {}, el("a", { href: "publish.html", textContent: "Publish your app" }))); return; }
+    const who = apps[0][6]; document.title = `${who} · KittyLinux`;
+    dev.replaceChildren(el("div", { className: "app-head" }, face(details.people?.[who], who), el("div", {}, el("h1", { textContent: apps[0][3] || who }),
+      el("p", {}, el("a", { href: `https://github.com/${who}`, textContent: `github.com/${who}`, rel: "nofollow ugc" }))))), dev.append(cards(apps.length === 1 ? "1 app" : `${apps.length} apps`, apps.map(x => card(link("recipes", x[0]), x[8], title("recipes", x), x[2]))));
+    const table = el("tbody", {}, ...apps.map(x => { const c = counts.apps?.[x[0]] || { total: 0, days: {} };
+      return el("tr", {}, el("td", {}, el("a", { href: link("recipes", x[0]), textContent: title("recipes", x) })), el("td", { textContent: x[1] }), el("td", { textContent: c.total.toLocaleString("en") }), el("td", {}, chart(c.days))); }));
+    dev.append(el("section", {}, el("h2", { textContent: "Downloads" }), el("div", { className: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, ...["App", "Version", "All", "Last 30 days"].map(t => el("th", { textContent: t })))), table)),
+      el("p", { className: "hint", textContent: "Counted once a day from the kpm source. Apps that people build from the recipe aren't counted, and nobody is tracked." })));
+  })();
 }

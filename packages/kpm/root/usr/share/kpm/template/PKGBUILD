@@ -1,4 +1,9 @@
-# Maintainer: your name <https://github.com/you>
+# Maintainer: your name
+# GitHub: your-github-name
+# App: @NAME@
+# Category: Other
+# The lines above make the store page. Category: Games, Create, Media, Internet, Office, Develop, System or Other.
+# You can also add "# Icon: https://..." and up to 5 lines "# Screenshot: https://..." (png, jpg or webp).
 # How to write a PKGBUILD: https://wiki.archlinux.org/title/PKGBUILD
 pkgname=@NAME@
 pkgver=1.0.0

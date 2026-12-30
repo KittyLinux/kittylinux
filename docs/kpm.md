@@ -16,7 +16,7 @@ kpm install kdenlive
 | `kpm update` | Updates everything. The same as `kitty-update`, with a snapshot first |
 | `kpm info NAME` | Shows where it comes from and what it needs |
 | `kpm list` | Shows what kpm built on this computer |
-| `kpm new NAME`, `kpm check FOLDER` | Make a recipe of your own, and check it |
+| `kpm dev ...` | [Tools for developers](#publish-your-own-app) |
 
 Run kpm without `sudo`. It asks for your password when it needs it.
 
@@ -95,7 +95,28 @@ Not sure? Take the package from *repo* or *flathub*, or [ask us](https://github.
 
 With `--yes`, kpm asks nothing for *repo*, *kpm* and *flathub*. A new or changed AUR recipe always needs your eyes.
 
-## Share a recipe
+## Publish your own app
 
-See the [rules and steps](https://github.com/KittyLinux/kpm-packages#share-a-recipe). In short: `kpm new`, `kpm check`, and a
-pull request.
+```
+kpm dev setup      # once: installs the tools
+kpm dev login      # links your GitHub account, in your browser
+kpm dev make       # asks about your app, writes the recipe, tests it and sends it
+```
+
+| Command | What it does |
+|---|---|
+| `kpm dev make` | Asks questions and writes a finished recipe. Then it builds your app here, so you can try it, and sends it when you agree to the rules |
+| `kpm dev update` | Asks which app and which version, gets the new checksum, tests it and sends it |
+| `kpm dev status` | Your apps, their downloads, and how your requests are doing |
+| `kpm dev new NAME` | An empty recipe, to write yourself |
+| `kpm dev test FOLDER` | Builds a recipe and installs it here |
+| `kpm dev publish FOLDER` | Checks a recipe and sends it to the store |
+
+**Your account** is your GitHub account. kpm and the store never see your password. Each recipe names its owner in a line at
+the top (`# GitHub: name`), and only that account can change the app later. Your email address isn't published.
+
+**The store page** comes from the lines at the top of the recipe: `# App:` (title), `# Category:`, `# Icon:` and up to five
+`# Screenshot:` links. Everything that `kpm dev publish` sends is public.
+
+You can also use the [form on the website](https://kittylinux.github.io/kittylinux/publish.html). The rules are in
+[kpm-packages](https://github.com/KittyLinux/kpm-packages#rules).
