@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Makes a draft release and copies the ISOs into it from the Internet Archive (ci/mirror-release.sh).
+# A person looks at the draft and publishes it. Run it by hand: Actions > Mirror a release > Run.
+name: Mirror a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, like b002"
+        required: true
+      commit:
+        description: "The commit the ISOs were built from (the tag iso-VERSION points there)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-release
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  VERSION: ${{ inputs.version }}
+  COMMIT: ${{ inputs.commit }}
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the draft
+        run: |
+          [[ $VERSION =~ ^[abr][0-9]{3}$ && $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "::error::version like b002, and a full commit"; exit 1; }
+          case $VERSION in a*) kind=Alpha ;; b*) kind=Beta ;; r*) kind=Release ;; esac
+          if gh release view "iso-$VERSION" --json isDraft --jq .isDraft | grep -qx false; then
+            echo "::error::iso-$VERSION is already published"; exit 1
+          fi
+          gh release view "iso-$VERSION" >/dev/null 2>&1 || gh release create "iso-$VERSION" --draft --target "$COMMIT" \
+            --title "KittyLinux $VERSION ($kind $((10#${VERSION:1})))" --notes-file ".github/release-notes/$VERSION.md"
+  copy:
+    needs: draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        edition: [plasma, xfce, text, nvidia, amd, deck, cinema, server]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the ISO
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: TMPDIR=$RUNNER_TEMP ./ci/mirror-release.sh "$VERSION" "$EDITION"

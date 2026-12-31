@@ -104,8 +104,8 @@ copy as a backup, in parts when an ISO is 2 GiB or more.
 1. Build the ISOs, test them, and [sign them](signing.md#sign-an-iso).
 2. Run `./ci/release-info.py`. It writes `website/downloads.json`, splits big ISOs into
    `out/github/`, and prints which files go where.
-3. Upload the ISOs with `./ci/upload-archive.sh` (sign in once with `ia configure`), and the copies to the GitHub
-   release. The release text says to download from the website.
+3. Upload the ISOs with `./ci/upload-archive.sh` (sign in once with `ia configure`), then run the
+   *Mirror a release* workflow on GitHub: it copies them into a draft release, with the text in `.github/release-notes/`.
 4. When every link works, commit and push `website/downloads.json`. The website and KittyUSB then offer them.
 
 ## Test in a virtual machine

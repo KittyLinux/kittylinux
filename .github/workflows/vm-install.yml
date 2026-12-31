@@ -63,7 +63,10 @@ jobs:
           fi
           echo "Testing $TAG"
           mkdir -p "$RUNNER_TEMP/iso"
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/iso" -p '*.iso' -p '*.iso.sha256'
+          # From b002 on a release has an ISO for each kind of computer. The text one installs any desktop.
+          ISO="kittylinux-${TAG#iso-}-text-x86_64.iso"
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qxF "$ISO" || ISO='*.iso'
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/iso" -p "$ISO" -p "$ISO.sha256"
           cd "$RUNNER_TEMP/iso" && sha256sum -c ./*.iso.sha256
 
       - name: Install and boot (${{ matrix.profile }}, ${{ matrix.firmware }})
