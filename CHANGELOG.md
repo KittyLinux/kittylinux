@@ -34,8 +34,8 @@ Notable changes to KittyLinux. Newest first.
 
 ### Changed
 
-- KittyLinux's system packages only work on KittyLinux: kpm refuses them elsewhere, and so do `khwd` and the setup of
-  Gaming and Cinema Mode.
+- KittyLinux's system packages only work on KittyLinux: with kpm installed, pacman refuses them elsewhere, and so
+  do `khwd` and the setup of Gaming and Cinema Mode.
 
 ### Fixed
 
