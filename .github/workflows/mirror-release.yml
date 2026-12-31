@@ -33,9 +33,8 @@ jobs:
         run: |
           [[ $VERSION =~ ^[abr][0-9]{3}$ && $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "::error::version like b002, and a full commit"; exit 1; }
           case $VERSION in a*) kind=Alpha ;; b*) kind=Beta ;; r*) kind=Release ;; esac
-          if gh release view "iso-$VERSION" --json isDraft --jq .isDraft | grep -qx false; then
-            echo "::error::iso-$VERSION is already published"; exit 1
-          fi
+          # Copies can also be added after the release was published. If this step gets "403", make the draft yourself first:
+          # gh release create iso-VERSION --draft --target COMMIT --title ... --notes-file .github/release-notes/VERSION.md
           gh release view "iso-$VERSION" >/dev/null 2>&1 || gh release create "iso-$VERSION" --draft --target "$COMMIT" \
             --title "KittyLinux $VERSION ($kind $((10#${VERSION:1})))" --notes-file ".github/release-notes/$VERSION.md"
   copy:

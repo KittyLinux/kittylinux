@@ -487,7 +487,8 @@ def download_page(rel, new):
         sums = "".join(f'{e["sha256"]}  {e["iso"]}\n' for e in editions.values())
         top = f"""<p class="lead">KittyLinux {data["version"]}, {data["date"]}. For 64-bit Intel and AMD computers. Not sure? <a href="choose.html">Find your version</a>.</p>
 {edition_rows(new)}
-<p><b>Download from this page or from our <a href="https://archive.org/search?query=kittylinux">Internet Archive</a> pages only.</b> When a download is slow, use the torrent: it comes from everyone who has the file. {backup}</p>
+<p><b>Download from this page or from our <a href="https://archive.org/search?query=kittylinux">Internet Archive</a> pages only.</b> {backup}</p>
+<div class="notice"><b>Tip: is the download slow? Use the torrent.</b> Archive.org can be slow at times. The torrent gets faster when more people have the file, because it comes from all of them. Open it with a program like <a href="https://www.qbittorrent.org">qBittorrent</a>, and leave it open afterwards to help others.</div>
 <details><summary>SHA-256 checksums</summary><pre class="hash">{sums}</pre></details>"""
     elif rel:
         iso = rel["iso"]
