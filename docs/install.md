@@ -26,12 +26,12 @@ in parts there.
 Check that the download isn't damaged. Put both files in the same folder and run:
 
 ```
-sha256sum -c kittylinux-b001-x86_64.iso.sha256
+sha256sum -c kittylinux-b002-plasma-x86_64.iso.sha256
 ```
 
 (Use the name of the ISO you downloaded.) It must print `OK`. If it doesn't, download the ISO again.
 
-On Windows, in PowerShell, run `Get-FileHash kittylinux-b001-x86_64.iso` and compare the result
+On Windows, in PowerShell, run `Get-FileHash kittylinux-b002-plasma-x86_64.iso` and compare the result
 with the text in the `.sha256` file.
 
 ## 2. Make a USB stick
@@ -47,7 +47,7 @@ Pick one:
   your stick, and be completely sure: `dd` erases whatever disk you name, without asking.
 
 ```
-sudo dd if=kittylinux-b001-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=kittylinux-b002-plasma-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 ## Or: try it in a virtual machine

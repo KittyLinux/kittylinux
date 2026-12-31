@@ -1,6 +1,87 @@
 {
-  "version": "",
-  "date": "",
+  "version": "b002",
+  "date": "2026-12-31",
   "next": "b002",
-  "editions": []
+  "editions": [
+    {
+      "id": "plasma",
+      "name": "KDE Plasma",
+      "iso": "kittylinux-b002-plasma-x86_64.iso",
+      "size": 2037219328,
+      "sha256": "72f4d60899436bf8450e193986ef070304a959167556a608a02f42e02f717504",
+      "url": "https://archive.org/download/kittylinux-b002-plasma/kittylinux-b002-plasma-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-plasma/kittylinux-b002-plasma_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-plasma/kittylinux-b002-plasma-x86_64.iso.sig"
+    },
+    {
+      "id": "xfce",
+      "name": "Xfce",
+      "iso": "kittylinux-b002-xfce-x86_64.iso",
+      "size": 1798291456,
+      "sha256": "c3b388f29aefb54e350b1e3c7582155c8c4581246c61042e6288a09461b70802",
+      "url": "https://archive.org/download/kittylinux-b002-xfce/kittylinux-b002-xfce-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-xfce/kittylinux-b002-xfce_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-xfce/kittylinux-b002-xfce-x86_64.iso.sig"
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "iso": "kittylinux-b002-text-x86_64.iso",
+      "size": 1517780992,
+      "sha256": "a55c737d38b170511879fb03c27ce5b6e78a01334e8aa4c24148e6db3473e47a",
+      "url": "https://archive.org/download/kittylinux-b002-text/kittylinux-b002-text-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-text/kittylinux-b002-text_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-text/kittylinux-b002-text-x86_64.iso.sig"
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA",
+      "iso": "kittylinux-b002-nvidia-x86_64.iso",
+      "size": 2615181312,
+      "sha256": "4181affb9bffc70b2b6527f596b9a7e13d67b8917b414fcd88be515b795dadb0",
+      "url": "https://archive.org/download/kittylinux-b002-nvidia/kittylinux-b002-nvidia-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-nvidia/kittylinux-b002-nvidia_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-nvidia/kittylinux-b002-nvidia-x86_64.iso.sig"
+    },
+    {
+      "id": "amd",
+      "name": "AMD",
+      "iso": "kittylinux-b002-amd-x86_64.iso",
+      "size": 2040987648,
+      "sha256": "7389310551950da1a29cec9b003ecd99d27e39953b3395b75fda724bc7620d3c",
+      "url": "https://archive.org/download/kittylinux-b002-amd/kittylinux-b002-amd-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-amd/kittylinux-b002-amd_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-amd/kittylinux-b002-amd-x86_64.iso.sig"
+    },
+    {
+      "id": "deck",
+      "name": "Deck",
+      "iso": "kittylinux-b002-deck-x86_64.iso",
+      "size": 2040987648,
+      "sha256": "6bf8033a887824a0a6abf8a2ddf87345dade833434c38e3dbc189c307f8f92e0",
+      "url": "https://archive.org/download/kittylinux-b002-deck/kittylinux-b002-deck-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-deck/kittylinux-b002-deck_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-deck/kittylinux-b002-deck-x86_64.iso.sig"
+    },
+    {
+      "id": "cinema",
+      "name": "Cinema",
+      "iso": "kittylinux-b002-cinema-x86_64.iso",
+      "size": 2037219328,
+      "sha256": "f91d0e5b752e9fdc26ed8f810fc9440f3b8c6e78aeccc232887b9206a65a8e9b",
+      "url": "https://archive.org/download/kittylinux-b002-cinema/kittylinux-b002-cinema-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-cinema/kittylinux-b002-cinema_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-cinema/kittylinux-b002-cinema-x86_64.iso.sig"
+    },
+    {
+      "id": "server",
+      "name": "Server",
+      "iso": "kittylinux-b002-server-x86_64.iso",
+      "size": 1517780992,
+      "sha256": "806212bb61f41529a33090193067a9677f08d12b546bc1c4d158e461f9d25863",
+      "url": "https://archive.org/download/kittylinux-b002-server/kittylinux-b002-server-x86_64.iso",
+      "torrent": "https://archive.org/download/kittylinux-b002-server/kittylinux-b002-server_archive.torrent",
+      "sig": "https://archive.org/download/kittylinux-b002-server/kittylinux-b002-server-x86_64.iso.sig"
+    }
+  ]
 }

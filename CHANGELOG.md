@@ -42,7 +42,7 @@ Notable changes to KittyLinux. Newest first.
 - `kpm install --from kpm` could install an older version, from an old saved copy of the recipes. It now takes the
   ready-built package from the kpm source, refreshes its recipes, and never replaces a newer version with an older one.
 
-## [b002]
+## [b002] - 2026-12-31
 
 The second beta: an ISO for every kind of computer, and the Kitty Package Manager.
 

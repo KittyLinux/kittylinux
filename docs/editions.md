@@ -21,8 +21,7 @@ For special computers:
 | **Cinema** | A PC under the TV | Starts in Kodi when you keep Plasma as the desktop |
 | **Server** | Servers | SSH, Podman and the long-term kernel. No desktop unless you pick one |
 
-> **Coming with b002.** Until then, the b001 ISO starts Xfce or Plasma, and installs any desktop. Not sure which one
-> you need? [Answer six questions](https://kittylinux.github.io/kittylinux/choose.html).
+> Not sure which one you need? [Answer six questions](https://kittylinux.github.io/kittylinux/choose.html).
 
 ## Deck
 
