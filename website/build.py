@@ -299,7 +299,7 @@ def page(name, title, body, description="A free operating system for games and e
 <header class="top"><div class="wrap">
   <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
   <button class="menu" type="button" aria-expanded="false">Menu</button>
-  <nav>{nav}<a class="get" href="download.html"{" aria-current=page" if name == "download.html" else ""}>Download</a></nav>
+  <nav>{nav}<a class="get" href="choose.html"{" aria-current=page" if name == "download.html" else ""}>Download</a></nav>
 </div></header>
 <main id="main">
 {body}
@@ -326,9 +326,9 @@ def download_button(rel, new):
     """The main button: the standard ISO from downloads.json, or the newest release on GitHub."""
     data, editions = new
     if editions:
-        e = editions.get("plasma") or next(iter(editions.values()))
-        return (f'<a class="btn primary" href="{e["url"]}">Download {data["version"]}</a><a class="btn" href="choose.html">Which version?</a>',
-                f'{human_size(e["size"])}, for 64-bit PCs. <a href="download.html">Other versions, torrents and checksums</a>')
+        # First the questions, so people get the ISO that fits their computer
+        return (f'<a class="btn primary" href="choose.html">Download {data["version"]}</a><a class="btn" href="download.html">All downloads</a>',
+                'For 64-bit PCs. Six short questions find the right version for your computer.')
     if rel:
         return (f'<a class="btn primary" href="{rel["iso_url"]}">Download {html.escape(rel["tag"].removeprefix("iso-"))}</a><a class="btn" href="choose.html">Which version?</a>',
                 f'{human_size(rel["size"])}, for 64-bit PCs. <a href="download.html">Check and install it</a>')
@@ -466,6 +466,7 @@ def choose_page(rel, new):
 <aside class="answer" aria-live="polite" hidden><div class="pic"><img src="assets/shots/desktop-plasma.jpg" alt="" width="1280" height="720"></div>
   <div class="in"><h2></h2><ul></ul><div class="cta"></div><p class="hint"></p></div></aside>
 </div>
+<p class="notice"><b>Downloaded it?</b> Next: <a href="download.html#check">check the file, make a USB stick and install</a>.</p>
 <section><h2>All versions</h2>
 <p>They are the same system. What differs is what the USB stick starts and which drivers it brings. <b>Every one of them installs KDE Plasma, GNOME, Xfce, Hyprland, Sway, i3 or a plain SSH server.</b></p>
 {edition_rows(new)}
@@ -515,7 +516,7 @@ def download_page(rel, new):
 {top}
 <div class="notice"><b>KittyLinux is new.</b> It has been tested in virtual machines and on a few real computers. Back up your files before you install it.</div>
 
-<section><h2>1. Check the download</h2>
+<section id="check"><h2>1. Check the download</h2>
 <p>With the ISO and its <code>.sha256</code> file in one folder:</p>
 <pre><code>sha256sum -c {html.escape(iso)}.sha256</code></pre>
 <p>It must say <code>OK</code>. You can also <a href="docs-repository.html#check-an-isos-signature">check the signature</a>.</p></section>
