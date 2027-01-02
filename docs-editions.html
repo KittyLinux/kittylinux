@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The versions of KittyLinux · KittyLinux</title>
+<meta name="description" content="There is one KittyLinux, on several ISOs. The main ones differ only in what the USB stick starts:">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="The versions of KittyLinux · KittyLinux">
+<meta property="og:description" content="There is one KittyLinux, on several ISOs. The main ones differ only in what the USB stick starts:">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-editions.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html">Apps</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="page">
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-editions.html" aria-current=page>Which version</a><a href="docs-testing.html">Test it on your PC</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-updating.html">Updating</a><a href="docs-kpm.html">Installing apps (kpm)</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-restore.html">Undo a bad update</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>The versions of KittyLinux</h1>
+<p>There is one KittyLinux, on several ISOs. The main ones differ only in what the USB stick starts:</p>
+<div class="table"><table><thead><tr><th>ISO</th><th>The USB stick starts</th><th>Installer</th><th>For</th></tr></thead><tbody><tr><td><strong>KDE Plasma</strong></td><td>A live Plasma desktop</td><td>Graphical</td><td>Most computers with 4 GB of memory or more</td></tr><tr><td><strong>Xfce</strong></td><td>A live Xfce desktop</td><td>Graphical</td><td>Older computers, 2 to 4 GB of memory</td></tr><tr><td><strong>Text</strong></td><td>A root terminal</td><td><code>startinstallbn</code>, in text</td><td>People who like a terminal. The smallest ISO</td></tr></tbody></table></div>
+<p><strong>Every ISO installs any desktop:</strong> KDE Plasma, Xfce, GNOME, Hyprland, Sway, i3, or none. So you can start the Xfce ISO and install Plasma.</p>
+<p>For special computers:</p>
+<div class="table"><table><thead><tr><th>ISO</th><th>For</th><th>What is different</th></tr></thead><tbody><tr><td><strong>NVIDIA</strong></td><td>GeForce GTX 16, RTX 20 and newer</td><td>NVIDIA's driver, also in the live system</td></tr><tr><td><strong>AMD</strong></td><td>Radeon cards, Ryzen with graphics</td><td>Mesa's Vulkan driver with 32-bit games, and LACT for fans and power</td></tr><tr><td><strong>Deck</strong></td><td>Steam Deck and other handhelds</td><td>Starts in Gaming Mode when you keep Plasma as the desktop</td></tr><tr><td><strong>Cinema</strong></td><td>A PC under the TV</td><td>Starts in Kodi when you keep Plasma as the desktop</td></tr><tr><td><strong>Server</strong></td><td>Servers</td><td>SSH, Podman and the long-term kernel. No desktop unless you pick one</td></tr></tbody></table></div>
+<div class="note"><p>Not sure which one you need? <a href="https://kittylinux.github.io/kittylinux/choose.html">Answer six questions</a>.</p></div>
+<h2 id="deck">Deck<a class="anchor" href="#deck" aria-label="Link to this section">#</a></h2>
+<p>After the install, KittyLinux starts in Steam's <strong>Gaming Mode</strong>, without a login screen. The first start downloads Steam, so connect to the internet during the install.</p>
+<ul><li><strong>To the desktop:</strong> Steam menu → Power → Switch to Desktop.</li><li><strong>Back:</strong> <em>Return to Gaming or Cinema Mode</em> in the desktop's menu, or <code>kitty-session home</code>. A restart also goes back.</li><li>If Gaming Mode can't start three times in a row, the desktop starts instead. The reason is in <code>~/.local/state/kittylinux/gaming-session.log</code>.</li></ul>
+<div class="note"><p><strong>Early version.</strong> Gaming Mode hasn't been tested on a real Steam Deck yet. Installing erases SteamOS. Make a <a href="https://help.steampowered.com/en/faqs/view/1B71-EDF2-EB6D-2BB3">SteamOS recovery stick</a> first, so you can go back. You need a USB-C hub and a USB keyboard for the install.</p></div>
+<h2 id="cinema">Cinema<a class="anchor" href="#cinema" aria-label="Link to this section">#</a></h2>
+<p>KittyLinux starts in <strong>Kodi</strong>. Leaving Kodi opens the Plasma desktop, and <em>Return to Gaming or Cinema Mode</em> in its menu brings Kodi back. Add your films in Kodi under <strong>Movies → Enter files section</strong>.</p>
+<h2 id="server">Server<a class="anchor" href="#server" aria-label="Link to this section">#</a></h2>
+<p>The ISO starts in text mode: type <code>startinstallbn</code>. The firewall lets only SSH in. Log in from another computer with <code>ssh you@the-server</code>.</p>
+<h2 id="someone-else-can-use-it">Someone else can use it<a class="anchor" href="#someone-else-can-use-it" aria-label="Link to this section">#</a></h2>
+<p>Deck and Cinema log in by themselves, so anyone who picks up the device can use it. To get the login screen back: <code>sudo /usr/lib/kittylinux/set-session off</code>.</p>
+<h2 id="build-one-yourself">Build one yourself<a class="anchor" href="#build-one-yourself" aria-label="Link to this section">#</a></h2>
+<pre><code>./ci/build-iso.sh deck</code></pre>
+<p>Each edition is a short file in <a href="https://github.com/KittyLinux/kittylinux/blob/main/iso/editions/README.md"><code>iso/editions/</code></a>.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/editions.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</div>
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

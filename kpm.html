@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kpm · KittyLinux</title>
+<meta name="description" content="kpm, the Kitty Package Manager: search, install and update from the repositories, community recipes, the AUR and Flathub.">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="kpm · KittyLinux">
+<meta property="og:description" content="kpm, the Kitty Package Manager: search, install and update from the repositories, community recipes, the AUR and Flathub.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/kpm.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html" aria-current=page>Apps</a><a href="docs.html">Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+
+<section class="band"><div class="wrap split">
+  <div><h1>kpm finds it, wherever it is</h1>
+  <p class="lead">The Kitty Package Manager searches four places at once: our signed packages, community recipes, the AUR and Flathub. One command, one way to update.</p>
+  <pre class="plain"><code>kpm search music player
+kpm install NAME
+kpm remove NAME
+kpm update</code></pre></div>
+  <div class="term"><header><span>kitty</span><button type="button">Play again</button></header><pre class="plain"><span class="p">~&gt; </span>kpm install kitty-usb
+
+<b>kitty-usb</b> is a community recipe, reviewed on GitHub.
+Its recipe is a script that runs on your computer.
+Look for downloads from strange places.
+Read the recipe now? [Y/n] y
+Build and install kitty-usb? [Y/n] y
+<span class="p">==&gt;</span> Building kitty-usb 0.1.1-1
+<span class="p">==&gt;</span> Installing kitty-usb
+
+<span class="p">~&gt; </span>kpm list
+<span class="p">kpm     </span>kitty-usb 0.1.1-1</pre></div>
+</div></section>
+
+<section><div class="wrap"><h2>Where packages come from</h2>
+<p>kpm takes the first place that has a package, from top to bottom. Choose another one with <code>--from</code>.</p>
+<div class="scroll"><table><thead><tr><th>Name</th><th>What it is</th><th>Who checks it</th></tr></thead><tbody>
+<tr><td><b>repo</b></td><td>KittyLinux's and Arch Linux's own packages. Ready to run, and signed.</td><td>The Arch and KittyLinux maintainers</td></tr>
+<tr><td><b>kpm</b></td><td>Community apps for KittyLinux and other Arch distros. Ready-built with the kpm source, or your computer builds them.</td><td>A robot builds each one, and a person reads it before it's added</td></tr>
+<tr><td><b>aur</b></td><td>The Arch User Repository: tens of thousands of recipes. Your computer builds them.</td><td><b>You do.</b> kpm shows you the recipe first, and shows what changed at every update</td></tr>
+<tr><td><b>flathub</b></td><td>Apps in a sandbox. Good for closed-source apps.</td><td>Flathub</td></tr>
+</tbody></table></div></div></section>
+
+<section class="alt"><div class="wrap split">
+  <div><h2>Share a recipe</h2><p class="lead">Is an app missing? Write a recipe for it, and everyone on KittyLinux can install it.</p>
+  <div class="cta"><a class="btn primary" href="publish.html">Publish your app</a><a class="btn" href="https://github.com/KittyLinux/kpm-packages">Community recipes</a><a class="btn" href="docs-kpm.html">The kpm manual</a></div></div>
+  <ol class="steps">
+    <li><code>kpm dev login</code> links your GitHub account, and <code>kpm dev make</code> asks about your app and writes the recipe.</li>
+    <li>It builds your app and installs it on your computer, so you can try it.</li>
+    <li>You agree to the rules, and it sends your app. GitHub builds it in a clean system, and a maintainer reads it.</li>
+    <li>It's in: <code>kpm install my-app</code> works for everyone.</li>
+  </ol>
+</div></section>
+
+<section id="get"><div class="wrap"><h2>Get kpm</h2><div class="cols">
+  <div><h3>KittyLinux</h3><p>You have it from b002. On an older version, it comes with the next update:</p><pre><code>kitty-update</code></pre></div>
+  <div><h3>Arch, CachyOS, EndeavourOS, Manjaro and others</h3><p>This builds kpm on your computer, and asks before it changes a setting.</p>
+  <pre><code>curl -fLO https://kittylinux.github.io/kittylinux/install-kpm.sh
+bash install-kpm.sh</code></pre><p class="hint">Later, <code>kpm update</code> updates kpm too. Remove it with <code>sudo pacman -Rs kpm</code>.</p>
+</div>
+</div></div></section>
+
+<section class="alt"><div class="wrap split">
+  <div><h2>Works with plain pacman too</h2><p class="lead">Turn on the kpm source, and community apps come ready-built and signed. They update with the rest of your system.</p>
+  <p><a href="docs-kpm.html#with-pacman">Add it by hand, without kpm</a></p></div>
+  <pre><code>kpm source add
+sudo pacman -Syu kpm/kitty-usb</code></pre>
+</div></section>
+
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

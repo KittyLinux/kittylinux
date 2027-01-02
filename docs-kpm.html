@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing apps with kpm · KittyLinux</title>
+<meta name="description" content="kpm, the Kitty Package Manager, finds and installs software from every place KittyLinux can use. It comes with KittyLinux from b002; on b001, kitty-update brings it.">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="Installing apps with kpm · KittyLinux">
+<meta property="og:description" content="kpm, the Kitty Package Manager, finds and installs software from every place KittyLinux can use. It comes with KittyLinux from b002; on b001, kitty-update brings it.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-kpm.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html">Apps</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="page">
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-editions.html">Which version</a><a href="docs-testing.html">Test it on your PC</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-updating.html">Updating</a><a href="docs-kpm.html" aria-current=page>Installing apps (kpm)</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-restore.html">Undo a bad update</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Installing apps with kpm</h1>
+<p><strong>kpm</strong>, the Kitty Package Manager, finds and installs software from every place KittyLinux can use. It comes with KittyLinux from b002; on b001, <code>kitty-update</code> brings it.</p>
+<pre><code>kpm search video editor
+kpm install kdenlive</code></pre>
+<div class="table"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>kpm search WORDS</code></td><td>Searches everywhere</td></tr><tr><td><code>kpm install NAME</code></td><td>Installs a package</td></tr><tr><td><code>kpm remove NAME</code></td><td>Removes it, and what only it needed</td></tr><tr><td><code>kpm update</code></td><td>Updates everything. The same as <code>kitty-update</code>, with a snapshot first</td></tr><tr><td><code>kpm info NAME</code></td><td>Shows where it comes from and what it needs</td></tr><tr><td><code>kpm list</code></td><td>Shows what kpm built on this computer</td></tr><tr><td><code>kpm dev ...</code></td><td><a href="#publish-your-own-app">Tools for developers</a></td></tr></tbody></table></div>
+<p>Run kpm without <code>sudo</code>. It asks for your password when it needs it.</p>
+<h2 id="everyday-use">Everyday use<a class="anchor" href="#everyday-use" aria-label="Link to this section">#</a></h2>
+<p><strong>Find an app.</strong> The words can be in any order. On the left you see where it comes from:</p>
+<pre><code>kpm search photo editor
+kpm search --from flathub spotify</code></pre>
+<p><strong>Look at it first:</strong></p>
+<pre><code>kpm info kitty-usb</code></pre>
+<p><strong>Install it.</strong> Several at once is fine. Small differences in the name are too: <code>kittyusb</code> finds <code>kitty-usb</code>.</p>
+<pre><code>kpm install vlc gimp kittyusb</code></pre>
+<p>pacman asks <code>Proceed with installation? [Y/n]</code>: press <strong>Enter</strong>.</p>
+<p><strong>Update:</strong></p>
+<pre><code>kpm update</code></pre>
+<p>On KittyLinux this runs <code>kitty-update</code>, with news and a snapshot first. On other Arch distros it updates all packages with pacman, and then what kpm built. More: <a href="docs-updating.html">Updating</a>.</p>
+<p><strong>Take it off again</strong>, with everything that only it needed:</p>
+<pre><code>kpm remove vlc</code></pre>
+<h2 id="when-something-goes-wrong">When something goes wrong<a class="anchor" href="#when-something-goes-wrong" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>You see</th><th>Do this</th></tr></thead><tbody><tr><td><code>invalid choice: &#x27;dev&#x27;</code></td><td>Your kpm is older than 0.2.0: <code>sudo pacman -Syu kpm/kpm</code></td></tr><tr><td><code>this is a part of the KittyLinux system</code></td><td>Packages like <code>khwd</code> and <code>kittylinux-settings</code> come with KittyLinux. On another distro they would change your system, so they don't install there</td></tr><tr><td><code>target not found: kpm/...</code></td><td>Turn on the kpm source: <code>kpm source add</code></td></tr><tr><td><code>can&#x27;t reach the community recipes</code></td><td>Check the internet, then try again</td></tr><tr><td><code>not found: NAME</code></td><td>Search for a part of the name: <code>kpm search NAME</code></td></tr><tr><td><code>a recipe is new or changed ... run kpm without --yes</code></td><td>Run it without <code>--yes</code>, and read the recipe</td></tr><tr><td><code>Missing dependencies</code> or <code>makepkg</code> errors</td><td><code>sudo pacman -S --needed base-devel</code>, then try again. Still broken? Tell the app's developer</td></tr><tr><td><code>run kpm without sudo</code></td><td>Leave out <code>sudo</code></td></tr><tr><td>pacman shows an error about <code>kpm.db</code></td><td><code>kpm source remove</code>, then <code>kpm source add</code></td></tr></tbody></table></div>
+<h2 id="get-kpm-on-another-arch-distro">Get kpm on another Arch distro<a class="anchor" href="#get-kpm-on-another-arch-distro" aria-label="Link to this section">#</a></h2>
+<p>It works on Arch Linux, CachyOS, EndeavourOS, Manjaro and other distros with pacman.</p>
+<h3 id="with-the-script">With the script<a class="anchor" href="#with-the-script" aria-label="Link to this section">#</a></h3>
+<pre><code>curl -fLO https://kittylinux.github.io/kittylinux/install-kpm.sh
+bash install-kpm.sh</code></pre>
+<p>It builds kpm on your computer, and asks before it adds the kpm source. <code>kpm update</code> updates kpm too.</p>
+<h3 id="with-pacman">With pacman<a class="anchor" href="#with-pacman" aria-label="Link to this section">#</a></h3>
+<p>The <strong>kpm source</strong> is a signed repository with kpm and all community apps, ready-built. Add it once. First our key; the fingerprint must be exactly the one in the third command:</p>
+<pre><code>curl -fLO https://raw.githubusercontent.com/KittyLinux/kittylinux/main/packages/kittylinux-keyring/kittylinux.asc
+sudo pacman-key --add kittylinux.asc
+sudo pacman-key --lsign-key 672F51FE57F9F8B97B3B19BA3AEC8F16CA9552C5</code></pre>
+<p>Then the source, at the <strong>end</strong> of <code>/etc/pacman.conf</code>, so your distro's own packages always come first:</p>
+<pre><code>printf &#x27;\n[kpm]\nServer = https://github.com/KittyLinux/kittylinux-repo/releases/download/$repo\n&#x27; | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu kpm/kpm</code></pre>
+<h2 id="community-apps-with-plain-pacman">Community apps with plain pacman<a class="anchor" href="#community-apps-with-plain-pacman" aria-label="Link to this section">#</a></h2>
+<p>With the kpm source on, community apps install like any other package, without building:</p>
+<pre><code>sudo pacman -Syu kpm/kitty-usb</code></pre>
+<p><code>kpm/</code> in front means "from the kpm source". Normal updates keep them current.</p>
+<div class="table"><table><thead><tr><th>Command</th><th></th></tr></thead><tbody><tr><td><code>kpm source add</code></td><td>Turns the source on. KittyLinux does this by itself with <code>kitty-update</code></td></tr><tr><td><code>kpm source remove</code></td><td>Turns it off. It stays off, and what you installed stays</td></tr><tr><td><code>kpm source status</code></td><td>Shows whether it's on</td></tr></tbody></table></div>
+<p>GitHub builds each app in a clean container that has no access to our signing key. Packages are checked against their recipe before they are signed, and they can't replace packages of your system.</p>
+<h2 id="the-four-sources">The four sources<a class="anchor" href="#the-four-sources" aria-label="Link to this section">#</a></h2>
+<p>kpm takes the first one that has the package. Choose one yourself with <code>--from</code>, like <code>kpm install --from flathub org.videolan.VLC</code>.</p>
+<ol><li><strong>repo:</strong> the signed KittyLinux and Arch repositories. The best choice when a package is there.</li><li><strong>kpm:</strong> <a href="https://github.com/KittyLinux/kpm-packages">community recipes</a>. A person reads each one before it's added. With the kpm source on you get them ready-built; otherwise your computer builds them.</li><li><strong>aur:</strong> the <a href="https://aur.archlinux.org">Arch User Repository</a>. Anyone can publish there without a check.</li><li><strong>flathub:</strong> apps in a sandbox, separate from your system.</li></ol>
+<h2 id="recipes-are-programs">Recipes are programs<a class="anchor" href="#recipes-are-programs" aria-label="Link to this section">#</a></h2>
+<p>A recipe (<code>PKGBUILD</code>) from <em>kpm</em> or the <em>AUR</em> is a script. It runs as you while it builds, and the package can run commands as the administrator when it's installed. A bad one can harm your computer, so kpm shows you each recipe the first time, and what changed when it's updated. Look for:</p>
+<ul><li>downloads that don't come from the app's own website or repository</li><li>commands you don't expect, such as <code>curl ... | sh</code>, or anything that touches your home folder</li><li>in the AUR: few votes, or a maintainer who changed recently</li></ul>
+<p>Not sure? Take the package from <em>repo</em> or <em>flathub</em>, or <a href="https://github.com/KittyLinux/kittylinux/discussions">ask us</a>.</p>
+<p>With <code>--yes</code>, kpm asks nothing for <em>repo</em>, <em>kpm</em> and <em>flathub</em>. A new or changed AUR recipe always needs your eyes.</p>
+<h2 id="publish-your-own-app">Publish your own app<a class="anchor" href="#publish-your-own-app" aria-label="Link to this section">#</a></h2>
+<pre><code>kpm dev setup      # once: installs the tools
+kpm dev login      # links your GitHub account, in your browser
+kpm dev make       # asks about your app, writes the recipe, tests it and sends it</code></pre>
+<div class="table"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>kpm dev make</code></td><td>Asks questions and writes a finished recipe. Then it builds your app here, so you can try it, and sends it when you agree to the rules</td></tr><tr><td><code>kpm dev update</code></td><td>Asks which app and which version, gets the new checksum, tests it and sends it</td></tr><tr><td><code>kpm dev status</code></td><td>Your apps, their downloads, and how your requests are doing</td></tr><tr><td><code>kpm dev new NAME</code></td><td>An empty recipe, to write yourself</td></tr><tr><td><code>kpm dev test FOLDER</code></td><td>Builds a recipe and installs it here</td></tr><tr><td><code>kpm dev publish FOLDER</code></td><td>Checks a recipe and sends it to the store</td></tr></tbody></table></div>
+<p><strong>Your account</strong> is your GitHub account. kpm and the store never see your password. Each recipe names its owner in a line at the top (<code># GitHub: name</code>), and only that account can change the app later. Your email address isn't published.</p>
+<p><strong>Which account am I?</strong> <code>kpm dev status</code> shows it. Change it with <code>gh auth logout</code>, then <code>kpm dev login</code>.</p>
+<p><strong>The store page</strong> comes from the lines at the top of the recipe: <code># App:</code> (title), <code># Category:</code>, <code># Icon:</code> and up to five <code># Screenshot:</code> links. Everything that <code>kpm dev publish</code> sends is public.</p>
+<p>You can also use the <a href="https://kittylinux.github.io/kittylinux/publish.html">form on the website</a>. The rules are in <a href="https://github.com/KittyLinux/kpm-packages#rules">kpm-packages</a>.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/kpm.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</div>
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

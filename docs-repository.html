@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using the KittyLinux repository · KittyLinux</title>
+<meta name="description" content="KittyLinux has its own package repository, [kittylinux], next to Arch&#x27;s [core], [extra] and [multilib]. It holds KittyLinux&#x27;s own packages: branding, settings, tools, khwd, the keyring and the gaming ">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="Using the KittyLinux repository · KittyLinux">
+<meta property="og:description" content="KittyLinux has its own package repository, [kittylinux], next to Arch&#x27;s [core], [extra] and [multilib]. It holds KittyLinux&#x27;s own packages: branding, settings, tools, khwd, the keyring and the gaming ">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-repository.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html">Apps</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="page">
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-editions.html">Which version</a><a href="docs-testing.html">Test it on your PC</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-updating.html">Updating</a><a href="docs-kpm.html">Installing apps (kpm)</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html" aria-current=page>Package repository</a><a href="docs-restore.html">Undo a bad update</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Using the KittyLinux repository</h1>
+<p>KittyLinux has its own package repository, <code>[kittylinux]</code>, next to Arch's <code>[core]</code>, <code>[extra]</code> and <code>[multilib]</code>. It holds KittyLinux's own packages: branding, settings, tools, <code>khwd</code>, the keyring and the gaming bundles. With it, <code>kitty-update</code> (or <code>sudo pacman -Syu</code>) keeps them up to date, like every other package.</p>
+<h2 id="is-it-set-up-on-my-system">Is it set up on my system?<a class="anchor" href="#is-it-set-up-on-my-system" aria-label="Link to this section">#</a></h2>
+<pre><code>grep -A1 &#x27;^\[kittylinux\]&#x27; /etc/pacman.conf</code></pre>
+<p>If this prints <code>Include = /etc/pacman.d/kittylinux-mirrorlist</code>, you're set: nothing to do. New installs from an ISO with the KittyLinux signing key set it up for you.</p>
+<p>If it prints nothing, your system was installed from an earlier ISO. Add the repository with the steps below.</p>
+<h2 id="add-it-to-an-older-install">Add it to an older install<a class="anchor" href="#add-it-to-an-older-install" aria-label="Link to this section">#</a></h2>
+<p>The easy way is <a href="docs-tools.html#kitty-repair"><code>kitty-repair</code></a>, which does all of this for you:</p>
+<pre><code>curl -fLO https://kittylinux.github.io/kittylinux/kitty-repair.sh
+sudo bash kitty-repair.sh</code></pre>
+<p>Or by hand:</p>
+<p><strong>1. Get the KittyLinux public key and check it.</strong></p>
+<pre><code>curl -LO https://raw.githubusercontent.com/KittyLinux/kittylinux/main/packages/kittylinux-keyring/kittylinux.asc
+gpg --show-keys kittylinux.asc</code></pre>
+<p>The long number (the fingerprint) must be exactly the one in <a href="#the-signing-key">The signing key</a> below. If it isn't, stop and <a href="https://github.com/KittyLinux/kittylinux/security/advisories/new">report it</a>.</p>
+<p><strong>2. Trust the key in pacman:</strong></p>
+<pre><code>sudo pacman-key --add kittylinux.asc
+sudo pacman-key --lsign-key 672F51FE57F9F8B97B3B19BA3AEC8F16CA9552C5</code></pre>
+<p><strong>3. Add the repository.</strong> This puts it above <code>[core]</code> in <code>/etc/pacman.conf</code>:</p>
+<pre><code>sudo sed -i &#x27;0,/^\[core\]/s##[kittylinux]\nServer = https://github.com/KittyLinux/kittylinux-repo/releases/download/$repo\n\n[core]#&#x27; /etc/pacman.conf</code></pre>
+<p><strong>4. Install the keyring and mirror list, then update.</strong></p>
+<pre><code>sudo pacman -Sy kittylinux-keyring kittylinux-mirrorlist
+sudo sed -i &#x27;s#^Server = https://github.com/KittyLinux/kittylinux-repo/releases/download/\$repo$#Include = /etc/pacman.d/kittylinux-mirrorlist#&#x27; /etc/pacman.conf
+kitty-update</code></pre>
+<p>The second line switches <code>pacman.conf</code> to the mirror list, so future mirrors are picked up automatically. Check the result with <code>grep -A1 &#x27;^\[kittylinux\]&#x27; /etc/pacman.conf</code>.</p>
+<h2 id="the-signing-key">The signing key<a class="anchor" href="#the-signing-key" aria-label="Link to this section">#</a></h2>
+<p>Every KittyLinux package and the repository's database are signed. pacman checks every signature against the KittyLinux key and refuses anything that doesn't match, so nobody can slip a changed package to you, even if they got access to the download server.</p>
+<div class="table"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>KittyLinux Release Key</td></tr><tr><td>Fingerprint</td><td><code>672F 51FE 57F9 F8B9 7B3B  19BA 3AEC 8F16 CA95 52C5</code></td></tr><tr><td>Type</td><td>ed25519, valid until 2028-12-15 (extended before then)</td></tr><tr><td>Comes with</td><td>the <code>kittylinux-keyring</code> package</td></tr></tbody></table></div>
+<p>The same key signs the ISO images (the <code>.sig</code> file next to each ISO).</p>
+<h2 id="check-an-isos-signature">Check an ISO's signature<a class="anchor" href="#check-an-isos-signature" aria-label="Link to this section">#</a></h2>
+<p>Download the ISO and its <code>.sig</code> file, then:</p>
+<pre><code>gpg --import kittylinux.asc
+gpg --verify kittylinux-b001-x86_64.iso.sig kittylinux-b001-x86_64.iso</code></pre>
+<p>It must say <code>Good signature from &quot;KittyLinux Release Key&quot;</code> with the fingerprint above. A warning that the key "is not certified with a trusted signature" is normal: it means you haven't signed the key yourself.</p>
+<h2 id="questions">Questions<a class="anchor" href="#questions" aria-label="Link to this section">#</a></h2>
+<p><strong>Where are the packages stored?</strong> In the <code>kittylinux</code> release of <a href="https://github.com/KittyLinux/kittylinux-repo">KittyLinux/kittylinux-repo</a> on GitHub. You never need to download them by hand.</p>
+<p><strong>Can I see how they're built?</strong> Yes. They're built from <a href="https://github.com/KittyLinux/kittylinux/tree/main/packages"><code>packages/</code></a> in a fresh Arch Linux container on GitHub, by the workflow in <code>kittylinux-repo</code>.</p>
+<p><strong>What if GitHub is down?</strong> Updates of KittyLinux's own packages wait; Arch's packages still update from Arch's mirrors.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/repository.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</div>
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

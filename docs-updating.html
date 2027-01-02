@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Updating · KittyLinux</title>
+<meta name="description" content="One command updates everything, and brings you to the newest KittyLinux:">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="Updating · KittyLinux">
+<meta property="og:description" content="One command updates everything, and brings you to the newest KittyLinux:">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-updating.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html">Apps</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="page">
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-editions.html">Which version</a><a href="docs-testing.html">Test it on your PC</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-updating.html" aria-current=page>Updating</a><a href="docs-kpm.html">Installing apps (kpm)</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-restore.html">Undo a bad update</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Updating</h1>
+<p>One command updates everything, and brings you to the newest KittyLinux:</p>
+<pre><code>kitty-update</code></pre>
+<p>Run it about once a week, without <code>sudo</code>. You never need a new ISO: an old install becomes b002, b003 and so on by itself.</p>
+<div class="note"><p><strong>Coming from an older version?</strong> Run <code>kitty-update</code> <strong>twice</strong>, then restart. The first run brings the new <code>kitty-update</code>, and the second one uses it.</p></div>
+<h2 id="which-command-for-what">Which command for what<a class="anchor" href="#which-command-for-what" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>I want to update</th><th>Command</th></tr></thead><tbody><tr><td>Everything</td><td><code>kitty-update</code> (or <code>kpm update</code>, which does the same)</td></tr><tr><td>One app, with the rest of the system</td><td><code>sudo pacman -Syu NAME</code></td></tr><tr><td>kpm on another Arch distro</td><td><code>sudo pacman -Syu kpm/kpm</code></td></tr><tr><td>KittyUSB</td><td><code>sudo pacman -Syu kpm/kitty-usb</code></td></tr><tr><td>Only what kpm built from recipes</td><td><code>kpm update --recipes</code></td></tr><tr><td>Only Flatpak apps</td><td><code>flatpak update</code></td></tr><tr><td>Only system packages, without the extras</td><td><code>sudo pacman -Syu</code></td></tr></tbody></table></div>
+<p>Don't use <code>pacman -Sy NAME</code> (without the <code>u</code>) to install or update one app. It mixes new packages with an old system, and that can break programs.</p>
+<h2 id="what-happens-during-an-update">What happens during an update<a class="anchor" href="#what-happens-during-an-update" aria-label="Link to this section">#</a></h2>
+<ol><li><strong>News.</strong> If an update needs you to do something, it stops and shows you what. Do it, then run <code>kitty-news --mark-read</code> and update again.</li><li><strong>A snapshot</strong>, so you can <a href="docs-restore.html">go back</a>.</li><li><strong>The signing keys, then all packages.</strong> Press <strong>Enter</strong> when it asks <code>Proceed with installation?</code></li><li><strong>Additions</strong> that newer installs have, and the kpm source for community apps.</li><li><strong>What kpm built</strong> from recipes. It shows what changed in an AUR recipe before it builds it.</li><li><strong>Flatpak apps.</strong></li><li><strong>A summary.</strong> Restart when it says <code>Reboot needed</code>.</li></ol>
+<p>With <code>kitty-update --yes</code> it asks nothing, except when news needs you.</p>
+<h2 id="which-version-do-i-have">Which version do I have?<a class="anchor" href="#which-version-do-i-have" aria-label="Link to this section">#</a></h2>
+<pre><code>fastfetch</code></pre>
+<p>The first line says something like <code>KittyLinux b002</code>. The letter means <code>a</code> alpha, <code>b</code> beta, <code>r</code> release, and higher numbers are newer. At the end of an update you see the change: <code>KittyLinux: b001 -&gt; b002</code>.</p>
+<p>For programs:</p>
+<pre><code>kpm --version
+kittyusb --version
+pacman -Q NAME</code></pre>
+<h2 id="when-an-update-fails">When an update fails<a class="anchor" href="#when-an-update-fails" aria-label="Link to this section">#</a></h2>
+<div class="table"><table><thead><tr><th>You see</th><th>Do this</th></tr></thead><tbody><tr><td><code>failed retrieving file</code> or <code>404</code></td><td>Wait a minute and run it again. The package list was just being replaced</td></tr><tr><td><code>signature ... is unknown trust</code> or <code>invalid or corrupted package</code></td><td><a href="#repair-an-old-install">Repair it</a></td></tr><tr><td><code>unable to lock database</code></td><td>Another update is running, maybe Discover. Close it. If nothing is running: restart, then try again</td></tr><tr><td><code>exists in filesystem</code></td><td>Don't delete anything yet: <a href="https://github.com/KittyLinux/kittylinux/discussions">ask us</a> and paste the message</td></tr><tr><td><code>not enough free disk space</code></td><td><code>sudo pacman -Sc</code> clears old downloads. Old snapshots take space too: <code>sudo snapper list</code></td></tr><tr><td>It stopped halfway</td><td>Run <code>kitty-update</code> again. Nothing is half-installed</td></tr><tr><td>The computer starts badly afterwards</td><td>Start a <a href="docs-restore.html">snapshot</a> from the boot menu</td></tr></tbody></table></div>
+<h3 id="repair-an-old-install">Repair an old install<a class="anchor" href="#repair-an-old-install" aria-label="Link to this section">#</a></h3>
+<p>This script finds your version, repairs keys, mirrors, clock and repository, and then updates. It keeps your files:</p>
+<pre><code>curl -fLO https://kittylinux.github.io/kittylinux/kitty-repair.sh
+sudo bash kitty-repair.sh</code></pre>
+<p>Add <code>--check</code> to only look. <a href="docs-tools.html#kitty-repair">Every step it does</a></p>
+<h2 id="kittyusb">KittyUSB<a class="anchor" href="#kittyusb" aria-label="Link to this section">#</a></h2>
+<pre><code>kpm install kitty-usb</code></pre>
+<p>Open it from the app menu, or type <code>kittyusb</code> (<code>kitty-usb</code> is the same command). For a text version in the terminal:</p>
+<pre><code>kittyusb --cli</code></pre>
+<p>It updates together with your system. On Ubuntu, Debian and Fedora: <code>pipx upgrade kitty-usb</code>. More about it: <a href="https://kittylinux.github.io/kittylinux/kittyusb.html">KittyUSB</a>.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/updating.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</div>
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publish your app · KittyLinux</title>
+<meta name="description" content="Developers: put your app in the KittyLinux app store. Sign in with GitHub; no other account is needed.">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="Publish your app · KittyLinux">
+<meta property="og:description" content="Developers: put your app in the KittyLinux app store. Sign in with GitHub; no other account is needed.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/publish.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script><script src="publish.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html" aria-current=page>Apps</a><a href="docs.html">Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="page">
+
+<h1>Publish your app</h1>
+<p class="lead">Fill in the form, sign in with GitHub, and send it. A robot builds your app, a person looks at it, and then everyone can run <code>kpm install your-app</code>.</p>
+<ol class="flow"><li><b>Your file stays yours.</b> It's on your GitHub Releases or your website. The store only keeps the recipe that says where it is.</li>
+<li><b>No new account.</b> You sign in on GitHub, on their website. We never see a password. <a href="https://github.com/signup">Make a GitHub account</a></li>
+<li><b>Checked before it's in.</b> Usually a few days. You see every step in your request on GitHub.</li></ol>
+<noscript><p class="notice">The form needs JavaScript. You can also <a href="https://github.com/KittyLinux/kpm-packages#share-a-recipe">write the recipe yourself</a>.</p></noscript>
+<div class="quiz publish" hidden>
+<form id="recipe">
+  <fieldset><legend>What kind of file is it?</legend><div class="opts"><label><input type="radio" name="kind" value="appimage" checked><span>AppImage</span></label><label><input type="radio" name="kind" value="archive"><span>Ready-to-run archive (.tar.gz, .zip)</span></label><label><input type="radio" name="kind" value="python"><span>Python source</span></label><label><input type="radio" name="kind" value="make"><span>Source with a Makefile</span></label></div></fieldset>
+  <label>App name in the store <input name="name" required pattern="[a-z0-9][a-z0-9._+-]*" placeholder="my-app" autocomplete="off"><small>Small letters, numbers and -</small></label>
+  <label>Version <input name="version" required pattern="[A-Za-z0-9._+]+" placeholder="1.0.0" autocomplete="off"></label>
+  <label>What does it do? <input name="about" required maxlength="80" placeholder="One short sentence"></label>
+  <label>Website <input name="site" type="url" required pattern="https://.*" placeholder="https://github.com/you/my-app"></label>
+  <label>Link to the file <input name="file" type="url" required pattern="https://.*" placeholder="https://github.com/you/my-app/releases/download/v1.0.0/my-app.AppImage"><small>It must stay the same file. For a new version, make a new link.</small></label>
+  <label>The same file on your computer <input name="local" type="file"><small>Only to work out its checksum here in your browser. It isn't uploaded.</small></label>
+  <label>SHA-256 checksum <input name="sum" required pattern="[0-9a-f]{64}" placeholder="Choose the file above, or paste it" autocomplete="off" spellcheck="false"></label>
+  <label data-kind="archive">The program inside the archive <input name="program" pattern="[A-Za-z0-9._+/-]+" placeholder="my-app/bin/my-app"></label>
+  <label>Licence <input name="license" required list="licenses" placeholder="GPL-3.0-or-later"><datalist id="licenses"><option>GPL-3.0-or-later<option>MIT<option>Apache-2.0<option>BSD-3-Clause<option>MPL-2.0<option>LicenseRef-proprietary</datalist></label>
+  <label>Packages it needs <input name="needs" pattern="[a-z0-9@._+ -]*" placeholder="gtk4 python"><small>Arch package names, with spaces. Empty is fine.</small></label>
+  <label>Title in the store <input name="title" maxlength="40" placeholder="My App"></label>
+  <label>Category <select name="category"><option>Games<option>Create<option>Media<option>Internet<option>Office<option>Develop<option>System<option selected>Other</select></label>
+  <label>Link to an icon <input name="icon" type="url" pattern="https://.*" placeholder="https://.../icon.png"><small>png, jpg or webp, up to 2 MB. We keep a copy.</small></label>
+  <label>Links to screenshots <input name="shots" placeholder="https://.../one.png https://.../two.png"><small>Up to 5, with spaces between them</small></label>
+  <label>Your GitHub name <input name="github" required pattern="[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?" placeholder="you" autocomplete="off"><small>This links the app to your account: from then on, only you can change it.</small></label>
+  <label>Your name <input name="maker" required maxlength="60" pattern="[^<>]+" placeholder="Shown in the store. It's public."></label>
+  <label class="check"><input type="checkbox" required> I made this app, or its licence lets me share it. I'll keep it up to date.</label>
+  <div class="cta"><button class="btn primary">Continue on GitHub</button><button class="btn" type="button" id="save">Save the recipe</button></div>
+  <p class="hint" id="problem" role="status"></p>
+</form>
+<aside class="recipe"><h2>Your recipe</h2><pre class="plain"><code id="out"></code></pre>
+<p class="hint">On GitHub: press <b>Fork this repository</b> if it asks, then <b>Propose changes</b> and <b>Create pull request</b>.</p></aside>
+</div>
+<section class="cols"><div><h2>Or from your terminal</h2><p>kpm has tools for developers. They do the same, and test your app on your own computer first. Get <a href="kpm.html#get">kpm</a>, then:</p></div>
+<pre><code>kpm dev setup      # once
+kpm dev login      # link your GitHub account
+kpm dev make       # it asks, and writes the recipe
+kpm dev update     # a new version of your app
+kpm dev status     # requests and downloads</code></pre></section>
+<section><h2>Your numbers</h2><p>See the views and downloads of your apps, and how your requests are doing.</p><p><a class="btn" href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></p></section><section><h2>Later</h2><ul>
+<li><b>Your requests:</b> <a href="https://github.com/KittyLinux/kpm-packages/pulls/@me">see them on GitHub</a>. Reviewers answer there.</li>
+<li><b>A new version:</b> <code>kpm dev update</code> asks for the version, tests it and sends it. Without kpm, <a href="https://github.com/KittyLinux/kpm-packages/tree/main/packages">edit your recipe on GitHub</a>.</li>
+<li><b>Take it out:</b> <a href="https://github.com/KittyLinux/kpm-packages/issues/new">ask us</a>, from the account that published it.</li>
+<li><b>The rules:</b> legal to share, no malware, no cracks or cheats, https links, real checksums. <a href="https://github.com/KittyLinux/kpm-packages#rules">All of them</a>.</li></ul></section>
+
+</div>
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

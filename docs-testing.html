@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test KittyLinux on your PC · KittyLinux</title>
+<meta name="description" content="KittyLinux is tested automatically in virtual machines, but real computers are all different. Your report helps, even if something fails. There are two ways to test.">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="Test KittyLinux on your PC · KittyLinux">
+<meta property="og:description" content="KittyLinux is tested automatically in virtual machines, but real computers are all different. Your report helps, even if something fails. There are two ways to test.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-testing.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html">Apps</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="page">
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-editions.html">Which version</a><a href="docs-testing.html" aria-current=page>Test it on your PC</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-updating.html">Updating</a><a href="docs-kpm.html">Installing apps (kpm)</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-restore.html">Undo a bad update</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Test KittyLinux on your PC</h1>
+<p>KittyLinux is tested automatically in virtual machines, but real computers are all different. Your report helps, even if something fails. There are two ways to test.</p>
+<h2 id="easy-test-only-start-it">Easy test: only start it<a class="anchor" href="#easy-test-only-start-it" aria-label="Link to this section">#</a></h2>
+<p>This takes about 10 minutes. <strong>Nothing on your computer's disks is changed if you don't start the installer.</strong></p>
+<ol><li>Make a USB stick: see <a href="docs-install.html#2-make-a-usb-stick">Installing KittyLinux</a>. Everything on the stick is erased.</li><li>Start your computer from the stick. If it doesn't start, look for <em>Secure Boot</em> in the firmware settings (BIOS) and turn it off for the test.</li><li>Check: does it start? Is the picture right? Do the keyboard and the network (cable or Wi-Fi) work?</li><li>Turn the computer off, take the stick out, and <a href="https://github.com/KittyLinux/kittylinux/issues/new?template=install-report.yml">send a report</a>. Choose <em>I only started the live USB</em>.</li></ol>
+<h2 id="full-test-install-it">Full test: install it<a class="anchor" href="#full-test-install-it" aria-label="Link to this section">#</a></h2>
+<p>Use a spare computer or an empty disk, and <strong>back up your files first</strong>. Follow <a href="docs-install.html">Installing KittyLinux</a>, then <a href="https://github.com/KittyLinux/kittylinux/issues/new?template=install-report.yml">send a report</a>.</p>
+<div class="note"><p><strong>Using the a003 ISO?</strong> Its installer stops with "unexpected error (line 594)" on real computers. Download <a href="https://github.com/KittyLinux/kittylinux/releases">b001 or newer</a> instead.</p></div>
+<h2 id="tested-computers">Tested computers<a class="anchor" href="#tested-computers" aria-label="Link to this section">#</a></h2>
+<p>Computers from <a href="https://github.com/KittyLinux/kittylinux/issues?q=label%3A%22install+report%22">install reports</a>. Thank you to everyone who sends one!</p>
+<p>No reports yet. Yours can be the first one here.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/testing.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</div>
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

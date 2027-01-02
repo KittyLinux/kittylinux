@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undo a bad update · KittyLinux</title>
+<meta name="description" content="An update broke something? Go back to how your system was before it. kitty-update takes a snapshot before every update, and the newest 10 are kept.">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="Undo a bad update · KittyLinux">
+<meta property="og:description" content="An update broke something? Go back to how your system was before it. kitty-update takes a snapshot before every update, and the newest 10 are kept.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/docs-restore.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html">Apps</a><a href="docs.html" aria-current=page>Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="page">
+<div class="docs">
+<nav class="docs-nav" aria-label="Documentation"><a href="docs.html">Overview</a><a href="docs-install.html">Installing</a><a href="docs-editions.html">Which version</a><a href="docs-testing.html">Test it on your PC</a><a href="docs-advanced-install.html">Advanced install</a><a href="docs-after-install.html">After installing</a><a href="docs-gaming.html">Gaming</a><a href="docs-updating.html">Updating</a><a href="docs-kpm.html">Installing apps (kpm)</a><a href="docs-tools.html">KittyLinux tools</a><a href="docs-system.html">How it&#x27;s set up</a><a href="docs-kernel.html">The kernel</a><a href="docs-repository.html">Package repository</a><a href="docs-restore.html" aria-current=page>Undo a bad update</a><a href="docs-troubleshooting.html">Troubleshooting</a><a href="docs-faq.html">FAQ</a><a href="docs-building.html">Building KittyLinux</a><a href="docs-signing.html">Signing</a><a href="https://github.com/KittyLinux/kittylinux/blob/main/docs/SPEC.md">Specification ↗</a></nav>
+<article class="doc">
+<h1>Undo a bad update</h1>
+<p>An update broke something? Go back to how your system was before it. <code>kitty-update</code> takes a <strong>snapshot</strong> before every update, and the newest 10 are kept.</p>
+<p>Going back changes the system, not your own files:</p>
+<div class="table"><table><thead><tr><th>Goes back</th><th>Stays as it is</th></tr></thead><tbody><tr><td>Programs, drivers and their versions</td><td>Everything in your home folder: documents, games, app settings</td></tr><tr><td>System settings (<code>/etc</code>)</td><td>Logs and downloaded packages</td></tr></tbody></table></div>
+<p>A snapshot isn't a backup. It's on the same disk, so keep copies of important files somewhere else.</p>
+<p>Which way is right for you?</p>
+<div class="table"><table><thead><tr><th>Your computer</th><th>Use</th></tr></thead><tbody><tr><td>Has the <strong>Limine</strong> boot menu (recommended in the installer)</td><td><a href="#from-the-boot-menu">From the boot menu</a></td></tr><tr><td>Has GRUB or systemd-boot, or doesn't show a boot menu</td><td><a href="#from-the-live-usb">From the live USB</a></td></tr><tr><td>Works, but one program is broken</td><td><a href="#undo-one-package">Undo one package</a></td></tr></tbody></table></div>
+<h2 id="from-the-boot-menu">From the boot menu<a class="anchor" href="#from-the-boot-menu" aria-label="Link to this section">#</a></h2>
+<p>This is the easy way, for Limine. It takes about two minutes.</p>
+<ol><li>Restart the computer. When the KittyLinux boot menu shows, press the <strong>down arrow</strong> right away: the menu only waits a few seconds.</li><li>Choose <strong>Snapshots</strong> and press <strong>Enter</strong>. Choose the snapshot from before the update (look at the date; it's called <code>kitty-update pre</code>), press <strong>Enter</strong>, then choose the kernel below it and press <strong>Enter</strong>.</li><li>Log in. You're now trying out the snapshot: check that the problem is gone. Changes to the system are forgotten when you restart, so nothing can go wrong here.</li><li>A message says <strong>Restore this snapshot now!</strong> Click <strong>Restore now</strong> and type your password. No message? Open a terminal and run <code>limine-snapper-restore</code>.</li><li>Type <code>r</code> and press <strong>Enter</strong> to restore. It asks for a description: just press <strong>Enter</strong>.</li><li>When it says <strong>Restore complete</strong>, press <strong>Enter</strong> to restart.</li></ol>
+<p>Done! The kernel goes back too.</p>
+<p>The broken system is kept as a snapshot called <code>backup before restore</code>, so you can even undo the undo. It stays until you delete it. When everything works, find its number and delete it to free the space:</p>
+<pre><code>sudo snapper list
+sudo snapper delete 12</code></pre>
+<p>If the snapshot has the same problem, restart without restoring and try an older one.</p>
+<h2 id="from-the-live-usb">From the live USB<a class="anchor" href="#from-the-live-usb" aria-label="Link to this section">#</a></h2>
+<p>For GRUB and systemd-boot, or when the boot menu doesn't work. You need a USB stick with the <a href="docs-install.html">KittyLinux ISO</a>.</p>
+<ol><li>Start the live USB and open a terminal. Find your KittyLinux partition: it has the type <code>btrfs</code>.</li></ol>
+<pre><code>lsblk -f</code></pre>
+<ol start=2><li>Open the whole partition. Replace <code>/dev/nvme0n1p2</code> with yours. If your disk is encrypted, first run <code>sudo cryptsetup open /dev/nvme0n1p2 cryptroot</code>, and use <code>/dev/mapper/cryptroot</code> from here on.</li></ol>
+<pre><code>sudo mkdir -p /mnt/top
+sudo mount -o subvolid=5 /dev/nvme0n1p2 /mnt/top</code></pre>
+<ol start=3><li>List the snapshots with their number, date and description. Remember the number of the one you want.</li></ol>
+<pre><code>sudo sh -c &#x27;grep -hE &quot;&lt;(num|date|description)&gt;&quot; /mnt/top/@snapshots/*/info.xml&#x27;</code></pre>
+<ol start=4><li>Put the broken system aside and make a new one from the snapshot. Replace <code>12</code> with your number:</li></ol>
+<pre><code>sudo mv /mnt/top/@ /mnt/top/@broken
+sudo btrfs subvolume snapshot /mnt/top/@snapshots/12/snapshot /mnt/top/@
+sudo sed -i &#x27;s/subvolid=[0-9]*,//; s/,subvolid=[0-9]*//&#x27; /mnt/top/@/etc/fstab
+sudo umount /mnt/top</code></pre>
+<ol start=5><li>Restart and take out the USB stick.</li></ol>
+<p>The <code>sed</code> line is for systems installed from the first ISO (<code>a001</code>): it makes them find the new system. On newer ones it changes nothing.</p>
+<p>The kernel files are on the boot partition, not in the snapshot. If the update changed the kernel, install yours again so it matches: <code>sudo pacman -S linux-kitty</code>. If the system doesn't start because of that, do it <a href="docs-troubleshooting.html#repair-from-the-live-usb">from the live USB</a>.</p>
+<p>When everything works again, delete the broken system to free the space:</p>
+<pre><code>sudo mount -o subvolid=5 /dev/nvme0n1p2 /mnt
+sudo btrfs subvolume delete --recursive /mnt/@broken
+sudo umount /mnt</code></pre>
+<h2 id="undo-one-package">Undo one package<a class="anchor" href="#undo-one-package" aria-label="Link to this section">#</a></h2>
+<p>The old versions of your packages are still on your computer. Find the older one and install it again, for example for <code>mesa</code>:</p>
+<pre><code>ls /var/cache/pacman/pkg/ | grep mesa
+sudo pacman -U /var/cache/pacman/pkg/mesa-1:25.3.1-1-x86_64.pkg.tar.zst</code></pre>
+<p>The next update installs the new version again. Report the problem before that, so it can be fixed.</p>
+<h2 id="take-a-snapshot-yourself">Take a snapshot yourself<a class="anchor" href="#take-a-snapshot-yourself" aria-label="Link to this section">#</a></h2>
+<p>Before you change something important in the system:</p>
+<pre><code>sudo snapper create -d &quot;before my change&quot; --cleanup-algorithm number</code></pre>
+<p>It shows up in the Limine boot menu by itself.</p>
+<h2 id="it-still-doesnt-work">It still doesn't work<a class="anchor" href="#it-still-doesnt-work" aria-label="Link to this section">#</a></h2>
+<p>Ask in <a href="https://github.com/KittyLinux/kittylinux/discussions">Discussions</a>. Say which step went wrong, and add a photo of the screen.</p>
+<p class="edit"><a href="https://github.com/KittyLinux/kittylinux/edit/main/docs/restore.md">Improve this page on GitHub</a></p>
+</article>
+</div>
+</div>
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

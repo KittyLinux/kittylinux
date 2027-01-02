@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apps · KittyLinux</title>
+<meta name="description" content="Search every package for KittyLinux: our own, community recipes, Arch Linux, the AUR and Flathub.">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="Apps · KittyLinux">
+<meta property="og:description" content="Search every package for KittyLinux: our own, community recipes, Arch Linux, the AUR and Flathub.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/apps.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script><script src="apps.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html">Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html" aria-current=page>Apps</a><a href="docs.html">Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+
+<section class="band store"><div class="wrap">
+  <h1>Apps for KittyLinux</h1>
+  <div id="store" hidden>
+    <input type="search" id="q" placeholder="Search apps and packages" aria-label="Search apps and packages" autocomplete="off" spellcheck="false">
+    <div class="opts" role="group" aria-label="Where to search"><label><input type="radio" name="source" value="all" checked><span>Everywhere</span></label><label><input type="radio" name="source" value="ours"><span>KittyLinux</span></label><label><input type="radio" name="source" value="recipes"><span>Community</span></label><label><input type="radio" name="source" value="arch"><span>Arch (15,874)</span></label><label><input type="radio" name="source" value="aur"><span>AUR (62,014)</span></label><label><input type="radio" name="source" value="flathub"><span>Flathub (3,453)</span></label></div>
+    <p class="hint" id="status" role="status"></p>
+  </div>
+  <noscript><p class="lead">The store searches in your browser and needs JavaScript. In a terminal: <code>kpm search NAME</code></p></noscript>
+</div></section>
+<section><div class="wrap">
+  <p class="notice" id="only" hidden><b>⚠ These packages only work on KittyLinux.</b> They are parts of the system and don't install on other distros, like CachyOS or plain Arch. Looking for apps for any Arch distro? Choose <b>Community</b>, <b>Arch</b>, <b>AUR</b> or <b>Flathub</b>.</p>
+  <ul id="results" hidden></ul>
+  <div id="front"></div>
+  <div class="jump two"><a href="publish.html"><b>Publish your app</b><span>Developers: put your own app in the store</span></a><a href="kpm.html"><b>What is kpm?</b><span>The tool behind the Install buttons, for KittyLinux and other Arch distros</span></a></div>
+</div></section>
+<dialog id="install"><h2></h2>
+  <p>On KittyLinux, or with <a href="kpm.html#get">kpm</a> installed:</p>
+  <p><a class="btn primary open" href="kpm.html">Open in kpm</a></p>
+  <p>Nothing happens? Run this in a terminal:</p>
+  <pre class="plain"><code></code></pre>
+  <p class="notice aur">Anyone can publish in the AUR, and nobody checks it. kpm shows you the recipe first: read it.</p>
+  <p class="notice ours"><b>⚠ Only works on KittyLinux.</b> It doesn't install on other distros.</p>
+  <form method="dialog"><button type="button" class="btn copy-command">Copy</button> <button class="btn">Close</button></form>
+</dialog>
+
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>

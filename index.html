@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KittyLinux</title>
+<meta name="description" content="A free operating system for games and everyday use, built on Arch Linux.">
+<meta name="theme-color" content="#17151c">
+<meta property="og:title" content="KittyLinux">
+<meta property="og:description" content="A free operating system for games and everyday use, built on Arch Linux.">
+<meta property="og:image" content="https://kittylinux.github.io/kittylinux/assets/social-card.png">
+<meta property="og:url" content="https://kittylinux.github.io/kittylinux/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="KittyLinux news" href="news.xml">
+<link rel="preload" href="assets/cantarell.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = "js"</script>
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/favicon-32.png" alt="" width="30" height="30"><span><span class="kitty">Kitty</span><span class="linux">Linux</span></span></a>
+  <button class="menu" type="button" aria-expanded="false">Menu</button>
+  <nav><a href="index.html" aria-current=page>Home</a><a href="choose.html">Which version?</a><a href="kittyusb.html">KittyUSB</a><a href="apps.html">Apps</a><a href="docs.html">Docs</a><a href="news.html">News</a><a class="get" href="choose.html">Download</a></nav>
+</div></header>
+<main id="main">
+
+<section class="hero"><div class="wrap">
+  <div>
+    <h1>Your computer, ready to play.</h1>
+    <p class="lead">KittyLinux is a free operating system for games and everyday use. It sets up your graphics card,
+       saves a snapshot before every update, and runs on a new gaming PC as well as a laptop from 2010.</p>
+    <div class="cta"><a class="btn primary" href="choose.html">Download b002</a><a class="btn" href="download.html">All downloads</a></div>
+    <p class="hint">For 64-bit PCs. Six short questions find the right version for your computer.</p>
+  </div>
+  <div class="computer">
+    <img class="peek" src="assets/logo.png" alt="The KittyLinux mascot: a black kitty hugging Tux" width="391" height="440">
+    <div class="screen"><img class=on src="assets/shots/desktop-plasma.jpg" alt="KDE Plasma on KittyLinux" width="1280" height="720"><img loading=lazy data-src="assets/shots/desktop-xfce.jpg" alt="Xfce on KittyLinux" width="1280" height="720"><img loading=lazy data-src="assets/shots/desktop-gnome.jpg" alt="GNOME on KittyLinux" width="1280" height="720"><img loading=lazy data-src="assets/shots/desktop-hyprland.jpg" alt="Hyprland on KittyLinux" width="1280" height="720"><img loading=lazy data-src="assets/shots/desktop-sway.jpg" alt="Sway on KittyLinux" width="1280" height="720"><img loading=lazy data-src="assets/shots/desktop-i3.jpg" alt="i3 on KittyLinux" width="1280" height="720"></div><div class="stand"></div>
+    <div class="tabs" role="tablist" aria-label="Desktops"><button type="button" role="tab" aria-selected="true">KDE Plasma</button><button type="button" role="tab" aria-selected="false">Xfce</button><button type="button" role="tab" aria-selected="false">GNOME</button><button type="button" role="tab" aria-selected="false">Hyprland</button><button type="button" role="tab" aria-selected="false">Sway</button><button type="button" role="tab" aria-selected="false">i3</button></div>
+  </div>
+</div><div class="curve"></div></section>
+
+<section style="padding-top:20px"><div class="wrap"><div class="jump">
+  <a href="choose.html"><b>Find your version</b><span>Six questions about your computer</span></a>
+  <a href="docs-install.html"><b>Install it</b><span>USB stick, disk, first login: 20 to 40 minutes</span></a>
+  <a href="docs-updating.html"><b>Update</b><span>One command, and a script that repairs old installs</span></a>
+</div></div></section>
+
+<section><div class="wrap"><div class="tiles"><a class="tile in-view" href="docs-gaming.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="d" d="M14 16h20c6 0 9 5 10 12 1 6-1 9-4 9-4 0-6-7-9-7H17c-3 0-5 7-9 7-3 0-5-3-4-9 1-7 4-12 10-12z"/><path d="M16 20v7M12.500 23.500h7M31 21v.1M35 25v.1"/></svg><h3>Games</h3><p>One button in the Welcome app installs Steam, Heroic, Lutris, Wine and MangoHud. Roblox runs through Sober.</p></a><a class="tile in-view" href="docs-after-install.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="d" d="M10 24a14 14 0 1 0 5-10.700"/><path d="M16 5l-2 9 9 1M24 16v9l6 4"/></svg><h3>Updates you can undo</h3><p><code>kitty-update</code> saves a snapshot first. If something breaks, start yesterday's system from the boot menu.</p></a><a class="tile in-view" href="docs-tools.html#khwd"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="d" d="M13 13h22v22H13z"/><path d="M19 19h10v10H19zM18 13V7M24 13V7M30 13V7M18 41v-6M24 41v-6M30 41v-6M13 18H7M13 24H7M13 30H7M41 18h-6M41 24h-6M41 30h-6"/></svg><h3>The right driver</h3><p>The installer finds your graphics card and installs its driver: AMD, Intel or NVIDIA.</p></a><a class="tile in-view" href="choose.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="d" d="M11 11h26v19H11z"/><path d="M5 36h38l-3-6H8z"/></svg><h3>Old computers too</h3><p>The Xfce version runs on a 2010 MacBook Air with 2 GB of memory.</p></a><a class="tile in-view" href="docs-system.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="d" d="M12 21h24v18H12z"/><path d="M17 21v-6a7 7 0 0 1 14 0v6M24 28v5"/></svg><h3>Yours alone</h3><p>The firewall is on, the disk can be encrypted, and nothing is sent home. There is no account to make.</p></a><a class="tile in-view" href="docs-kernel.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="d" d="M24 6l16 8v19l-16 9-16-9V14z"/><path d="M8 14l16 9 16-9M24 23v19"/></svg><h3>Always current</h3><p>Built on Arch Linux, so new versions of your programs arrive within days. You install once.</p></a></div></div></section>
+
+<section class="band"><div class="wrap split">
+  <div><h2>One command updates everything</h2>
+    <p class="lead">News first, then a snapshot, then your packages and Flatpak apps. It stops when an update needs you to do something.</p>
+    <p><a href="docs-tools.html#kitty-update">What each step does</a></p></div>
+  <div class="term"><header><span>kitty</span><button type="button">Play again</button></header><pre class="plain"><span class="p">~&gt; </span>kitty-update
+<span class="p">==&gt;</span> Checking the news
+No unread news.
+<span class="p">==&gt;</span> Taking a snapshot before the update
+<span class="p">==&gt;</span> Updating the signing keys
+<span class="p">==&gt;</span> Updating packages
+:: Starting full system upgrade...
+upgrading linux-kitty...
+upgrading mesa...
+upgrading kittylinux-tools...
+<span class="p">==&gt;</span> Updating Flatpaks
+
+<span class="p">==&gt;</span> Done
+  Snapshot:   <span class="g">taken</span>
+  Flatpaks:   updated
+  KittyLinux: <span class="c">a003 -&gt; b001</span>
+  <span class="c">Reboot needed:</span> the kernel was updated</pre></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap split">
+  <figure class="boot"><img src="assets/shots/boot-limine.jpg" alt="The Limine boot menu with KittyLinux and a Snapshots entry" width="1280" height="720" loading="lazy"></figure>
+  <div><h2>A bad day? Start an earlier one</h2>
+    <p class="lead">Open <b>Snapshots</b> in the boot menu and pick a time when all was well. Your own files stay as they are.</p>
+    <p><a href="docs-troubleshooting.html#undo-a-bad-update">How to go back</a></p></div>
+</div></section>
+
+<section><div class="wrap cols">
+  <div><h2>News</h2><ul class="rows"><li><time datetime="2026-12-31">31 Dec 2026</time><a href="news.html#2026-12-31-b002-beta">KittyLinux b002, an ISO for every computer</a></li><li><time datetime="2026-12-29">29 Dec 2026</time><a href="news.html#2026-12-29-b001-beta">KittyLinux b001, the first beta</a></li><li><time datetime="2026-12-29">29 Dec 2026</time><a href="news.html#2026-12-29-repair-old-installs">Update any older KittyLinux to the newest version</a></li><li><time datetime="2026-12-16">16 Dec 2026</time><a href="news.html#2026-12-16-new-home">New home: the KittyLinux organization and website</a></li><li><time datetime="2026-12-16">16 Dec 2026</time><a href="news.html#2026-12-16-package-repository">KittyLinux has its own package repository</a></li></ul><p><a href="news.html">All news</a></p></div>
+  <div><h2>Our packages</h2><table><tbody><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/calamares">calamares</a></td><td class="num">3.4.3-1</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/khwd">khwd</a></td><td class="num">0.2.0-5</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/kittylinux-ananicy-rules">kittylinux-ananicy-rules</a></td><td class="num">0.2.0-1</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/kittylinux-branding">kittylinux-branding</a></td><td class="num">0.2.0-5</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/kittylinux-gaming-apps">kittylinux-gaming-apps</a></td><td class="num">0.2.0-1</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/kittylinux-sessions">kittylinux-sessions</a></td><td class="num">0.1.0-2</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/kittylinux-settings">kittylinux-settings</a></td><td class="num">0.2.0-2</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/kittylinux-tools">kittylinux-tools</a></td><td class="num">0.2.0-11</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/kpm">kpm</a></td><td class="num">0.2.2-1</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/limine-mkinitcpio-hook">limine-mkinitcpio-hook</a></td><td class="num">1.41.1-1</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/limine-snapper-sync">limine-snapper-sync</a></td><td class="num">1.33.2-1</td></tr><tr><td><a href="https://github.com/KittyLinux/kittylinux/tree/main/packages/linux-kitty">linux-kitty</a></td><td class="num">7.3.11-1</td></tr></tbody></table><p><a href="docs-repository.html">How they are built and signed</a></p></div>
+</div></section>
+
+</main>
+<div class="run" aria-hidden="true"><pre class="plain">   .--.
+  |o_o |
+  /|:_/|\
+   ^^ ^^</pre><pre class="plain"> /\_/\
+( o.o )___
+ &gt; ^ &lt;___)~
+  || ||</pre></div>
+<footer class="foot"><div class="wrap"><div>
+  <section><h2>Get it</h2><ul><li><a href="choose.html">Which version?</a></li><li><a href="download.html">Download</a></li><li><a href="docs-install.html">Install guide</a></li><li><a href="kittyusb.html">KittyUSB</a></li></ul></section>
+  <section><h2>Use it</h2><ul><li><a href="docs-after-install.html">After installing</a></li><li><a href="docs-updating.html">Updating</a></li><li><a href="apps.html">Apps</a></li><li><a href="kpm.html">kpm</a></li><li><a href="docs-gaming.html">Games</a></li><li><a href="docs-tools.html">Tools</a></li><li><a href="docs-faq.html">Questions</a></li></ul></section>
+  <section><h2>Fix it</h2><ul><li><a href="docs-troubleshooting.html">Troubleshooting</a></li><li><a href="download.html#repair">Repair script</a></li><li><a href="https://github.com/KittyLinux/kittylinux/discussions">Ask for help</a></li><li><a href="https://github.com/KittyLinux/kittylinux/issues">Report a bug</a></li></ul></section>
+  <section><h2>Make it</h2><ul><li><a href="https://github.com/KittyLinux/kittylinux">Source code</a></li><li><a href="publish.html">Publish your app</a></li><li><a href="https://kittylinux-store.kittylinux.workers.dev">Developer login</a></li><li><a href="docs-building.html">Build an ISO</a></li><li><a href="docs-kernel.html">The kernel</a></li><li><a href="docs-repository.html">Packages</a></li><li><a href="credits.html">Credits</a></li><li><a href="news.xml">News feed (RSS)</a></li></ul></section>
+  </div>
+  <p>KittyLinux is free software (<a href="https://github.com/KittyLinux/kittylinux/blob/main/LICENSE">GPL-3.0-or-later</a>), artwork CC BY-SA 4.0. It isn't made or endorsed by Arch Linux, CachyOS, Valve, Kodi or Roblox.</p>
+</div></footer>
+</body>
+</html>
